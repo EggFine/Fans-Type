@@ -39,6 +39,10 @@ jobs:
   # Types on the real keyboard in an emulator. Runs beside the build job instead of after it to finish sooner.
   emulator:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -59,27 +63,22 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 36
+          api-level: ${{ matrix.api }}
           target: default
           arch: x86_64
-          profile: pixel_6
+          profile: Nexus 4 # a small screen: the runner has no GPU
           cores: 2
           ram-size: 4096M
           emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          # The runner has no GPU: draw fewer pixels, and keep "System UI isn't responding" from covering the app
-          script: |
-            adb shell settings put global hide_error_dialogs 1
-            adb shell wm size 720x1600
-            adb shell wm density 280
-            timeout 240 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
+          script: timeout 240 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
       - uses: actions/upload-artifact@v7
         id: upload
         if: always()
         continue-on-error: true
         with:
-          name: smoke-test
+          name: smoke-test-${{ matrix.api }}
           path: smoke-test
           retention-days: 14
       # Restore one with: base64 -d

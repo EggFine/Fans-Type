@@ -10,14 +10,26 @@ mkdir -p "$out"
 fail() { echo "FAIL: $*" >&2; adb exec-out screencap -p > "$out/failure.png" || true; adb logcat -d -t 400 > "$out/logcat.txt" || true; exit 1; }
 trap 'fail "line $LINENO: $BASH_COMMAND"' ERR
 
-# wait_for <description> <command...>: retries for up to 25 seconds
+# wait_for <description> <command...>: retries for up to 45 seconds
 wait_for() {
-  local what=$1 end=$((SECONDS + 25)); shift
+  local what=$1 end=$((SECONDS + 45)); shift
   while [ $SECONDS -lt $end ]; do if "$@"; then return; fi; sleep 0.5; done
   fail "timed out waiting for $what"
 }
 
-dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml; }
+# Prints what is on screen. A slow emulator may cover it with "System UI isn't responding": choose Wait and fail.
+dump() {
+  local xml wait_button
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 1
+  xml=$(adb shell cat /sdcard/ui.xml)
+  wait_button=$(grep -o '<node[^>]*resource-id="android:id/aerr_wait"[^>]*>' <<< "$xml" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\].*/\1 \2/') || true
+  if [ -n "$wait_button" ]; then
+    echo "a system dialog was in the way" >&2
+    adb shell input tap $((${wait_button% *} + 20)) $((${wait_button#* } + 20))
+    return 1
+  fi
+  echo "$xml"
+}
 node() { dump | grep -o '<node[^>]*resource-id="com.eggfine.fanstype:id/try_it"[^>]*>' | head -1; }
 field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/'; }
 field_is() { [ "$(field_text)" = "$1" ]; }
@@ -48,8 +60,8 @@ adb shell am start -W -n "$activity" > /dev/null
 wait_for "the settings page" find_field
 echo "field at $x1,$y1 $x2,$y2 after ${SECONDS}s"
 tap_field() { adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); }
-tap_field
-wait_for "the keyboard" key_known TEXT q
+open_keyboard() { dump > /dev/null && tap_field && sleep 2 && key_known TEXT q; }
+wait_for "the keyboard" open_keyboard
 sleep 1 # the keyboard slides in
 
 press SHIFT; press TEXT h; press TEXT i; press SPACE; press TEXT x
