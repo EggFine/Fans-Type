@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Installs the debug APK on the connected device, types on the real keyboard and checks what arrives in the text field.
+# Usage: tools/smoke-test.sh <apk> <directory for screenshots>
+set -euo pipefail
+apk=$1 out=$2
+ime=com.eggfine.fanstype/.ime.FansTypeService
+activity=com.eggfine.fanstype/.settings.SettingsActivity
+mkdir -p "$out"
+
+fail() { echo "FAIL: $*" >&2; adb exec-out screencap -p > "$out/failure.png" || true; adb logcat -d -t 400 > "$out/logcat.txt" || true; exit 1; }
+
+# wait_for <description> <command...>: retries for up to 20 seconds
+wait_for() {
+  local what=$1; shift
+  for _ in $(seq 40); do if "$@"; then return; fi; sleep 0.5; done
+  fail "timed out waiting for $what"
+}
+
+dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml; }
+node() { dump | grep -o '<node[^>]*resource-id="com.eggfine.fanstype:id/try_it"[^>]*>' | head -1; }
+field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/'; }
+field_is() { [ "$(field_text)" = "$1" ]; }
+field_visible() { [ -n "$(node)" ]; }
+# Every layout change logs the centre of each key: "key <ACTION> <label> <x> <y>"
+key_at() { adb logcat -d -s FansType:D | tr -d '\r' | awk -v a="$1" -v l="$2" '{ for (i = 1; i < NF; i++) if ($i == "key" && $(i+1) == a && (l == "" || $(i+2) == l)) p = $(NF-1) " " $NF } END { print p }'; }
+key_known() { [ -n "$(key_at "$1" "$2")" ]; }
+press() {
+  local at; at=$(key_at "$1" "${2:-}")
+  [ -n "$at" ] || fail "no key $1 ${2:-}"
+  # shellcheck disable=SC2086
+  adb shell input tap $at
+}
+expect() { wait_for "the field to read '$1' (reads '$(field_text || true)')" field_is "$1"; echo "ok: $1"; }
+
+adb install -r "$apk" > /dev/null
+adb shell setprop log.tag.FansType DEBUG
+adb logcat -c
+adb shell ime enable "$ime"
+adb shell ime set "$ime"
+adb shell am start -W -n "$activity" > /dev/null
+wait_for "the settings page" field_visible
+read -r x1 y1 x2 y2 < <(node | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+wait_for "the keyboard" key_known TEXT q
+sleep 1 # the keyboard slides in
+
+press SHIFT; press TEXT h; press TEXT i; press SPACE; press TEXT x
+expect "Hi x"
+adb exec-out screencap -p > "$out/letters.png"
+press BACKSPACE
+expect "Hi "
+press SYMBOLS
+wait_for "the symbols" key_known TEXT 1
+press TEXT 1; press TEXT @
+expect "Hi 1@"
+adb exec-out screencap -p > "$out/symbols.png"
+adb shell cmd uimode night yes > /dev/null
+sleep 2
+adb exec-out screencap -p > "$out/dark.png"
+echo "PASS"

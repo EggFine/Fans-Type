@@ -1,0 +1,7 @@
+<resources>
+    <color name="keyboard_background">#1B1C1F</color>
+    <color name="keyboard_key">#3A3C42</color>
+    <color name="keyboard_key_special">#2A2C31</color>
+    <color name="keyboard_key_pressed">#4A6FB0</color>
+    <color name="keyboard_text">#F1F2F4</color>
+</resources>

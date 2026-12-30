@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name" translatable="false">Fan\'s Type</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="intro">Two steps and the keyboard is ready. This early version types letters and symbols; Pinyin is next.</string>
+    <string name="enable">1. Turn on Fan\'s Type</string>
+    <string name="enable_done">1. Turned on</string>
+    <string name="select">2. Switch to Fan\'s Type</string>
+    <string name="select_done">2. In use</string>
+    <string name="try_it">Try typing here</string>
+</resources>
