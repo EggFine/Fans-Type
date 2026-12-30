@@ -48,6 +48,10 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew assembleDebug
+      - name: Make room for the emulator's 7 GB data partition
+        run: |
+          sudo rm -rf "$ANDROID_HOME/ndk" /usr/share/dotnet
+          df -h "$HOME"
       - name: Allow the runner to use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -61,7 +65,6 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          disk-size: 3000M # the default 7 GB does not fit on the runner
           emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
