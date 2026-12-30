@@ -35,12 +35,16 @@ expect() { wait_for "the field to read '$1' (reads '$(field_text || true)')" fie
 adb install -r "$apk" > /dev/null
 adb shell setprop log.tag.FansType DEBUG
 adb logcat -c
-adb shell ime enable "$ime"
-adb shell ime set "$ime"
+# An emulator counts as having a hardware keyboard, which would keep the one on screen hidden
+adb shell settings put secure show_ime_with_hard_keyboard 1
+# The system needs a moment to notice a newly installed keyboard
+wait_for "the system to accept the keyboard" adb shell ime enable "$ime"
+wait_for "the keyboard to be selected" adb shell ime set "$ime"
 adb shell am start -W -n "$activity" > /dev/null
 wait_for "the settings page" field_visible
 read -r x1 y1 x2 y2 < <(node | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
-adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+tap_field() { adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); }
+tap_field
 wait_for "the keyboard" key_known TEXT q
 sleep 1 # the keyboard slides in
 
@@ -55,6 +59,8 @@ press TEXT 1; press TEXT @
 expect "Hi 1@"
 adb exec-out screencap -p > "$out/symbols.png"
 adb shell cmd uimode night yes > /dev/null
+sleep 2
+tap_field
 sleep 2
 adb exec-out screencap -p > "$out/dark.png"
 echo "PASS after ${SECONDS}s"
