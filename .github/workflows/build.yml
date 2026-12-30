@@ -59,9 +59,13 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 3000M # the default 7 GB does not fit on the runner
+          emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
+          script: timeout 150 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
       - uses: actions/upload-artifact@v7
         id: upload
         if: always()

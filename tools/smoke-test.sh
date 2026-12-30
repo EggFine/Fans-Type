@@ -9,10 +9,10 @@ mkdir -p "$out"
 
 fail() { echo "FAIL: $*" >&2; adb exec-out screencap -p > "$out/failure.png" || true; adb logcat -d -t 400 > "$out/logcat.txt" || true; exit 1; }
 
-# wait_for <description> <command...>: retries for up to 20 seconds
+# wait_for <description> <command...>: retries for up to 25 seconds
 wait_for() {
-  local what=$1; shift
-  for _ in $(seq 40); do if "$@"; then return; fi; sleep 0.5; done
+  local what=$1 end=$((SECONDS + 25)); shift
+  while [ $SECONDS -lt $end ]; do if "$@"; then return; fi; sleep 0.5; done
   fail "timed out waiting for $what"
 }
 
@@ -30,7 +30,7 @@ press() {
   # shellcheck disable=SC2086
   adb shell input tap $at
 }
-expect() { wait_for "the field to read '$1' (reads '$(field_text || true)')" field_is "$1"; echo "ok: $1"; }
+expect() { wait_for "the field to read '$1' (reads '$(field_text || true)')" field_is "$1"; echo "ok after ${SECONDS}s: $1"; }
 
 adb install -r "$apk" > /dev/null
 adb shell setprop log.tag.FansType DEBUG
@@ -57,4 +57,4 @@ adb exec-out screencap -p > "$out/symbols.png"
 adb shell cmd uimode night yes > /dev/null
 sleep 2
 adb exec-out screencap -p > "$out/dark.png"
-echo "PASS"
+echo "PASS after ${SECONDS}s"
