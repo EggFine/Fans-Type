@@ -8,6 +8,7 @@ activity=com.eggfine.fanstype/.settings.SettingsActivity
 mkdir -p "$out"
 
 fail() { echo "FAIL: $*" >&2; adb exec-out screencap -p > "$out/failure.png" || true; adb logcat -d -t 400 > "$out/logcat.txt" || true; exit 1; }
+trap 'fail "line $LINENO: $BASH_COMMAND"' ERR
 
 # wait_for <description> <command...>: retries for up to 25 seconds
 wait_for() {
@@ -20,7 +21,10 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell
 node() { dump | grep -o '<node[^>]*resource-id="com.eggfine.fanstype:id/try_it"[^>]*>' | head -1; }
 field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/'; }
 field_is() { [ "$(field_text)" = "$1" ]; }
-field_visible() { [ -n "$(node)" ]; }
+# Reading the screen fails now and then on a busy device, so the position is kept from the attempt that worked
+find_field() {
+  read -r x1 y1 x2 y2 < <(node | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+}
 # Every layout change logs the centre of each key: "key <ACTION> <label> <x> <y>"
 key_at() { adb logcat -d -s FansType:D | tr -d '\r' | awk -v a="$1" -v l="$2" '{ for (i = 1; i < NF; i++) if ($i == "key" && $(i+1) == a && (l == "" || $(i+2) == l)) p = $(NF-1) " " $NF } END { print p }'; }
 key_known() { [ -n "$(key_at "$1" "$2")" ]; }
@@ -41,8 +45,8 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 wait_for "the system to accept the keyboard" adb shell ime enable "$ime"
 wait_for "the keyboard to be selected" adb shell ime set "$ime"
 adb shell am start -W -n "$activity" > /dev/null
-wait_for "the settings page" field_visible
-read -r x1 y1 x2 y2 < <(node | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+wait_for "the settings page" find_field
+echo "field at $x1,$y1 $x2,$y2 after ${SECONDS}s"
 tap_field() { adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); }
 tap_field
 wait_for "the keyboard" key_known TEXT q
