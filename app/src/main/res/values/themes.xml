@@ -1,3 +1,5 @@
 <resources>
-    <style name="Theme.FansType" parent="android:Theme.DeviceDefault.DayNight" />
+    <style name="Theme.FansType" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 </resources>
