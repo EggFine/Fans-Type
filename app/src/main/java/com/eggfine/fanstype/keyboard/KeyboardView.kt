@@ -3,6 +3,7 @@ package com.eggfine.fanstype.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Insets
 import android.graphics.Paint
 import android.util.Log
 import android.view.HapticFeedbackConstants
@@ -25,7 +26,7 @@ class KeyboardView(context: Context) : View(context) {
     private var layout = KeyboardLayout.Letters
     private var keys = emptyList<PlacedKey>()
     private var shift = Shift.OFF
-    private var bottomInset = 0
+    private var insets = Insets.NONE
 
     /** Fingers on the keyboard that have not typed yet, by pointer id. */
     private val pressed = LinkedHashMap<Int, PlacedKey>()
@@ -71,7 +72,10 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun placeKeys() {
         if (width == 0) return
-        keys = layout.place(width.toFloat(), (layout.rowCount * rowHeight).toFloat())
+        // Beside a cutout in landscape the keys move inwards
+        val keysWidth = (width - insets.left - insets.right).toFloat()
+        keys = layout.place(keysWidth, (layout.rowCount * rowHeight).toFloat())
+            .map { it.copy(left = it.left + insets.left, right = it.right + insets.left) }
         // Positions only, never what is typed. Turned on by `setprop log.tag.FansType DEBUG` for tools/smoke-test.sh.
         if (Log.isLoggable(TAG, Log.DEBUG)) {
             val origin = IntArray(2).also(::getLocationOnScreen)
@@ -84,20 +88,27 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = layout.rowCount * rowHeight + bottomInset
+        val height = layout.rowCount * rowHeight + insets.bottom
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = placeKeys()
 
     /** Apps targeting Android 15 and later draw behind the navigation bar, so the keys have to stay above it. */
-    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        if (bars.bottom != bottomInset) {
-            bottomInset = bars.bottom
+    override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
+        val bars = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        if (bars != insets) {
+            insets = bars
             requestLayout()
+            invalidate()
         }
-        return insets
+        return windowInsets
+    }
+
+    /** The window may have handed out its insets before this view was created, for example after a rotation. */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestApplyInsets()
     }
 
     override fun onDraw(canvas: Canvas) {

@@ -24,6 +24,7 @@ sealed interface EngineKey {
 /**
  * @property handled false when the engine has no use for the key and the keyboard should do its usual thing with it.
  * [commit] is still valid then: an engine may finish the current word and leave the key itself to the keyboard.
+ * @property composition everything being composed after this key, handled or not. Empty removes it from the text field.
  */
 data class EngineOutput(
     val handled: Boolean,

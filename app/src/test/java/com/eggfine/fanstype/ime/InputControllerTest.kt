@@ -29,7 +29,7 @@ class InputControllerTest {
                 }
                 EngineKey.Backspace -> if (typed.isEmpty()) return EngineOutput(false) else typed = typed.dropLast(1)
                 EngineKey.Space -> return if (typed.isEmpty()) EngineOutput(false) else selectCandidate(0)
-                EngineKey.Enter -> return EngineOutput(handled = false)
+                EngineKey.Enter -> return EngineOutput(handled = false, composition = typed)
             }
             return EngineOutput(handled = true, composition = typed)
         }
@@ -82,6 +82,15 @@ class InputControllerTest {
         val controller = InputController(FakePinyin(), editor)
         controller.type("ni,")
         assertEquals("你,", editor.text)
+    }
+
+    @Test
+    fun aKeyTheEngineIgnoresLeavesTheCompositionAlone() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.type("ni")
+        controller.onKey(EngineKey.Enter)
+        assertEquals("ni", editor.composing)
+        assertEquals(1, editor.enters)
     }
 
     @Test

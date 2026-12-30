@@ -27,7 +27,9 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --stacktrace
+      # The storage for artifacts is shared by the whole account. When it is full, the checks above still count.
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: FansType-debug
           path: app/build/outputs/apk/debug/*.apk
@@ -51,7 +53,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: ReactiveCircus/android-emulator-runner@e93c997dcab69054e999e3924af3d21c4a736e13 # v2.9.0
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
           target: google_apis
@@ -61,8 +63,19 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
       - uses: actions/upload-artifact@v7
+        id: upload
         if: always()
+        continue-on-error: true
         with:
           name: smoke-test
           path: smoke-test
           retention-days: 14
+      # Restore one with: base64 -d
+      - name: Print the screenshots when they could not be uploaded
+        if: always() && steps.upload.outcome == 'failure'
+        run: |
+          for file in smoke-test/*.png; do
+            echo "::group::$file"
+            base64 "$file"
+            echo "::endgroup::"
+          done

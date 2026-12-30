@@ -16,10 +16,14 @@ class FansTypeService : InputMethodService(), Editor {
     private val controller = InputController(DirectEngine, this)
     private var keyboard: KeyboardView? = null
 
+    /** The kind of field the keyboard was last set up for; null for a new keyboard. */
+    private var shownInputType: Int? = null
+
     override fun onCreateInputView(): View =
         KeyboardView(this).also {
             it.onKey = ::onKey
             keyboard = it
+            shownInputType = null
         }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
@@ -29,6 +33,9 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Some apps restart the input while the user is typing: keep Shift, the symbols and the pressed keys then.
+        if (restarting && info.inputType == shownInputType) return
+        shownInputType = info.inputType
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
         keyboard?.reset(
             showSymbols = inputClass == InputType.TYPE_CLASS_NUMBER ||
