@@ -83,7 +83,7 @@
     <string name="without_font">Without</string>
     <string name="import_">Open a file</string>
     <string name="import_question">Use this design?</string>
-    <string name="import_warning">It replaces your colours, sizes, keys and buttons. Save yours first if you want to keep it.</string>
+    <string name="import_warning">It replaces your colours, sizes, keys and buttons, and your font if the file has one. Save yours first if you want to keep it.</string>
     <string name="reset_all">Reset everything</string>
     <string name="reset_warning">Colours, sizes, keys and buttons go back to how they were at first. Learned words stay.</string>
     <string name="exported">Saved</string>

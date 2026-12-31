@@ -67,13 +67,16 @@ internal class SettingsState(private val context: Context, val preferences: Pref
 
     fun read(uri: Uri) = work(R.string.no_design, { files.import(uri) }) {
         dropImported()
-        imported = it.copy(font = it.font ?: preferences.design.font) // not every file has one
+        imported = it
     }
+
+    /** Not every file has a font: the one in use stays then. */
+    fun withOwnFont(design: Design) = design.copy(font = design.font ?: this.design.font)
 
     fun takeImported() {
         val design = imported ?: return
         imported = null
-        keepFiles(design)
+        keepFiles(withOwnFont(design))
     }
 
     fun dropImported() {

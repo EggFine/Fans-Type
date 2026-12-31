@@ -80,7 +80,7 @@
     <string name="without_font">不带字体</string>
     <string name="import_">导入方案</string>
     <string name="import_question">使用这份方案？</string>
-    <string name="import_warning">会替换现在的配色、大小、按键和按钮。想保留现在的，请先导出。</string>
+    <string name="import_warning">会替换现在的配色、大小、按键和按钮；文件里有字体时，字体也会换掉。想保留现在的，请先导出。</string>
     <string name="reset_all">全部恢复默认</string>
     <string name="reset_warning">配色、大小、按键和按钮都会变回最初的样子，记住的词不受影响。</string>
     <string name="exported">已导出</string>

@@ -138,7 +138,7 @@ private fun ShareRows(settings: SettingsState) {
             onDismiss = settings::dropImported, onConfirm = settings::takeImported,
         ) {
             // Low enough to leave room for the buttons
-            KeyboardPreview(settings, Modifier.padding(bottom = 16.dp), design, share = 0.35f, onPick = {})
+            KeyboardPreview(settings, Modifier.padding(bottom = 16.dp), settings.withOwnFont(design), share = 0.35f, onPick = {})
         }
     }
     if (asksForFont) {

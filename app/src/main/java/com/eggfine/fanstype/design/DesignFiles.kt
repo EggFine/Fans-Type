@@ -39,7 +39,8 @@ class DesignFiles(private val context: Context) {
             val scale = maxOf(info.size.width, info.size.height).toFloat() / PICTURE_SIZE
             if (scale > 1) decoder.setTargetSize((info.size.width / scale).toInt().coerceAtLeast(1), (info.size.height / scale).toInt().coerceAtLeast(1))
         }
-        return add("picture", ".jpg") { picture.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        // It says nothing else when the storage is full
+        return add("picture", ".jpg") { if (!picture.compress(Bitmap.CompressFormat.JPEG, 88, it)) throw IOException("cannot write the picture") }
     }
 
     /** @throws IOException when the file cannot be read or is no font */
@@ -58,8 +59,12 @@ class DesignFiles(private val context: Context) {
         val name = "$kind-${UUID.randomUUID()}$ending"
         folder.mkdirs()
         val new = File(folder, "new")
-        new.outputStream().use(write)
-        if (!new.renameTo(File(folder, name))) throw IOException("cannot rename $new")
+        try {
+            new.outputStream().use(write)
+            if (!new.renameTo(File(folder, name))) throw IOException("cannot rename $new")
+        } finally {
+            new.delete() // still there only after a failure
+        }
         return name
     }
 
@@ -115,16 +120,21 @@ class DesignFiles(private val context: Context) {
         var picture: String? = null
         var font: String? = null
         // The sizes in the file may be wrong, and what is not known here has to be read as well to get past it
-        repeat(MOST_ENTRIES) {
-            val name = zip.nextEntry?.name ?: return@repeat
-            when {
-                name == DESIGN -> design = designOf(JSONObject(zip.readAtMost(TEXT_BYTES).decodeToString()))
-                name == PICTURE && picture == null -> picture = addPicture(zip.readAtMost(PICTURE_BYTES))
-                name == FONT && font == null -> font = addFont(zip)
-                else -> zip.copyAtMost(FONT_BYTES, null)
+        try {
+            repeat(MOST_ENTRIES) {
+                val name = zip.nextEntry?.name ?: return@repeat
+                when {
+                    name == DESIGN -> design = designOf(JSONObject(zip.readAtMost(TEXT_BYTES).decodeToString()))
+                    name == PICTURE && picture == null -> picture = addPicture(zip.readAtMost(PICTURE_BYTES))
+                    name == FONT && font == null -> font = addFont(zip)
+                    else -> zip.copyAtMost(FONT_BYTES, null)
+                }
             }
+            return design?.copy(picture = picture, font = font) ?: throw IOException("no design in the file")
+        } catch (e: Throwable) {
+            listOfNotNull(picture, font).forEach { File(folder, it).delete() }
+            throw e
         }
-        return design?.copy(picture = picture, font = font) ?: throw IOException("no design in the file")
     }
 
     private fun addPicture(bytes: ByteArray) = addPicture(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), EXPORTED_PIXELS)
