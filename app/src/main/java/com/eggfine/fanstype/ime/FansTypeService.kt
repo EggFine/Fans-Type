@@ -39,6 +39,7 @@ import com.eggfine.fanstype.settings.Setting
 import com.eggfine.fanstype.settings.SettingsActivity
 import com.eggfine.fanstype.settings.adding
 import com.eggfine.fanstype.settings.fresh
+import com.eggfine.fanstype.settings.toggling
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -91,6 +92,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 Setting.DESIGN -> redesign()
                 Setting.OTHER -> {
                     showTraditional()
+                    controller.pins = preferences.pins
                     changeSuggester()
                     showSpaces(currentInputEditorInfo)
                     inputView?.oneHanded = preferences.oneHanded
@@ -100,6 +102,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         }
         clipboard.addPrimaryClipChangedListener(onCopy)
         showTraditional()
+        controller.pins = preferences.pins
         showSpaces(currentInputEditorInfo)
         startEngine()
     }
@@ -155,7 +158,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             },
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
-            onForget = controller::forgetCandidate,
+            onForget = ::forget,
             onDropSuggestions = {
                 justCopied = null
                 controller.dropSuggestions()
@@ -167,6 +170,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             feedback = Feedback(this, preferences, design),
             onSlide = ::slideCursor,
             onPage = ::openSettings,
+            pinAt = controller::pinAt,
+            onPin = { preferences.pins = preferences.pins.toggling(it) },
         )
         view.oneHanded = preferences.oneHanded
         view.traditional = preferences.traditional
@@ -180,6 +185,13 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         blendNavigationBar(look)
         showMode()
         return view
+    }
+
+    /** A word that stayed first would not look forgotten. */
+    private fun forget(index: Int) {
+        val pin = controller.pinAt(index)?.takeIf { it in controller.pins }
+        controller.forgetCandidate(index)
+        if (pin != null) preferences.pins -= pin
     }
 
     /** By default the system lays a grey veil over the navigation bar below the keys, or gives it a colour of its own. */

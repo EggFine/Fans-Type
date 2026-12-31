@@ -1,6 +1,8 @@
 #include "session.h"
 
 #include "dates.h"
+#include "pins.h"
+#include "words.h"
 
 #include <rime/algo/algebra.h>
 #include <rime/algo/dynamics.h>
@@ -92,16 +94,6 @@ constexpr size_t kMostReadings = 24;
 constexpr size_t kLongestSyllable = 6;
 constexpr size_t kMostShort = 4;  // syllables of which some are only first letters, as in the schema
 
-bool IsKey(char c) { return c >= 'A' && c <= 'Z'; }
-
-// The keys for some letters, as data/fanstype_nine.schema.yaml has them
-std::string KeysFor(std::string letters) {
-  for (char& c : letters) {
-    if (c >= 'a' && c <= 'z') c = "AAADDDGGGJJJMMMPPPPTTTWWWW"[c - 'a'];
-  }
-  return letters;
-}
-
 // Without those that data/fanstype_nine.schema.yaml erases
 std::set<std::string> SyllablesOf(const std::filesystem::path& shared_build) {
   rime::Table table(rime::path(shared_build / "rime_ice.table.bin"));
@@ -155,28 +147,6 @@ std::vector<std::string> SplitAtDelimiters(const std::string& text) {
   }
   if (parts.back().empty()) parts.pop_back();
   return parts;
-}
-
-// What was typed for a phrase, such as "MG GA", with the letters of its Pinyin, "ni hao", for the keys: "ni ha".
-std::string SpellOut(const std::string& typed, const std::string& pinyin) {
-  std::istringstream syllables(pinyin);
-  std::string out, syllable;
-  for (size_t start = 0; start < typed.size();) {
-    const size_t end = std::min(typed.find_first_of(" '", start), typed.size());
-    if (end == start) {
-      out += typed[start++];
-      continue;
-    }
-    const auto keys = typed.substr(start, end - start);
-    start = end;
-    if (!(syllables >> syllable) || !IsKey(keys[0])) {
-      out += keys;  // letters already, as the user has picked them
-    } else {
-      // Fewer keys than letters when it is not complete, or abbreviated
-      out += KeysFor(syllable).compare(0, keys.size(), keys) == 0 ? syllable.substr(0, keys.size()) : syllable;
-    }
-  }
-  return out;
 }
 
 // Where the first key is in the part of the input that is still open, or npos
@@ -306,6 +276,7 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   is_set_up = true;
   api->initialize(&traits);
   RegisterDates();
+  RegisterPins();
   MergeAll(std::filesystem::path(user_dir) / "import");
   RimeSessionId id = api->create_session();
   if (!id || !api->select_schema(id, schema)) return nullptr;
@@ -372,17 +343,31 @@ bool Session::IsLearned(int index) {
   // The API does not tell where a candidate comes from
   rime::Context* context = ContextOf(id_);
   if (!context || context->composition().empty()) return false;
-  auto candidate = context->composition().back().GetCandidateAt(index);
-  auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
-  if (!phrase) return false;
-  // An emoji stands for a word, but is not learned. Traditional characters do as well, but have the word as their comment.
-  if (phrase->text() != candidate->text() && candidate->comment() != "〔" + phrase->text() + "〕") return false;
-  if (phrase->type() == "user_table") return false;  // a phrase from custom_phrase.txt, which is only read
+  const auto word = WordOf(context->composition().back().GetCandidateAt(index));
   // A word learned as a part of a sentence has no count of its own yet. A completion may be from either dictionary.
-  return phrase->type() == "user_phrase" || phrase->entry().commit_count > 0;
+  return word && (word->type() == "user_phrase" || word->entry().commit_count > 0);
 }
 
 void Session::Forget(int index) { api_->delete_candidate(id_, index); }
+
+std::string Session::PinAt(int index) {
+  const rime::Context* context = ContextOf(id_);
+  if (!context || context->composition().empty()) return "";
+  const auto pin = PinFor(context->composition().back().GetCandidateAt(index));
+  std::string out;
+  if (pin.text.empty()) return out;
+  Append(&out, pin.pinyin.c_str());
+  Append(&out, pin.text.c_str());
+  return out;
+}
+
+void Session::SetPins(const std::vector<std::string>& pins) {
+  std::vector<Pin> all;
+  for (size_t i = 0; i + 1 < pins.size(); i += 2) all.push_back({pins[i], pins[i + 1]});
+  ::SetPins(all);
+  before_pick_.clear();
+  if (rime::Context* context = ContextOf(id_)) context->RefreshNonConfirmedComposition();
+}
 
 // The end of what librime can spell from there on, found in the same way as its Syllabifier does: with whole syllables as
 // far as they go, and then the beginning of one if that takes all the rest

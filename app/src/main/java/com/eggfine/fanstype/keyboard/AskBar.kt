@@ -9,8 +9,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.engine.Pin
 
-/** Covers the candidate bar to ask whether to forget a learned word, or to offer back the text that was cleared. */
+/** Covers the candidate bar to ask what to do with a word, or to offer back the text that was cleared. */
 @SuppressLint("ViewConstructor") // Created in code by InputView only
 class AskBar(
     context: Context,
@@ -22,6 +23,7 @@ class AskBar(
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
     private val question = label(look.text)
     private val yes = button(look.first)
+    private val forget = button(look.text)
     private val no = button(look.text)
 
     /** What tools/smoke-test.sh knows the first button by. */
@@ -31,11 +33,27 @@ class AskBar(
         setBackgroundColor(look.background)
         isClickable = true // touches must not reach the candidates behind
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
-        question.ellipsize = TextUtils.TruncateAt.MIDDLE
         addView(question, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(yes, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        addView(forget, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         addView(no, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        forget.setText(R.string.forget)
         visibility = GONE
+    }
+
+    /** @param onForget null for a word that was not learned */
+    fun offerToPin(pin: Pin, isPinned: Boolean, onPin: () -> Unit, onForget: (() -> Unit)?) {
+        val text = context.getString(R.string.word_with_pinyin, pin.text, pin.pinyin)
+        ask(if (isPinned) "UNPIN" else "PIN", text, if (isPinned) R.string.unpin else R.string.pin_first, R.string.close) { if (it) onPin() }
+        question.ellipsize = TextUtils.TruncateAt.END // the word matters more than its Pinyin
+        if (onForget != null) {
+            forget.visibility = VISIBLE
+            forget.onTap {
+                hide()
+                onForget()
+            }
+        }
+        feedback.hold(this)
     }
 
     fun askToForget(word: String, onForget: () -> Unit) {
@@ -53,11 +71,13 @@ class AskBar(
     private fun ask(name: String, text: String, yesText: Int, noText: Int, onAnswer: (Boolean) -> Unit) {
         this.name = name
         question.text = text
+        question.ellipsize = TextUtils.TruncateAt.MIDDLE
         yes.setText(yesText)
         yes.onTap {
             hide()
             onAnswer(true)
         }
+        forget.visibility = GONE
         no.setText(noText)
         no.onTap {
             hide()
@@ -89,6 +109,8 @@ class AskBar(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        if (visibility == VISIBLE) yes.logAsKey(name)
+        if (visibility != VISIBLE) return
+        yes.logAsKey(name)
+        if (forget.visibility == VISIBLE) forget.logAsKey("FORGET")
     }
 }

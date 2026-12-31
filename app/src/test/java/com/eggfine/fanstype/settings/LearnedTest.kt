@@ -1,6 +1,7 @@
 package com.eggfine.fanstype.settings
 
 import com.eggfine.fanstype.engine.Phrase
+import com.eggfine.fanstype.engine.Pin
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.ZipEntry
@@ -25,12 +26,14 @@ class LearnedTest {
     @Test
     fun wordsAndPhrasesComeBack() {
         val phrases = listOf(Phrase("yx", "me@example.com"), Phrase("dz", "\"路\" 👋"))
-        val file = ByteArrayOutputStream().also(Learned(words, phrases)::writeTo).toByteArray()
+        val file = ByteArrayOutputStream().also(Learned(words, phrases, listOf(Pin("shi shi", "史诗")))::writeTo).toByteArray()
         val learned = learnedFrom(file.inputStream())
         assertArrayEquals(words, learned.words)
         assertEquals(phrases, learned.phrases)
+        assertEquals(listOf(Pin("shi shi", "史诗")), learned.pins)
         assertEquals(1, learned.wordCount)
-        assertEquals("only words", emptyList<Phrase>(), learnedFrom(zipOf("note.txt" to words, "words.userdb.txt" to words).inputStream()).phrases)
+        val onlyWords = learnedFrom(zipOf("note.txt" to words, "words.userdb.txt" to words).inputStream())
+        assertEquals("from an older version", emptyList<Any>(), onlyWords.phrases + onlyWords.pins)
     }
 
     @Test

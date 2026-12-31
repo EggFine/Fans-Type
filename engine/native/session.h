@@ -34,6 +34,10 @@ class Session {
   // Whether the candidate comes from what was learned, and forgetting that. The word stays when the dictionary has it.
   bool IsLearned(int index);
   void Forget(int index);
+  // How a candidate is, or would be, fixed to the first place: what was typed for it, and the word. Empty when it is no word.
+  std::string PinAt(int index);
+  // All words that are fixed, each as from PinAt, the first one first. A word that is being typed goes on with them.
+  void SetPins(const std::vector<std::string>& pins);
   // What the next keys may spell, on nine keys only. The likely ones come first, then those for more keys.
   std::vector<std::string> Readings();
   // Settles for one of them. A Backspace right after it takes that back.

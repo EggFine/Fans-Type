@@ -507,6 +507,29 @@ press FORGET; sleep 1; press SPACE; sleep 1
 echo "ok after ${SECONDS}s: forgotten"
 clear_field
 
+# Another word is fixed to the first place, until that is undone
+letters shishi; press SPACE; sleep 1
+usual=$(field_text)
+clear_field
+hold_candidate() {
+  local at; at=$(key_at CANDIDATE "$1")
+  # shellcheck disable=SC2086
+  adb shell input swipe $at $at 1000
+}
+letters shishi; sleep 1; hold_candidate 2
+wait_for "the question whether to fix the word" key_known PIN
+sleep 1; shot pin
+press PIN; sleep 1; press SPACE; sleep 1
+pinned=$(field_text)
+[ -n "$pinned" ] && [ "$pinned" != "$usual" ] || fail "another word is not fixed to the first place (reads '$pinned')"
+clear_field
+letters shishi; sleep 1; hold_candidate 0
+wait_for "the question whether to undo that" key_known UNPIN
+press UNPIN; sleep 1; press SPACE; sleep 1
+[ -n "$(field_text)" ] || fail "no word is typed after undoing that"
+echo "ok after ${SECONDS}s: fixed '$pinned' to the first place, and undone"
+clear_field
+
 # English, with the rest of a word on offer
 press SWITCH_LANGUAGE
 letters keyb; sleep 1; shot english

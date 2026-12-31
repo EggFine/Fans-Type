@@ -4,6 +4,7 @@ import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.EngineOutput
 import com.eggfine.fanstype.engine.InputEngine
 import com.eggfine.fanstype.engine.NextWords
+import com.eggfine.fanstype.engine.Pin
 import java.time.LocalDateTime
 
 /** What the controller needs from the text field and the screen. Implemented by [FansTypeService], and by a fake in tests. */
@@ -54,6 +55,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             field = value
             value.setPrivate(isPrivate)
             value.setTraditional(traditional)
+            value.setPins(pins)
         }
 
     /** Whether the user wants Chinese; otherwise keys are typed as they are. */
@@ -72,6 +74,15 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             field = value
             val output = engine.setTraditional(value)
             if (composing) apply(output) else dropSuggestions()
+        }
+
+    /** The words that the user has fixed to the first place. */
+    var pins = emptyList<Pin>()
+        set(value) {
+            if (field == value) return
+            field = value
+            val output = engine.setPins(value)
+            if (composing) apply(output)
         }
 
     /** Whether keys currently go to the engine. */
@@ -295,6 +306,9 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     fun forgetCandidate(index: Int) {
         if (isLearned(index)) apply(engine.forget(index))
     }
+
+    /** See [InputEngine.pinAt]. In a private field a word can only be let go. */
+    fun pinAt(index: Int) = if (composing) engine.pinAt(index)?.takeIf { !isPrivate || it in pins } else null
 
     fun moreCandidates(from: Int, count: Int) = if (composing) engine.candidates(from, count) else emptyList()
 

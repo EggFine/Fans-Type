@@ -494,6 +494,135 @@ int main(int, char* argv[]) {
   session.reset();
   std::filesystem::remove(file);
 
+  // Words that the user has fixed to the first place
+  const auto open_as = [&](const char* schema) {
+    session.reset();
+    session.reset(Session::Open(argv[1], argv[2], schema, 0));
+  };
+  const auto at = [&](const std::string& word) {
+    const auto all = Split(session->Candidates(0, 300));
+    return static_cast<int>(std::find(all.begin(), all.end(), word) - all.begin());
+  };
+  const auto pin_at = [&](int index) {
+    const auto pin = Split(session->PinAt(index));
+    return pin.empty() ? "no word" : pin.at(0) + "|" + pin.at(1);
+  };
+  const auto pin_of = [&](const std::string& keys, const std::string& word) {
+    Type(*session, keys);
+    const auto pin = pin_at(at(word));
+    session->Clear();
+    return pin;
+  };
+  const auto top = [&](const std::string& keys, int count = 1) {
+    const auto out = Type(*session, keys);
+    session->Clear();
+    std::string words;
+    for (int i = 0; i < count; i++) words += (i ? "|" : "") + out.at(2 + i);
+    return words;
+  };
+  open_as("fanstype");
+  const auto usually = top("shishi", 3);
+  Type(*session, "shishi");
+  const int place = at("史诗");
+  Expect("a word further down", place > 2 && place < 300 ? "offered" : "missing", "offered");
+  Expect("how it is fixed", pin_at(place), "shi shi|史诗");
+  session->SetPins({"shi shi", "史诗"});
+  out = Split(session->Output(300));
+  Expect("comes first at once", out.at(1) + "|" + out.at(2), "shi shi|史诗");
+  Expect("before the others in their order", out.at(3) + "|" + out.at(4) + "|" + out.at(5), usually);
+  Expect("and only once", std::to_string(std::count(out.begin(), out.end(), "史诗")), "1");
+  Expect("is not learned by that", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Process(' ');
+  Expect("Space commits it", Split(session->Output(1)).at(0), "史诗");
+  session->Flush();
+  Type(*session, "shishi");
+  Expect("is learned like any other", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  session->Forget(0);
+  Expect("and forgotten, but stays first", Split(session->Output(1)).at(2), "史诗");
+  session->Clear();
+  Expect("with a mark between the syllables", top("shi'shi"), "史诗");
+  Expect("not for the first letters", top("ss") == "史诗" ? "first" : "as before", "as before");
+  Expect("nor in the middle of a sentence", top("jintiantianqizhenbucuo"), "今天天气真不错");
+  Type(*session, "shishiqiushi");
+  Expect("a longer word before it", Split(session->Output(1)).at(2), "实事求是");
+  out = Split(session->Candidates(0, 300));
+  const auto shorter = std::find_if(out.begin(), out.end(), [&](const auto& word) { return usually.find(word) != std::string::npos || word == "史诗"; });
+  Expect("for a part of the keys the first as well", shorter == out.end() ? "none" : *shorter, "史诗");
+  session->Select(static_cast<int>(shorter - out.begin()));
+  out = Split(session->Output(5));
+  Expect("and the rest goes on", out.at(1), "史诗qiu shi");
+  session->SetPins({"shi shi", "史诗", "qiu shi", out.at(4)});
+  Expect("with words of its own", Split(session->Output(1)).at(2), out.at(4));
+  Expect("behind the one that was chosen", Split(session->Output(1)).at(1), "史诗qiu shi");
+  session->Clear();
+  // Two for the same keys, then other kinds of words
+  session->SetPins({"shi shi", "失势", "shi shi", "史诗", "xi an", "西安", "s", "是", "hello", "hello", "xiang fa", "想法"});
+  Expect("two in their order", top("shishi", 2), "失势|史诗");
+  Expect("another way to divide the letters", top("xian"), "西安");
+  Expect("a single letter", top("s"), "是");
+  Expect("how a word for its first letters is fixed", pin_of("ss", "实施"), "s s|实施");
+  Expect("an English word", pin_of("hello", "hello"), "hello|hello");
+  Expect("a date is no word", pin_of("rq", "2026-12-31"), "no word");
+  Expect("nor is an emoji", pin_of("daxiao", "😄"), "no word");
+  const auto guess = Split(Type(*session, "nidaogongsilema").at(3) + '\0').at(0);
+  session->Clear();
+  Expect("a sentence", pin_of("nidaogongsilema", guess), "ni dao gong si le ma|" + guess);
+  session->SetPins({"ni dao gong si le ma", guess});
+  Expect("comes first", top("nidaogongsilema"), guess);
+  // In traditional characters
+  session->SetPins({"tou fa", "头发", "fa", "髮"});
+  session->SetTraditional(true);
+  Expect("fixed in simplified characters", top("toufa"), "頭髮");
+  Type(*session, "toufa");
+  Expect("and known as such", pin_at(0), "tou fa|头发");
+  session->Clear();
+  Expect("one of two forms", top("fa"), "髮");
+  session->SetTraditional(false);
+  Expect("which is not there in simplified ones", top("fa") == "髮" ? "first" : "as before", "as before");
+  session->SetPins({});
+  Expect("without them as before", top("shishi", 3), usually);
+  // The same in all ways of typing
+  const std::vector<std::string> fixed = {"shi shi", "史诗", "zhong guo", "种过", "xing xing", "行星", "lv se", "绿色", "yuan", "圆"};
+  const std::vector<std::vector<std::string>> typed = {
+      {"fanstype", "shishi", "yuan", "lvse"}, {"fanstype_flypy", "uiui", "yr", "lvse"}, {"fanstype_ziranma", "uiui", "yr", "lvse"},
+      {"fanstype_mspy", "uiui", "yr", "lyse"}, {"fanstype_sogou", "uiui", "yr", "lyse"}, {"fanstype_abc", "vivi", "yp", "lvse"},
+      {"fanstype_ziguang", "iiii", "yl", "lvse"}, {"fanstype_jiajia", "iiii", "yc", "lvse"}, {"fanstype_nine", "PGGPGG", "WTAM", "JTPD"},
+  };
+  for (const auto& keys : typed) {
+    open_as(keys[0].c_str());
+    Expect(keys[0], pin_of(keys[1], "史诗") + " " + pin_of(keys[2], "圆") + " " + pin_of(keys[3], "绿色"), "shi shi|史诗 yuan|圆 lv se|绿色");
+    session->SetPins(fixed);
+    Expect("first with these keys", top(keys[1]) + top(keys[2]) + top(keys[3]), "史诗圆绿色");
+  }
+  // On nine keys the same keys spell more than one word
+  session->SetPins({"mi", "米", "ni", "妮", "ni hao", "拟好"});
+  Expect("the latest one for the same keys", top("MG", 2), "米|妮");
+  Type(*session, "MG");
+  pick("ni");
+  Expect("the one that is spelled that way", Split(session->Output(1)).at(2), "妮");
+  session->Clear();
+  Type(*session, "MGGAM");
+  Expect("the word", Split(session->Output(1)).at(2), "拟好");
+  Expect("and its Pinyin", Split(session->Output(1)).at(1), "ni hao");
+  pick("ni");
+  Expect("with a syllable picked", Split(session->Output(1)).at(2), "拟好");
+  session->SetPins({});
+  Expect("gone while typing", Split(session->Output(1)).at(2), "你好");
+  session->Clear();
+  Expect("the first letters", pin_of("WW", "微信"), "w x|微信");
+  // Before a phrase of the user's own
+  session.reset();
+  std::ofstream(file) << "# no comment\n" << mail << "\tnihao\t1\n";
+  open_as("fanstype");
+  Expect("a phrase is no word", pin_of("nihao", mail), "no word");
+  session->SetPins({"ni hao", "你好"});
+  Expect("comes behind", top("nihao", 2), "你好|" + mail);
+  session.reset();
+  std::filesystem::remove(file);
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 0));
+  Expect("a new session has none", top("shishi", 3), usually);
+  session.reset();
+
   // Learned words on another phone: a directory of its own stands for it
   const auto here = std::filesystem::path(argv[2]), there = here / "there";
   const auto open = [&](const std::filesystem::path& user, const char* schema = "fanstype") {
