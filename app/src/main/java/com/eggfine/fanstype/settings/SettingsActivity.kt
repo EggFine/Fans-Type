@@ -8,7 +8,10 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Switch
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.engine.FuzzyPinyin
 
 /** Walks the user through the two steps Android requires before a new keyboard can be used. */
 class SettingsActivity : Activity() {
@@ -22,6 +25,19 @@ class SettingsActivity : Activity() {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
         findViewById<Button>(R.id.licenses).setOnClickListener { showLicenses() }
+        showFuzzySounds()
+    }
+
+    private fun showFuzzySounds() {
+        val preferences = Preferences(this)
+        val rows = findViewById<LinearLayout>(R.id.fuzzy)
+        for (sound in FuzzyPinyin.entries) {
+            val switch = layoutInflater.inflate(R.layout.setting_switch, rows, false) as Switch
+            switch.text = sound.label
+            switch.isChecked = preferences.isFuzzy(sound)
+            switch.setOnCheckedChangeListener { _, on -> preferences.setFuzzy(sound, on) }
+            rows.addView(switch)
+        }
     }
 
     /** The files engine/native/build.sh collects from what it compiles. */

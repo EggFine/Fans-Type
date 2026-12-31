@@ -15,10 +15,10 @@ jbyteArray Bytes(JNIEnv* env, const std::string& text) {
   return array;
 }
 
-jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir) {
+jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir, jint fuzzy) {
   const char* shared = env->GetStringUTFChars(shared_dir, nullptr);
   const char* user = env->GetStringUTFChars(user_dir, nullptr);
-  Session* session = Session::Open(shared, user);
+  Session* session = Session::Open(shared, user, static_cast<unsigned>(fuzzy));
   env->ReleaseStringUTFChars(shared_dir, shared);
   env->ReleaseStringUTFChars(user_dir, user);
   return reinterpret_cast<jlong>(session);
@@ -27,6 +27,7 @@ jboolean Process(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)-
 void Select(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Select(index); }
 void Commit(JNIEnv*, jclass, jlong handle) { From(handle)->Commit(); }
 void Clear(JNIEnv*, jclass, jlong handle) { From(handle)->Clear(); }
+void Close(JNIEnv*, jclass, jlong handle) { delete From(handle); }
 void SetPrivate(JNIEnv*, jclass, jlong handle, jboolean on) { From(handle)->SetPrivate(on); }
 void Flush(JNIEnv*, jclass, jlong handle) { From(handle)->Flush(); }
 jbyteArray Output(JNIEnv* env, jclass, jlong handle, jint count) { return Bytes(env, From(handle)->Output(count)); }
@@ -35,7 +36,8 @@ jbyteArray Candidates(JNIEnv* env, jclass, jlong handle, jint from, jint count) 
 }
 
 const JNINativeMethod kMethods[] = {
-    {"open", "(Ljava/lang/String;Ljava/lang/String;)J", reinterpret_cast<void*>(Open)},
+    {"open", "(Ljava/lang/String;Ljava/lang/String;I)J", reinterpret_cast<void*>(Open)},
+    {"close", "(J)V", reinterpret_cast<void*>(Close)},
     {"process", "(JI)Z", reinterpret_cast<void*>(Process)},
     {"select", "(JI)V", reinterpret_cast<void*>(Select)},
     {"commit", "(J)V", reinterpret_cast<void*>(Commit)},

@@ -11,4 +11,9 @@
     <string name="engine_failed">The dictionary could not be opened. Free some storage and restart the phone.</string>
     <string name="licenses">Open-source licences</string>
     <string name="licenses_intro">Fan\'s Type is free software under GPL-3.0. It contains:</string>
+    <string name="show_all_candidates">Show all candidates</string>
+    <string name="hide_all_candidates">Back to the keys</string>
+    <string name="backspace">Backspace</string>
+    <string name="fuzzy">Fuzzy Pinyin</string>
+    <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
 </resources>

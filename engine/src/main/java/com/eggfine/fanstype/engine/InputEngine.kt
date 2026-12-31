@@ -27,6 +27,9 @@ interface InputEngine {
 
 sealed interface EngineKey {
     data class Character(val text: String) : EngineKey
+
+    /** Finishes the word and is then typed exactly as it is, unlike a [Character], which the engine may translate. */
+    data class Symbol(val text: String) : EngineKey
     data object Space : EngineKey
     data object Backspace : EngineKey
     data object Enter : EngineKey

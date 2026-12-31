@@ -2,23 +2,22 @@ package com.eggfine.fanstype.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.util.Log
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
-import android.view.WindowInsets
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.engine.InputEngine
 
 /** The row above the keys: candidates that scroll sideways, or a message while there are none. */
-@SuppressLint("ViewConstructor") // Created in code by the service only
-class CandidateBar(context: Context) : HorizontalScrollView(context) {
-    var onSelect: (Int) -> Unit = {}
-
-    /** Asked for the candidates from this position on when the user scrolls towards the end. */
-    var onMore: (Int) -> List<String> = { emptyList() }
-
+@SuppressLint("ViewConstructor") // Created in code by InputView only
+class CandidateBar(
+    context: Context,
+    private val onSelect: (Int) -> Unit,
+    /** Asked for more candidates when the user scrolls towards the end. */
+    private val onMore: (Int, Int) -> List<String>,
+) : HorizontalScrollView(context) {
     /** Shown while there are no candidates. */
     var message = ""
         set(value) {
@@ -81,9 +80,7 @@ class CandidateBar(context: Context) : HorizontalScrollView(context) {
             cell.isSingleLine = true
             cell.minWidth = barHeight
             cell.setPadding(padding, 0, padding, 0)
-            val background = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground))
-            cell.background = background.getDrawable(0)
-            background.recycle()
+            cell.background = context.selectableBackground()
             cell.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onSelect(index)
@@ -99,7 +96,7 @@ class CandidateBar(context: Context) : HorizontalScrollView(context) {
     /** Keeps a screenful of candidates ready beyond the right edge. */
     private fun loadMore() {
         if (complete || scrollX + 2 * width < row.width) return
-        val more = onMore(count)
+        val more = onMore(count, InputEngine.FIRST_CANDIDATES)
         complete = more.isEmpty()
         append(more)
     }
@@ -107,20 +104,10 @@ class CandidateBar(context: Context) : HorizontalScrollView(context) {
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (!complete && 2 * width >= row.width) post(::loadMore) // a wide screen may not need to scroll at all
-        // Positions only, never what is typed: for tools/smoke-test.sh, like the keys in KeyboardView
-        if (count == 0 || !Log.isLoggable(KeyboardView.TAG, Log.DEBUG)) return
-        val origin = IntArray(2).also(::getLocationOnScreen)
         for (i in 0 until count) {
             val cell = row.getChildAt(i)
-            val x = origin[0] + paddingLeft + (cell.left + cell.right) / 2 - scrollX
-            if (x < origin[0] + width) Log.d(KeyboardView.TAG, "key CANDIDATE $i $x ${origin[1] + height / 2}")
+            val x = paddingLeft + (cell.left + cell.right) / 2 - scrollX
+            if (x < width) logAsKey("CANDIDATE $i", x)
         }
-    }
-
-    override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
-        // Beside a cutout in landscape, like the keys
-        val bars = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        setPadding(bars.left, 0, bars.right, 0)
-        return windowInsets
     }
 }

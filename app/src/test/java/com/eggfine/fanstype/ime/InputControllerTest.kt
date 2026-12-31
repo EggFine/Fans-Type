@@ -31,6 +31,7 @@ class InputControllerTest {
                     if (key.text == ",") return EngineOutput(handled = false, commit = take())
                     typed += key.text
                 }
+                is EngineKey.Symbol -> return EngineOutput(handled = false, commit = take())
                 EngineKey.Backspace -> if (typed.isEmpty()) return EngineOutput(false) else typed = typed.dropLast(1)
                 EngineKey.Space -> return if (typed.isEmpty()) EngineOutput(false) else selectCandidate(0)
                 EngineKey.Enter -> {
@@ -91,6 +92,19 @@ class InputControllerTest {
         val controller = InputController(FakePinyin(), editor)
         controller.type("ni,")
         assertEquals("你,", editor.text)
+    }
+
+    @Test
+    fun aHeldKeyFinishesTheWordAndTypesItsSymbol() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.type("ni")
+        controller.onKey(EngineKey.Symbol("、"))
+        controller.onKey(EngineKey.Symbol("1"))
+        assertEquals("你、1", editor.text)
+        assertEquals("", editor.composing)
+        controller.chinese = false
+        controller.onKey(EngineKey.Symbol("@"))
+        assertEquals("你、1@", editor.text)
     }
 
     @Test

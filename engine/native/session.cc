@@ -1,7 +1,50 @@
 #include "session.h"
 
+#include <rime/algo/algebra.h>
+#include <rime/config.h>
+#include <rime/dict/prism.h>
+#include <rime/dict/table.h>
+
+#include <filesystem>
+#include <iterator>
+
 namespace {
 constexpr int kNoKey = 0xffffff;  // XK_VoidSymbol
+
+// What to add to the spelling rules for sounds that count as the same. "fuzz" ranks these below what was really typed.
+// In the order of FuzzyPinyin in RimeEngine.kt.
+constexpr const char* kFuzzy[][2] = {
+    {"fuzz/^([zcs])h/$1/", "fuzz/^([zcs])([^h])/$1h$2/"},
+    {"fuzz/^n/l/", "fuzz/^l/n/"},
+    {"fuzz/^f/h/", "fuzz/^h/f/"},
+    {"fuzz/^r/l/", "fuzz/^l/r/"},
+    {"fuzz/ang$/an/", "fuzz/an$/ang/"},
+    {"fuzz/eng$/en/", "fuzz/en$/eng/"},
+    {"fuzz/ing$/in/", "fuzz/in$/ing/"},
+};
+
+// The rules are compiled into the prism, a small index from spellings to the syllables of the dictionary. librime
+// prefers one in the user directory over the one that comes with the dictionary. Written anew at every start, so that it
+// always belongs to the dictionary it is used with: that takes 25 to 50 ms on a computer.
+bool BuildPrism(const std::filesystem::path& shared_build, const std::filesystem::path& file, unsigned fuzzy) {
+  rime::Config schema;
+  if (!schema.LoadFromFile(rime::path(shared_build / "fanstype.schema.yaml"))) return false;
+  auto rules = schema.GetList("speller/algebra");
+  if (!rules) return false;
+  size_t position = 0;  // before the abbreviations, so that these also cover the added spellings
+  for (size_t i = 0; i < std::size(kFuzzy); i++) {
+    if (!(fuzzy >> i & 1)) continue;
+    for (const char* rule : kFuzzy[i]) rules->Insert(position++, rime::New<rime::ConfigValue>(rule));
+  }
+  rime::Projection projection;
+  rime::Table table(rime::path(shared_build / "rime_ice.table.bin"));
+  rime::Syllabary syllables;
+  if (!projection.Load(rules) || !table.Load() || !table.GetSyllabary(&syllables)) return false;
+  rime::Script script;
+  for (const auto& syllable : syllables) script.AddSyllable(syllable);
+  rime::Prism prism{rime::path(file)};
+  return projection.Apply(&script) && prism.Build(syllables, &script, table.dict_file_checksum()) && prism.Save();
+}
 
 void Append(std::string* out, const char* text) {
   if (text) *out += text;
@@ -9,7 +52,15 @@ void Append(std::string* out, const char* text) {
 }
 }  // namespace
 
-Session* Session::Open(const char* shared_dir, const char* user_dir) {
+Session* Session::Open(const char* shared_dir, const char* user_dir, unsigned fuzzy) {
+  const auto prism = std::filesystem::path(user_dir) / "build" / "rime_ice.prism.bin";
+  std::error_code ignored;
+  std::filesystem::create_directories(prism.parent_path(), ignored);
+  // Without the prism, for example when the storage is full, everything but the fuzzy sounds still works
+  if (!fuzzy || !BuildPrism(std::filesystem::path(shared_dir) / "build", prism, fuzzy)) {
+    std::filesystem::remove(prism, ignored);
+  }
+
   RimeApi* api = rime_get_api();
   RIME_STRUCT(RimeTraits, traits);
   traits.shared_data_dir = shared_dir;

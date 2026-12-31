@@ -42,4 +42,20 @@ class KeyboardLayoutTest {
             .filter { it.key.action == KeyAction.TEXT }.map { it.key.label }
         assertTrue(labels.containsAll(('a'..'z').map { it.toString() }))
     }
+
+    @Test
+    fun heldKeysOfferTheirSymbolsOnce() {
+        for (key in layouts.flatMap { it.place(1000f, 400f) }.map { it.key }.filter { it.action == KeyAction.TEXT }) {
+            for (held in listOf(key.held, key.heldInChinese)) {
+                assertTrue("${key.label} offers nothing twice or empty", held.distinct() == held && "" !in held)
+                assertTrue("${key.label} offers too many for a narrow screen", held.size <= 7)
+            }
+        }
+    }
+
+    @Test
+    fun theFirstRowOffersTheDigits() {
+        val firstRow = KeyboardLayout.Letters.place(1000f, 400f).filter { it.top == 0f }
+        assertEquals("1234567890", firstRow.joinToString("") { it.key.held.single() })
+    }
 }

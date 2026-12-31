@@ -9,8 +9,9 @@
 class Session {
  public:
   // shared_dir holds the compiled dictionary and is only read; learned words go to user_dir.
+  // fuzzy says which sounds count as the same: one bit for each pair in kFuzzy, in session.cc.
   // Returns null when the dictionary cannot be loaded.
-  static Session* Open(const char* shared_dir, const char* user_dir);
+  static Session* Open(const char* shared_dir, const char* user_dir, unsigned fuzzy);
   ~Session();
   Session(const Session&) = delete;
   Session& operator=(const Session&) = delete;

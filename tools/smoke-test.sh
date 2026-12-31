@@ -30,12 +30,13 @@ dump() {
   fi
   echo "$xml"
 }
-node() { dump | grep -o '<node[^>]*resource-id="com.eggfine.fanstype:id/try_it"[^>]*>' | head -1; }
+# node [attribute]: the first element with it on screen, by default the text field
+node() { dump | grep -o "<node[^>]*${1:-resource-id=\"com.eggfine.fanstype:id/try_it\"}[^>]*>" | head -1; }
 field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/'; }
 field_is() { [ "$(field_text)" = "$1" ]; }
 # Reading the screen fails now and then on a busy device, so the position is kept from the attempt that worked
 find_field() {
-  read -r x1 y1 x2 y2 < <(node | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+  read -r x1 y1 x2 y2 < <(node "$@" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
 }
 # Every layout change logs the centre of each key: "key <ACTION> <label> <x> <y>"
 key_at() { adb logcat -d -s FansType:D | tr -d '\r' | awk -v a="$1" -v l="$2" '{ for (i = 1; i < NF; i++) if ($i == "key" && $(i+1) == a && (l == "" || $(i+2) == l)) p = $(NF-1) " " $NF } END { print p }'; }
@@ -45,6 +46,22 @@ press() {
   [ -n "$at" ] || fail "no key $1 ${2:-}"
   # shellcheck disable=SC2086
   adb shell input tap $at
+}
+# hold <position> <action> <label> [screenshot]: holds a key until it offers its symbols and slides to one of them
+popups() { adb logcat -d -s FansType:D | grep -c 'key HELD 0 ' || true; }
+popup_opened() { [ "$(popups)" -gt "$1" ]; }
+hold() {
+  local at before; at=$(key_at "$2" "$3"); before=$(popups)
+  [ -n "$at" ] || fail "no key $2 $3"
+  # shellcheck disable=SC2086
+  adb shell input motionevent DOWN $at
+  wait_for "what $3 offers when held" popup_opened "$before"
+  at=$(key_at HELD "$1")
+  # shellcheck disable=SC2086
+  adb shell input motionevent MOVE $at
+  if [ -n "${4:-}" ]; then sleep 1; shot "$4"; fi
+  # shellcheck disable=SC2086
+  adb shell input motionevent UP $at
 }
 expect() { wait_for "the field to read '$1' (reads '$(field_text || true)')" field_is "$1"; echo "ok after ${SECONDS}s: $1"; }
 
@@ -87,6 +104,41 @@ letters ni; sleep 1; adb shell input keyevent 4; sleep 1
 wait_for "the keyboard to come back" open_keyboard
 letters hao; press SPACE
 expect "ni好"
+clear_field
+
+# All candidates: one far beyond the row above the keys, and the keys are back once it is chosen
+letters shi; sleep 1; press EXPAND
+wait_for "the panel with all candidates" key_known PANEL 20
+shot panel
+press PANEL 20; sleep 1
+chosen=$(field_text)
+[ -n "$chosen" ] && [ "$chosen" != shi ] || fail "nothing was chosen in the panel (reads '$chosen')"
+letters nihao; press SPACE
+expect "${chosen}你好"
+clear_field
+
+# Held keys finish the word and offer more symbols than fit on the keys
+letters ni; hold 0 TEXT ,
+hold 0 TEXT q; press TEXT .
+hold 1 TEXT k held
+expect "你、1.《"
+clear_field
+
+# Fuzzy sounds are turned on in the settings and work at once
+adb shell input keyevent 4; sleep 1 # hides the keyboard
+swipe_page() { adb shell input swipe 300 "$1" 300 "$2" 300; sleep 1; }
+turn_on_fuzzy() {
+  node 'text="z c s = zh ch sh"' | grep -q 'checked="true"' && return
+  swipe_page 900 400
+  find_field 'text="z c s = zh ch sh"' && adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) && sleep 1
+  node 'text="z c s = zh ch sh"' | grep -q 'checked="true"'
+}
+wait_for "the switch for fuzzy sounds" turn_on_fuzzy
+shot fuzzy
+swipe_page 400 1100; swipe_page 400 1100
+wait_for "the keyboard after the settings" open_keyboard
+letters zongguo; sleep 1; press SPACE
+expect "中国"
 clear_field
 
 # A chosen word moves to the front and is remembered by a new process

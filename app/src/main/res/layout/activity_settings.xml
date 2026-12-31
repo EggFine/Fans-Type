@@ -37,6 +37,25 @@
             android:hint="@string/try_it"
             android:inputType="textMultiLine" />
 
+        <TextView
+            style="?android:attr/listSeparatorTextViewStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/fuzzy" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="8dp"
+            android:text="@string/fuzzy_intro" />
+
+        <LinearLayout
+            android:id="@+id/fuzzy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <Button
             android:id="@+id/licenses"
             style="?android:attr/borderlessButtonStyle"

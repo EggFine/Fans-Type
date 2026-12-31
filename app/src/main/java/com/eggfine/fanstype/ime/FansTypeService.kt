@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.ime
 
+import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
 import android.util.Log
@@ -7,21 +8,26 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.LinearLayout
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.engine.DirectEngine
 import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.RimeEngine
-import com.eggfine.fanstype.keyboard.CandidateBar
+import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardView
-import kotlin.concurrent.thread
+import com.eggfine.fanstype.settings.Preferences
+import java.util.concurrent.Executors
 
 class FansTypeService : InputMethodService(), Editor {
     private val controller = InputController(DirectEngine, this)
-    private var keyboard: KeyboardView? = null
-    private var candidateBar: CandidateBar? = null
+    private var inputView: InputView? = null
+    private lateinit var preferences: Preferences
+    private val engineStarter = Executors.newSingleThreadExecutor()
+
+    /** Counts the starts of the engine: only the last one may be used, as it closes those before it. */
+    private var engineStarts = 0
+    private val onPreferenceChange = OnSharedPreferenceChangeListener { _, _ -> startEngine() }
 
     /** Why there is no Chinese yet, or null when the engine runs. */
     private var engineMessage: Int? = R.string.engine_starting
@@ -31,11 +37,23 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun onCreate() {
         super.onCreate()
-        thread(name = "engine start") {
-            val engine = runCatching { RimeEngine.open(applicationContext) }
+        preferences = Preferences(this)
+        preferences.observe(onPreferenceChange)
+        startEngine()
+    }
+
+    /** Also when the engine runs already: it takes the fuzzy sounds only at its start. */
+    private fun startEngine() {
+        controller.engine = DirectEngine
+        engineMessage = R.string.engine_starting
+        showMode()
+        val start = ++engineStarts
+        engineStarter.execute {
+            val engine = runCatching { RimeEngine.open(applicationContext, preferences.fuzzy) }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
             mainExecutor.execute {
+                if (start != engineStarts) return@execute
                 engine?.let { controller.engine = it }
                 engineMessage = if (engine == null) R.string.engine_failed else null
                 showMode()
@@ -43,29 +61,33 @@ class FansTypeService : InputMethodService(), Editor {
         }
     }
 
+    override fun onDestroy() {
+        preferences.stopObserving(onPreferenceChange)
+        engineStarts++
+        engineStarter.shutdownNow()
+        super.onDestroy()
+        controller.engine = DirectEngine
+    }
+
     override fun onCreateInputView(): View {
-        val bar = CandidateBar(this).also {
-            it.onSelect = controller::selectCandidate
-            it.onMore = controller::moreCandidates
-            candidateBar = it
-        }
-        val keys = KeyboardView(this).also {
-            it.onKey = ::onKey
-            keyboard = it
-            shownInputType = null
-        }
+        shownInputType = null
+        val view = InputView(
+            this,
+            onSelect = controller::selectCandidate,
+            onMore = controller::moreCandidates,
+            onBackspace = { controller.onKey(EngineKey.Backspace) },
+        )
+        view.keyboard.onKey = ::onKey
+        view.keyboard.onSymbol = { controller.onKey(EngineKey.Symbol(it)) }
+        inputView = view
         showMode()
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(bar, LinearLayout.LayoutParams.MATCH_PARENT, resources.getDimensionPixelSize(R.dimen.candidate_bar_height))
-            addView(keys, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
+        return view
     }
 
     private fun showMode() {
         val message = engineMessage
-        keyboard?.chinese = controller.usesEngine && message == null
-        candidateBar?.message = if (controller.usesEngine && message != null) getString(message) else ""
+        inputView?.keyboard?.chinese = controller.usesEngine && message == null
+        inputView?.showMessage(if (controller.usesEngine && message != null) getString(message) else "")
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
@@ -83,7 +105,7 @@ class FansTypeService : InputMethodService(), Editor {
         if (restarting && info.inputType == shownInputType) return
         shownInputType = info.inputType
         val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
-        keyboard?.reset(
+        inputView?.keyboard?.reset(
             showSymbols = inputClass == InputType.TYPE_CLASS_NUMBER ||
                 inputClass == InputType.TYPE_CLASS_PHONE ||
                 inputClass == InputType.TYPE_CLASS_DATETIME,
@@ -144,7 +166,7 @@ class FansTypeService : InputMethodService(), Editor {
     }
 
     override fun showCandidates(candidates: List<String>) {
-        candidateBar?.show(candidates)
+        inputView?.showCandidates(candidates)
     }
 
     /** A key event rather than deleteSurroundingText: it also removes a selection and never splits an emoji. */
