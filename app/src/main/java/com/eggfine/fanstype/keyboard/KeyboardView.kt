@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Insets
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
+import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -322,6 +324,10 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         for (key in keys) {
             logAsKey("${key.key.action} ${key.key.label}", key)
         }
+        if (context !is InputMethodService) return
+        // At the edge of the screen a finger sliding from Backspace would otherwise mean the system's Back
+        systemGestureExclusionRects = if (!feedback.swipesToClear) emptyList() else keys.filter { it.key.action == KeyAction.BACKSPACE }
+            .map { Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
     }
 
     /** The height of the keys when this view was last laid out. */
