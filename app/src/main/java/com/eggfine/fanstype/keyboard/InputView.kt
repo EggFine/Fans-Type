@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -96,6 +97,10 @@ class InputView(
         panelButton(context, look, R.drawable.ic_full_width, R.string.full_width, feedback) { onOneHanded(OneHanded.OFF) }
     private val footer = FooterBar(context, look, onSlide, onTool, feedback)
     private var systemInsets = Insets.NONE
+    private var hasGestureLine = false
+    private var wasLaidOut = false
+    private val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    private val stripWidth = if (isUpright) (resources.displayMetrics.widthPixels * STRIP_SHARE).toInt() else 0
 
     /** What lies below the keys: the footer, or only the system's own bar. */
     private var bottomInset = 0
@@ -127,6 +132,13 @@ class InputView(
         addView(strip)
         addView(footer, LayoutParams(LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM))
         showCandidates(emptyList())
+        // The window learns what is below the keys only after the first layout. If the keyboard grew then, while it is coming
+        // up, Android 14 now and then would leave it where it was, with the last row behind the navigation bar.
+        if (context is InputMethodService) {
+            val screen = context.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+            systemInsets = Insets.of(0, 0, 0, screen.getInsetsIgnoringVisibility(IN_THE_WAY).bottom)
+            hasGestureLine = hasFreeGestureLine(context, WindowInsets.CONSUMED)
+        }
         applyInsets()
     }
 
@@ -239,6 +251,10 @@ class InputView(
         if (expand.visibility == VISIBLE) expand.logAsKey("EXPAND")
         if (dropSuggestions.visibility == VISIBLE) dropSuggestions.logAsKey("NO_SUGGESTIONS")
         if (strip.visibility == VISIBLE) bothHands.logAsKey("FULL_WIDTH")
+        if (!wasLaidOut) {
+            wasLaidOut = true
+            post(::requestApplyInsets) // now they are right
+        }
     }
 
     /**
@@ -247,7 +263,8 @@ class InputView(
      */
     override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
         val before = systemInsets
-        systemInsets = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val insets = windowInsets.getInsets(IN_THE_WAY)
+        systemInsets = if (wasLaidOut) insets else Insets.max(insets, before) // a window without a height has nothing in the way
         hasGestureLine = hasFreeGestureLine(context, windowInsets)
         applyInsets()
         // Android 14 says so only after it has decided how high the window is, and keeps to that until something else changes
@@ -260,10 +277,6 @@ class InputView(
         super.onAttachedToWindow()
         requestApplyInsets()
     }
-
-    private var hasGestureLine = false
-    private val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-    private val stripWidth = if (isUpright) (resources.displayMetrics.widthPixels * STRIP_SHARE).toInt() else 0
 
     @SuppressLint("RtlHardcoded") // the left hand is on the left in every language
     private fun applyInsets() {
@@ -288,6 +301,8 @@ class InputView(
     private companion object {
         /** The part of the width that the keys leave free for one hand. */
         const val STRIP_SHARE = 0.18f
+
+        val IN_THE_WAY = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
     }
 }
 
