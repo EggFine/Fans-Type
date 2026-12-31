@@ -15,6 +15,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,8 +26,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.LayoutDirection
 import com.eggfine.fanstype.engine.RimeEngine
 import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -48,6 +52,11 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             val isDark = isSystemInDarkTheme()
             LaunchedEffect(isDark) { drawBehindBars(isDark) }
+            // Buttons to navigate would stand in the middle of the text without a veil. The gesture line needs none.
+            val bars = WindowInsets.tappableElement
+            val density = LocalDensity.current
+            val hasButtons = bars.getBottom(density) + bars.getLeft(density, LayoutDirection.Ltr) + bars.getRight(density, LayoutDirection.Ltr) > 0
+            LaunchedEffect(isDark, hasButtons) { window.isNavigationBarContrastEnforced = hasButtons }
             MiuixTheme(remember { ThemeController(ColorSchemeMode.System) }) {
                 Pages(rememberSettings(preferences), setup, wanted, onShown = { wanted = null })
             }
@@ -56,7 +65,7 @@ class SettingsActivity : ComponentActivity() {
         if (savedInstanceState == null) thread { runCatching { RimeEngine.prepare(applicationContext) } }
     }
 
-    /** The pages reach to the edges of the screen, below the gesture line as well. The usual style would lay a veil over them there. */
+    /** The pages reach to the edges of the screen, below the gesture line as well. */
     private fun drawBehindBars(isDark: Boolean) {
         val bars = if (isDark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
         enableEdgeToEdge(bars, bars)

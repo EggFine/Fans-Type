@@ -281,9 +281,10 @@ clear_field
 adb shell input keyevent 4; sleep 1 # hides the keyboard
 swipe_page() { adb shell input swipe 300 "$1" 300 "$2" 300; sleep 1; }
 on_screen() { [ -n "$(node "$1")" ]; }
-# tap_on <attribute>: scrolls down until the element with it is there
+# tap_on <attribute>: scrolls down until the element with it is there, clear of the navigation bar, which the page goes behind
+bar_top=$(($(adb shell wm size | grep -o '[0-9]*' | tail -1) - $(adb shell wm density | grep -o '[0-9]*' | tail -1) * 48 / 160))
 tap_on() {
-  find_field "$1" || { swipe_page 1000 600; return 1; }
+  find_field "$1" && [ $(((y1 + y2) / 2)) -lt $((bar_top - 10)) ] || { swipe_page 1000 600; return 1; }
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
 }
 # open_page <title>: from the first page to the top of the one that the row with this title leads to
@@ -358,10 +359,9 @@ expect "on my way你好"
 clear_field
 
 # Traditional characters, turned on in the settings and off again
-traditional_is() { find_field 'text="Traditional characters"' || { swipe_page 1000 600; return 1; }; tap_field; sleep 1; }
 adb shell input keyevent 4; sleep 1
 open_page "Typing"
-wait_for "the switch for traditional characters" traditional_is
+wait_for "the switch for traditional characters" tap_on 'text="Traditional characters"'
 shot traditional-switch
 # Together with the spaces around letters and digits
 wait_for "the switch for spaces" tap_on 'text="Space between Chinese and English"'
@@ -372,7 +372,7 @@ expect "頭髮 1 頭髮"
 clear_field
 adb shell input keyevent 4; sleep 1
 open_page "Typing"
-wait_for "the switch for traditional characters again" traditional_is
+wait_for "the switch for traditional characters again" tap_on 'text="Traditional characters"'
 wait_for "the switch for spaces again" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for simplified characters" back_to_field
 letters toufa; press SPACE; swipe_up q
