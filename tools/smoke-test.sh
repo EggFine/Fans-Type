@@ -32,7 +32,8 @@ dump() {
 }
 # node [attribute]: the first element with it on screen, by default the text field
 node() { dump | grep -o "<node[^>]*${1:-resource-id=\"try_it\"}[^>]*>" | head -1; }
-field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/'; }
+# Emoji are written as &#128512; there
+field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/' | perl -CIO -pe 's/&#(\d+);/chr $1/ge'; }
 field_is() { [ "$(field_text)" = "$1" ]; }
 # Reading the screen fails now and then on a busy device, so the position is kept from the attempt that worked
 find_field() {
