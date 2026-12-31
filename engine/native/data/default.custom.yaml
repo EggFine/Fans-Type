@@ -1,3 +1,11 @@
 patch:
   schema_list:
     - schema: fanstype
+    # Spelling.kt has the same names
+    - schema: fanstype_flypy
+    - schema: fanstype_ziranma
+    - schema: fanstype_mspy
+    - schema: fanstype_sogou
+    - schema: fanstype_abc
+    - schema: fanstype_ziguang
+    - schema: fanstype_jiajia

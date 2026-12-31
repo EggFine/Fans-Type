@@ -39,8 +39,15 @@ done
 # The dictionary is compiled here: on a phone it would take minutes at the first start.
 data=$root/build/data
 rm -rf "$data" && mkdir -p "$data/user"
-cp -r src/rime-ice/{cn_dicts,en_dicts,opencc,default.yaml,rime_ice.dict.yaml,rime_ice.schema.yaml,melt_eng.*.yaml,symbols_v.yaml} "$data/"
+cp -r src/rime-ice/{cn_dicts,en_dicts,opencc,default.yaml,rime_ice.dict.yaml,rime_ice.schema.yaml,melt_eng.*.yaml,symbols_v.yaml,symbols_caps_v.yaml} "$data/"
 cp data/*.yaml "$data/"
+# Double Pinyin: the schema for full Pinyin with the spelling rules of each scheme
+for scheme in abc flypy jiajia mspy sogou ziguang ziranma; do
+  file=double_pinyin_$scheme.schema
+  [ $scheme = ziranma ] && file=double_pinyin.schema # it has the name to itself
+  cp "src/rime-ice/$file.yaml" "$data/"
+  sed "s/@scheme@/$scheme/g; s/@file@/$file/g" data/double_pinyin.schema.yaml.in > "$data/fanstype_$scheme.schema.yaml"
+done
 (cd "$data" && "$root/build/host/rime_deployer" --build user . build) > build/data.log 2>&1 ||
   { echo "Compiling the dictionary failed:" >&2; tail -n 60 build/data.log >&2; exit 1; }
 if grep '\[error\]' build/data.log >&2; then exit 1; fi

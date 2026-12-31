@@ -33,7 +33,7 @@ constexpr int kReturn = 0xff0d, kBackSpace = 0xff08;
 }  // namespace
 
 int main(int, char* argv[]) {
-  std::unique_ptr<Session> session(Session::Open(argv[1], argv[2], 0));
+  std::unique_ptr<Session> session(Session::Open(argv[1], argv[2], "fanstype", 0));
   if (!session) return std::cout << "FAIL the engine does not start" << std::endl, 1;
 
   auto out = Type(*session, "nihao");
@@ -86,7 +86,7 @@ int main(int, char* argv[]) {
   session->Output(0);
   session->Flush();
   session.reset();
-  session.reset(Session::Open(argv[1], argv[2], 0));
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 0));
   Expect("learned", Type(*session, "shishi").at(2), before.at(5));
 
   // Forgetting: back to the old order, also after a restart
@@ -98,7 +98,7 @@ int main(int, char* argv[]) {
   Expect("still in the dictionary", offers("shishi", before.at(5)), "offered");
   session->Flush();
   session.reset();
-  session.reset(Session::Open(argv[1], argv[2], 0));
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 0));
   Expect("forgotten for good", Type(*session, "shishi").at(2), before.at(2));
   Expect("nothing learned is left", session->IsLearned(0) ? "learned" : "not learned", "not learned");
   session->Clear();
@@ -152,7 +152,7 @@ int main(int, char* argv[]) {
   };
   for (size_t i = 0; i < fuzzy.size(); i++) {
     session.reset();
-    session.reset(Session::Open(argv[1], argv[2], 1u << i));
+    session.reset(Session::Open(argv[1], argv[2], "fanstype", 1u << i));
     for (size_t j = 0; j < fuzzy[i].size(); j += 2) {
       Expect(fuzzy[i][j] + " for " + fuzzy[i][j + 1], offers(fuzzy[i][j], fuzzy[i][j + 1]), "offered");
     }
@@ -160,14 +160,14 @@ int main(int, char* argv[]) {
     session->Clear();
   }
   session.reset();
-  session.reset(Session::Open(argv[1], argv[2], (1u << fuzzy.size()) - 1));
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", (1u << fuzzy.size()) - 1));
   Expect("all at once", Type(*session, "jintiantianqizhenbucuo").at(2), "今天天气真不错");
   session->Clear();
   Expect("lenggou for 能够 (n = l)", offers("lenggou", "能够"), "offered");
   Expect("renggou for 能够 (r = l = n)", offers("renggou", "能够"), "missing");
   Expect("zangsi for 展示 (two pairs in one syllable)", offers("zangsi", "展示"), "offered");
   session.reset();
-  session.reset(Session::Open(argv[1], argv[2], 0));
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 0));
   Expect("off again", offers("zongguo", "中国"), "missing");
 
   // The user's own phrases, in a file like the one that RimeEngine.kt writes
@@ -176,7 +176,7 @@ int main(int, char* argv[]) {
   session.reset();
   std::ofstream(file) << "# no comment\n"
                       << mail << "\tyx\t4\n" << road << "\tyx\t3\n" << again << "\tyx\t2\n" << "你好呀\tnihao\t1\n";
-  session.reset(Session::Open(argv[1], argv[2], 1));
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 1));
   out = Type(*session, "yx");
   Expect("a phrase comes first", out.at(2), mail);
   Expect("then the others in their order", out.at(3) + "|" + out.at(4), road + "|" + again);
@@ -206,16 +206,57 @@ int main(int, char* argv[]) {
   session->Flush();
   session.reset();
   std::filesystem::remove(file);
-  session.reset(Session::Open(argv[1], argv[2], 0));
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 0));
   Expect("gone without the file", offers("yx", mail), "missing");
   Expect("and nothing learned from it", offers("yx", road), "missing");
 
-  // The prism cannot be written: a directory is in its place
+  // Double Pinyin: two keys for each syllable, and everything else as before
+  const std::vector<std::vector<std::string>> schemes = {
+      // 你好, 中国, 双, 爱, 今天 and 星星, where ing may be on the semicolon
+      {"fanstype_flypy", "nihc", "vsgo", "ul", "ai", "jbtm", "xkxk"},
+      {"fanstype_ziranma", "nihk", "vsgo", "ud", "ai", "jntm", "xyxy"},
+      {"fanstype_mspy", "nihk", "vsgo", "ud", "ol", "jntm", "x;x;"},
+      {"fanstype_sogou", "nihk", "vsgo", "ud", "ol", "jntm", "x;x;"},
+      {"fanstype_abc", "nihk", "asgo", "vt", "ol", "jctw", "xyxy"},
+      {"fanstype_ziguang", "nihq", "uhgo", "ig", "op", "jytf", "x;x;"},
+      {"fanstype_jiajia", "nihd", "vygo", "ih", "as", "jltj", "xqxq"},
+  };
+  const std::vector<std::string> words = {"你好", "中国", "双", "爱", "今天", "星星"};
+  for (const auto& scheme : schemes) {
+    session.reset();
+    session.reset(Session::Open(argv[1], argv[2], scheme[0].c_str(), 0));
+    Expect("the engine starts with", session ? scheme[0] : "nothing", scheme[0]);
+    for (size_t i = 0; i < words.size(); i++) Expect(scheme[i + 1], Type(*session, scheme[i + 1]).at(2), words[i]), session->Clear();
+    Expect("shown in full", Type(*session, scheme[2]).at(1), "zhong guo");
+    session->Process(kReturn);
+    Expect("Enter commits the keys", Split(session->Output(1)).at(0), scheme[2]);
+    Expect("English word", offers("hello", "hello"), "offered");
+    for (char key : std::string(";")) session->Process(key);
+    Expect("a semicolon on its own", Split(session->Output(1)).at(0), "；");
+  }
   session.reset();
-  const auto prism = std::filesystem::path(argv[2]) / "build" / "rime_ice.prism.bin";
-  std::filesystem::create_directories(prism);
-  session.reset(Session::Open(argv[1], argv[2], 1));
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_flypy", 1));
+  Expect("fuzzy sounds in double Pinyin", offers("zsgo", "中国"), "offered");
+  // Words are learned for all ways of typing
+  before = Type(*session, "uiui");
+  session->Select(3);
+  session->Output(0);
+  session->Flush();
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 0));
+  Expect("learned in double Pinyin", Type(*session, "shishi").at(2), before.at(5));
+  session->Forget(0);
+  session->Clear();
+  Expect("full Pinyin without the fuzzy sounds", offers("zongguo", "中国"), "missing");
+
+  // The prism cannot be written
+  session.reset();
+  const auto prism = std::filesystem::path(argv[2]) / "build";
+  std::ofstream(prism / "file").put('x');
+  std::filesystem::permissions(prism, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+  session.reset(Session::Open(argv[1], argv[2], "fanstype", 1));
   Expect("without a prism", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
+  std::filesystem::permissions(prism, std::filesystem::perms::owner_all);
 
   // Without its dictionary the engine must not start, whatever phrases there are: the app copies the dictionary anew then
   session.reset();
@@ -224,6 +265,6 @@ int main(int, char* argv[]) {
   std::filesystem::create_directories(broken / "build");
   for (const char* name : {"default.yaml", "fanstype.schema.yaml"})
     std::filesystem::copy_file(from / name, broken / "build" / name);
-  session.reset(Session::Open(broken.c_str(), argv[2], 0));
+  session.reset(Session::Open(broken.c_str(), argv[2], "fanstype", 0));
   Expect("no dictionary", session ? "started" : "not started", "not started");
 }

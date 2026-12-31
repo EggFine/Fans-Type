@@ -10,9 +10,10 @@ class Session {
  public:
   // shared_dir holds the compiled dictionary and is only read; learned words go to user_dir.
   // The user's own phrases are read from custom_phrase.txt there: text, tab, letters, tab, weight.
+  // schema is one of those in data/default.custom.yaml: how the keys spell a syllable.
   // fuzzy says which sounds count as the same: one bit for each pair in kFuzzy, in session.cc.
   // Returns null when the dictionary cannot be loaded.
-  static Session* Open(const char* shared_dir, const char* user_dir, unsigned fuzzy);
+  static Session* Open(const char* shared_dir, const char* user_dir, const char* schema, unsigned fuzzy);
   ~Session();
   Session(const Session&) = delete;
   Session& operator=(const Session&) = delete;

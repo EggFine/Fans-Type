@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.keyboard
 
+import com.eggfine.fanstype.engine.Spelling
 import kotlin.math.abs
 
 enum class KeyAction {
@@ -44,8 +45,19 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
         }
     }
 
+    /** With a key for the semicolon behind the L, unless the user has put one somewhere. */
+    fun withSemicolon(): KeyboardLayout {
+        if (rows.any { row -> row.any { it.isText(SEMICOLON) } }) return this
+        val row = rows.indexOfFirst { row -> row.any { it.isText("l") } }.coerceAtLeast(0)
+        val column = rows[row].indexOfFirst { it.isText("l") }.let { if (it < 0) rows[row].size else it + 1 }
+        return KeyboardLayout(firstId, rows.mapIndexed { index, keys -> if (index == row) keys.take(column) + text(SEMICOLON) + keys.drop(column) else keys })
+    }
+
+    private fun Key.isText(text: String) = action == KeyAction.TEXT && label == text
+
     companion object {
         const val COLUMNS = 10
+        private const val SEMICOLON = Spelling.SEMICOLON
 
         /** What the keys offer when held, separated by spaces. A second string is for Chinese. */
         private val HELD = mapOf(

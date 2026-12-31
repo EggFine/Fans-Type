@@ -210,6 +210,25 @@ letters nihao; press SPACE
 expect "on my way你好"
 clear_field
 
+# Another way of spelling, chosen in the settings. The engine starts again for it.
+choose_spelling() { on_screen "text=\"$1\"" || tap_on 'text="Pinyin typing"'; find_field "text=\"$1\"" && tap_on "text=\"$1\""; }
+# spells <letters> <word>
+spells() { letters "$1"; sleep 1; press SPACE; sleep 1; field_is "$2" || { clear_field; return 1; }; }
+adb shell input keyevent 4; sleep 1
+wait_for "double Pinyin" choose_spelling "Double: Xiaohe"
+wait_for "the keyboard for double Pinyin" back_to_field
+wait_for "vsgo to become 中国" spells vsgo 中国
+letters nihc; sleep 1; shot double
+press CANDIDATE 0
+expect "中国你好"
+clear_field
+adb shell input keyevent 4; sleep 1
+wait_for "full Pinyin" choose_spelling "Full Pinyin"
+wait_for "the keyboard for full Pinyin" back_to_field
+wait_for "zhongguo to become 中国" spells zhongguo 中国
+echo "ok after ${SECONDS}s: double Pinyin"
+clear_field
+
 # One-handed: the keys move to one side, and the button beside them brings the full width back
 key_x() { key_at TEXT p | cut -d' ' -f1; }
 keys_at_the_left() { [ "$(key_x)" -lt "$1" ]; }

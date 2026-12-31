@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeProvider
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Amount
 import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.engine.Spelling
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -51,6 +52,16 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     var chinese = false
         set(value) = relabel(field != value) { field = value }
 
+    /** Which sounds the letters stand for, shown below them while they type Chinese. */
+    var spelling = Spelling.FULL
+        set(value) {
+            if (field == value) return
+            field = value
+            val old = letters
+            letters = lettersFor(value)
+            if (layout === old) show(letters) else invalidate()
+        }
+
     /** What Enter does in this field, such as "Search". Null when it starts a new line. */
     var enterLabel: String? = null
         set(value) = relabel(field != value) { field = value }
@@ -71,7 +82,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         var selected = 0
     }
 
-    private val letters = look.layoutOf(Board.LETTERS)
+    private var letters = lettersFor(spelling)
     private var layout = letters
 
     /** The pad of a field that takes only digits. From the letters, the way to the symbols then leads back to it. */
@@ -152,6 +163,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         textSize = look.hintSize
         textAlign = Paint.Align.RIGHT
     }
+    private val soundPaint = Paint(hintPaint).apply { textAlign = Paint.Align.CENTER }
     private val popupPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = look.popup
         setShadowLayer(2 * popupGap, 0f, popupGap / 2, context.getColor(R.color.keyboard_shadow))
@@ -203,6 +215,10 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         this.pad = pad?.let(look::layoutOf)
         show(this.pad ?: letters)
     }
+
+    /** The semicolon stays in English, or the keys beside it would move with every switch. */
+    private fun lettersFor(spelling: Spelling) =
+        look.layoutOf(Board.LETTERS).let { if (spelling.needsSemicolon) it.withSemicolon() else it }
 
     /** For the page on which the user arranges the keys. */
     fun showPage(board: Board) = show(look.layoutOf(board))
@@ -287,7 +303,15 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             } else {
                 val label = labelOf(key)
                 val isLetter = label.length == 1 && key.action == KeyAction.TEXT
-                drawLabel(canvas, label, centre, placed.top, placed.bottom, labelWidth(placed), if (isLetter) letterSize else labelSize)
+                if (showsSounds(key)) {
+                    // The letter moves out of the way, also of what is in the corner
+                    val height = placed.bottom - placed.top - 2 * gapY(placed)
+                    val left = centre - (placed.right - placed.left - 2 * gapX(placed)) * SOUNDS_LETTER_X
+                    drawLabel(canvas, label, left, placed.top, placed.bottom - gapY(placed) - height * SOUNDS_SHARE, labelWidth(placed) * SOUNDS_LETTER_WIDTH, letterSize)
+                    drawSounds(canvas, placed, centre, height)
+                } else {
+                    drawLabel(canvas, label, centre, placed.top, placed.bottom, labelWidth(placed), if (isLetter) letterSize else labelSize)
+                }
             }
             // A phrase would run over the key; what it is shows when the key is held
             if (look.hintSize > 0) heldOf(key).firstOrNull()?.takeIf { it.length <= 2 }?.let {
@@ -315,6 +339,26 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         val x = gapX(key) + inset
         val y = gapY(key) + inset
         canvas.drawRoundRect(key.left + x, key.top + y, key.right - x, key.bottom - y, radius - inset, radius - inset, paint)
+    }
+
+    /** Also a letter that has none of its own, or it would not be in line with the others. */
+    private fun showsSounds(key: Key) = chinese && look.hintSize > 0 && spelling.sounds.isNotEmpty() &&
+        key.action == KeyAction.TEXT && (key.label in spelling.sounds || key.label.singleOrNull() in 'a'..'z')
+
+    /** What the key stands for in double Pinyin, at its lower edge: two sounds below each other where it is high enough. */
+    private fun drawSounds(canvas: Canvas, key: PlacedKey, centre: Float, height: Float) {
+        val sounds = spelling.sounds[key.key.label] ?: return
+        val room = height * SOUNDS_SHARE
+        val isHighEnough = room / 2 >= look.hintSize * LEAST_LINE
+        val lines = if (isHighEnough) sounds else listOf(sounds.joinToString(" "))
+        val size = minOf(look.hintSize, if (isHighEnough) room / 2 else room)
+        val width = (key.right - key.left - 2 * gapX(key)) * SOUNDS_WIDTH
+        val bottom = key.bottom - gapY(key) - height * SOUNDS_MARGIN
+        lines.forEachIndexed { index, sound ->
+            soundPaint.textSize = size
+            soundPaint.textSize *= minOf(1f, width / soundPaint.measureText(sound).coerceAtLeast(1f))
+            canvas.drawText(sound, centre, bottom - (lines.lastIndex - index) * size - soundPaint.descent() / 2, soundPaint)
+        }
     }
 
     /** Smaller than [size] when it would not fit into [width], such as a dash of double width or a long name for Enter. */
@@ -585,6 +629,18 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         /** A point on a round corner, as parts of its radius. */
         private const val CORNER_X = 0.45f
         private const val CORNER_Y = 0.165f
+
+        // Of a key: the lower part that shows its sounds, the space below them, and the width they may take
+        private const val SOUNDS_SHARE = 0.42f
+        private const val SOUNDS_MARGIN = 0.04f
+        private const val SOUNDS_WIDTH = 0.92f
+
+        /** How far the letter above the sounds is from the middle, as a part of the width of the key. */
+        private const val SOUNDS_LETTER_X = 0.13f
+        private const val SOUNDS_LETTER_WIDTH = 0.6f
+
+        /** Two lines smaller than this part of the usual size cannot be read. */
+        private const val LEAST_LINE = 0.75f
 
         /** The size of an enlarged letter compared with that on the key. */
         private const val ENLARGED = 1.4f

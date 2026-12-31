@@ -13,6 +13,7 @@
 #include <exception>
 #include <filesystem>
 #include <iterator>
+#include <stdexcept>
 
 namespace {
 constexpr int kNoKey = 0xffffff;  // XK_VoidSymbol
@@ -36,13 +37,16 @@ constexpr const char* kFuzzy[][2] = {
 // prefers one in the user directory over the one that comes with the dictionary. Written anew at every start, so that it
 // always belongs to the dictionary it is used with: that takes 25 to 50 ms on a computer.
 // Throws when a file cannot be read or written.
-bool BuildPrism(const std::filesystem::path& shared_build, const std::filesystem::path& file, unsigned fuzzy) {
+void BuildPrism(const std::filesystem::path& shared_build, const std::filesystem::path& user_build,
+                const std::string& schema_id, unsigned fuzzy) {
   // The file is written through a memory mapping, where running out of space is a signal that ends the process
-  if (std::filesystem::space(file.parent_path()).available < kPrismSpace) return false;
+  if (std::filesystem::space(user_build).available < kPrismSpace) return;
   rime::Config schema;
-  if (!schema.LoadFromFile(rime::path(shared_build / "fanstype.schema.yaml"))) return false;
+  if (!schema.LoadFromFile(rime::path(shared_build / (schema_id + ".schema.yaml")))) return;
+  std::string name = "rime_ice";
+  schema.GetString("translator/prism", &name);
   auto rules = schema.GetList("speller/algebra");
-  if (!rules) return false;
+  if (!rules) return;
   size_t position = 0;  // before the abbreviations, so that these also cover the added spellings
   for (size_t column = 0; column < 2; column++) {
     for (size_t i = 0; i < std::size(kFuzzy); i++) {
@@ -52,11 +56,13 @@ bool BuildPrism(const std::filesystem::path& shared_build, const std::filesystem
   rime::Projection projection;
   rime::Table table(rime::path(shared_build / "rime_ice.table.bin"));
   rime::Syllabary syllables;
-  if (!projection.Load(rules) || !table.Load() || !table.GetSyllabary(&syllables)) return false;
+  if (!projection.Load(rules) || !table.Load() || !table.GetSyllabary(&syllables)) return;
   rime::Script script;
   for (const auto& syllable : syllables) script.AddSyllable(syllable);
+  const auto file = user_build / (name + ".prism.bin");
   rime::Prism prism{rime::path(file)};
-  return projection.Apply(&script) && prism.Build(syllables, &script, table.dict_file_checksum()) && prism.Save();
+  if (projection.Apply(&script) && prism.Build(syllables, &script, table.dict_file_checksum()) && prism.Save()) return;
+  throw std::runtime_error("cannot write the prism");
 }
 
 void Append(std::string* out, const char* text) {
@@ -65,17 +71,18 @@ void Append(std::string* out, const char* text) {
 }
 }  // namespace
 
-Session* Session::Open(const char* shared_dir, const char* user_dir, unsigned fuzzy) {
-  const auto prism = std::filesystem::path(user_dir) / "build" / "rime_ice.prism.bin";
+Session* Session::Open(const char* shared_dir, const char* user_dir, const char* schema, unsigned fuzzy) {
+  // Holds nothing but a prism, which may be that of another schema or an older dictionary
+  const auto user_build = std::filesystem::path(user_dir) / "build";
   std::error_code ignored;
-  std::filesystem::create_directories(prism.parent_path(), ignored);
-  bool built = false;
+  std::filesystem::remove_all(user_build, ignored);
+  std::filesystem::create_directories(user_build, ignored);
   try {
-    built = fuzzy && BuildPrism(std::filesystem::path(shared_dir) / "build", prism, fuzzy);
+    if (fuzzy) BuildPrism(std::filesystem::path(shared_dir) / "build", user_build, schema, fuzzy);
   } catch (const std::exception&) {
     // Without the prism, for example when the storage is full, everything but the fuzzy sounds still works
+    std::filesystem::remove_all(user_build, ignored);
   }
-  if (!built) std::filesystem::remove(prism, ignored);
 
   RimeApi* api = rime_get_api();
   RIME_STRUCT(RimeTraits, traits);
@@ -92,7 +99,7 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, unsigned fu
   is_set_up = true;
   api->initialize(&traits);
   RimeSessionId id = api->create_session();
-  if (!id) return nullptr;
+  if (!id || !api->select_schema(id, schema)) return nullptr;
   Session* session = new Session(api, id);
   // A session without its dictionary still exists, but offers nothing except for the user's own phrases: this is longer
   // than any of their shortcuts

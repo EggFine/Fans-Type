@@ -16,6 +16,15 @@
     <string name="forget_question">Forget that “%1$s” was chosen before?</string>
     <string name="forget">Forget</string>
     <string name="keep">Keep</string>
+    <string name="spelling">Pinyin typing</string>
+    <string name="spelling_full">Full Pinyin</string>
+    <string name="spelling_flypy">Double: Xiaohe</string>
+    <string name="spelling_ziranma">Double: Ziranma</string>
+    <string name="spelling_mspy">Double: Microsoft</string>
+    <string name="spelling_sogou">Double: Sogou</string>
+    <string name="spelling_abc">Double: Zhineng ABC</string>
+    <string name="spelling_ziguang">Double: Ziguang</string>
+    <string name="spelling_jiajia">Double: Jiajia</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
     <string name="phrases">Phrase shortcuts</string>
@@ -95,7 +104,7 @@
     <string name="without_font">Without</string>
     <string name="import_">Open a file</string>
     <string name="import_question">Use this design?</string>
-    <string name="import_warning">It replaces your colours, sizes, keys and buttons, and your font if the file has one. Save yours first if you want to keep it.</string>
+    <string name="import_warning">It replaces your colours, sizes, keys, buttons and background picture. A file without a picture removes yours; the font only changes if the file has one. Save yours first if you want to keep it.</string>
     <string name="reset_all">Reset everything</string>
     <string name="reset_warning">Colours, sizes, keys and buttons go back to how they were at first. Learned words stay.</string>
     <string name="exported">Saved</string>
