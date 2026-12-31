@@ -66,8 +66,12 @@ class RimeEngine private constructor(private val handle: Long) : InputEngine {
         fun open(context: Context): RimeEngine = opened ?: run {
             val root = File(context.filesDir, "rime")
             val userDir = File(root, "user").apply { mkdirs() }
-            val handle = RimeNative.open(installData(context, root).path, userDir.path)
-            if (handle == 0L) throw IOException("librime cannot load the dictionary")
+            val data = installData(context, root)
+            val handle = RimeNative.open(data.path, userDir.path)
+            if (handle == 0L) {
+                data.deleteRecursively() // copied again at the next start, in case it is damaged
+                throw IOException("librime cannot load the dictionary")
+            }
             RimeEngine(handle).also { opened = it }
         }
 
@@ -81,7 +85,10 @@ class RimeEngine private constructor(private val handle: Long) : InputEngine {
             for (name in read("files.txt").lines()) {
                 val file = File(new, name)
                 file.parentFile!!.mkdirs()
-                context.assets.open("rime/$name").use { input -> file.outputStream().use(input::copyTo) }
+                context.assets.open("rime/$name").use { input -> file.outputStream().use { output ->
+                    input.copyTo(output)
+                    output.fd.sync() // or a power cut could leave an empty file behind the new name
+                } }
             }
             if (!new.renameTo(target)) throw IOException("cannot rename $new")
             return target

@@ -58,6 +58,10 @@ cp src/librime/deps/marisa-trie/COPYING.md "$out/assets/licenses/marisa-trie.txt
 cp src/librime/deps/opencc/LICENSE "$out/assets/licenses/opencc.txt"
 cp src/librime/deps/opencc/deps/darts-clone-0.32h/COPYING.md "$out/assets/licenses/darts-clone.txt"
 cp src/librime/deps/yaml-cpp/LICENSE "$out/assets/licenses/yaml-cpp.txt"
+cp rapidjson.LICENSE.txt "$out/assets/licenses/rapidjson.txt" # its sources only link to the text
+sed '/^#ifndef/,$d' src/librime/include/utf8/core.h > "$out/assets/licenses/utf8cpp.txt"
+sed '/\*\*\/$/q' src/librime/include/X11/keysymdef.h > "$out/assets/licenses/x11-keysyms.txt"
+cp src/librime/deps/opencc/LICENSE "$out/assets/licenses/kotlin.txt" # the same licence, Apache-2.0
 # What the app copies to its storage, and an identity that changes with the contents
 (cd "$rime" && find . -type f ! -name files.txt | sed 's|^\./||' | sort > files.txt &&
   { cat files.txt; xargs sha256sum < files.txt; } | sha256sum | cut -c1-16 > version.txt)

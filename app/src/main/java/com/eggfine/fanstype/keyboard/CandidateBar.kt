@@ -93,7 +93,12 @@ class CandidateBar(context: Context) : HorizontalScrollView(context) {
 
     override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
         super.onScrollChanged(left, top, oldLeft, oldTop)
-        if (complete || left <= oldLeft || left + 2 * width < row.width) return
+        loadMore()
+    }
+
+    /** Keeps a screenful of candidates ready beyond the right edge. */
+    private fun loadMore() {
+        if (complete || scrollX + 2 * width < row.width) return
         val more = onMore(count)
         complete = more.isEmpty()
         append(more)
@@ -101,6 +106,7 @@ class CandidateBar(context: Context) : HorizontalScrollView(context) {
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
+        if (!complete && 2 * width >= row.width) post(::loadMore) // a wide screen may not need to scroll at all
         // Positions only, never what is typed: for tools/smoke-test.sh, like the keys in KeyboardView
         if (count == 0 || !Log.isLoggable(KeyboardView.TAG, Log.DEBUG)) return
         val origin = IntArray(2).also(::getLocationOnScreen)

@@ -71,7 +71,7 @@ class FansTypeService : InputMethodService(), Editor {
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         controller.start(
-            bypassEngine = isPassword(attribute.inputType),
+            bypassEngine = isPassword(attribute.inputType) || !takesChinese(attribute.inputType),
             isPrivate = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
         )
         showMode()
@@ -90,6 +90,12 @@ class FansTypeService : InputMethodService(), Editor {
         )
     }
 
+    /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
+    override fun onFinishInputView(finishingInput: Boolean) {
+        controller.finish()
+        super.onFinishInputView(finishingInput)
+    }
+
     override fun onFinishInput() {
         super.onFinishInput()
         controller.finish()
@@ -100,9 +106,11 @@ class FansTypeService : InputMethodService(), Editor {
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (controller.composing && candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
-            controller.finish()
-        }
+        if (!controller.composing) return
+        val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
+        // Without composing text this may be a late report about the previous word, unless the app has emptied the field
+        val emptied = candidatesEnd < 0 && newSelEnd == 0 && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
+        if (moved || emptied) controller.finish()
     }
 
     /** The full-screen editor in landscape hides the app the user is typing into. */
@@ -144,6 +152,16 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun performEnter() {
         if (!sendDefaultEditorAction(true)) sendKeyChar('\n')
+    }
+
+    /** Fields for numbers and addresses drop or misread Chinese punctuation. */
+    private fun takesChinese(inputType: Int) = when (inputType and InputType.TYPE_MASK_CLASS) {
+        InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> false
+        InputType.TYPE_CLASS_TEXT -> when (inputType and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> false
+            else -> true
+        }
+        else -> true
     }
 
     private fun isPassword(inputType: Int): Boolean {

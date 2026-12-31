@@ -82,6 +82,12 @@ expect "你好世界，"
 letters ceshi; press ENTER
 expect "你好世界，ceshi"
 clear_field
+# Hidden in the middle of a word, the keyboard leaves the letters and starts afresh
+letters ni; sleep 1; adb shell input keyevent 4; sleep 1
+wait_for "the keyboard to come back" open_keyboard
+letters hao; press SPACE
+expect "ni好"
+clear_field
 
 # A chosen word moves to the front and is remembered by a new process
 letters shishi; sleep 1; press CANDIDATE 3; sleep 1

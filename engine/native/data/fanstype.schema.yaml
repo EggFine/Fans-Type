@@ -40,3 +40,4 @@ editor:
   __include: rime_ice.schema:/editor
 punctuator:
   __include: default:/punctuator
+  digit_separator_action: commit # otherwise the point in 3.14 waits for the next key

@@ -58,7 +58,7 @@ int main(int, char* argv[]) {
   Expect("commit", Split(session->Output(1)).at(0), "谢谢");
 
   for (char key : std::string("3.14")) session->Process(key);
-  Expect("decimal point", Split(session->Output(1)).at(0), ".1");
+  Expect("decimal point", Split(session->Output(1)).at(0), ".");
   session->Clear();
 
   // Learning: something that is not the first choice moves up once chosen, and is still there after a restart
