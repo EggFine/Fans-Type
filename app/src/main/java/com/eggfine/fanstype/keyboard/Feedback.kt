@@ -26,6 +26,14 @@ class Feedback(context: Context, private val preferences: Preferences) {
         if (preferences.vibrate) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
+    /** The cursor went on by a character. */
+    fun step(view: View) {
+        if (preferences.vibrate) view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+    }
+
+    /** Whether to show a pressed key enlarged above the finger. */
+    val enlarges get() = preferences.enlarge
+
     private companion object {
         /** With a volume the sound is played even when the system has its own touch sounds turned off. */
         const val SYSTEM_VOLUME = -1f

@@ -16,6 +16,8 @@ import android.widget.ScrollView
 import android.widget.Switch
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.engine.FuzzyPinyin
+import com.eggfine.fanstype.engine.RimeEngine
+import kotlin.concurrent.thread
 
 /** Walks the user through the two steps Android requires before a new keyboard can be used. */
 class SettingsActivity : Activity() {
@@ -31,17 +33,19 @@ class SettingsActivity : Activity() {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
         findViewById<Button>(R.id.licenses).setOnClickListener { showLicenses() }
-        keepFieldInView()
+        keepCursorInView()
         showChoices()
+        // While the user is still reading, so that Chinese works from the first word on
+        if (savedInstanceState == null) thread { runCatching { RimeEngine.prepare(applicationContext) } }
     }
 
-    /** The keyboard may cover the field, for one when the screen is turned while typing. */
-    private fun keepFieldInView() {
+    /** The keyboard may cover the line being typed, for one when the screen is turned. */
+    private fun keepCursorInView() {
         val page = findViewById<ScrollView>(R.id.page)
         val field = findViewById<EditText>(R.id.try_it)
         page.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             val isTyping = field.hasFocus() && page.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-            if (isTyping && bottom - top != oldBottom - oldTop) page.post { page.scrollToDescendant(field) }
+            if (isTyping && bottom - top != oldBottom - oldTop) page.post { field.bringPointIntoView(field.selectionEnd) }
         }
     }
 
@@ -50,6 +54,7 @@ class SettingsActivity : Activity() {
         val keys = findViewById<LinearLayout>(R.id.keys)
         addSwitch(keys, getString(R.string.vibrate), preferences.vibrate) { preferences.vibrate = it }
         addSwitch(keys, getString(R.string.sound), preferences.sound) { preferences.sound = it }
+        addSwitch(keys, getString(R.string.enlarge), preferences.enlarge) { preferences.enlarge = it }
 
         val sides = findViewById<RadioGroup>(R.id.one_handed)
         val buttons = mapOf(R.id.one_handed_off to OneHanded.OFF, R.id.one_handed_left to OneHanded.LEFT, R.id.one_handed_right to OneHanded.RIGHT)

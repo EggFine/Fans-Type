@@ -50,6 +50,12 @@
                 android:layout_marginTop="24dp"
                 android:text="@string/keys" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="8dp"
+                android:text="@string/slide_hint" />
+
             <LinearLayout
                 android:id="@+id/keys"
                 android:layout_width="match_parent"

@@ -5,7 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeyboardLayoutTest {
-    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols)
+    private val pads = listOf(KeyboardLayout.Number, KeyboardLayout.Phone, KeyboardLayout.DateTime)
+    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols) + pads
 
     @Test
     fun rowsFitTheWidthWithoutOverlap() {
@@ -51,6 +52,21 @@ class KeyboardLayoutTest {
                 assertTrue("${key.label} offers too many for a narrow screen", held.size <= 7)
             }
         }
+    }
+
+    @Test
+    fun everyPadHasAllDigitsAndAWayOut() {
+        for (pad in pads) {
+            val keys = pad.place(1000f, 400f).map { it.key }
+            assertTrue(keys.map { it.label }.containsAll(('0'..'9').map { it.toString() }))
+            assertTrue(keys.map { it.action }.containsAll(listOf(KeyAction.BACKSPACE, KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.SWITCH_IME)))
+        }
+    }
+
+    @Test
+    fun aScreenReaderNeverSeesTheSameIdInTwoLayouts() {
+        val ids = layouts.flatMap { layout -> layout.place(1000f, 400f).indices.map { layout.firstId + it } }
+        assertEquals(ids.distinct(), ids)
     }
 
     @Test

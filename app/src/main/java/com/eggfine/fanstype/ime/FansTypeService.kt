@@ -1,10 +1,12 @@
 package com.eggfine.fanstype.ime
 
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
-import android.text.InputType
+import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import com.eggfine.fanstype.R
@@ -34,6 +36,10 @@ class FansTypeService : InputMethodService(), Editor {
 
     /** The kind of field the keyboard was last set up for; null for a new keyboard. */
     private var shownInputType: Int? = null
+
+    /** Where the app says the cursor is; negative when it does not. */
+    private var selectionStart = -1
+    private var selectionEnd = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -83,10 +89,27 @@ class FansTypeService : InputMethodService(), Editor {
         )
         view.oneHanded = preferences.oneHanded
         view.keyboard.onKey = ::onKey
-        view.keyboard.onSymbol = { controller.onKey(EngineKey.Symbol(it)) }
+        view.keyboard.onSymbol = {
+            controller.onKey(EngineKey.Symbol(it))
+            suggestShift()
+        }
+        view.keyboard.onSlide = ::slideCursor
         inputView = view
+        blendNavigationBar()
         showMode()
         return view
+    }
+
+    /** By default the system lays a grey veil over the navigation bar below the keys, or gives it a colour of its own. */
+    private fun blendNavigationBar() {
+        val window = window.window ?: return
+        window.isNavigationBarContrastEnforced = false
+        @Suppress("DEPRECATION") // from Android 15 on it is always transparent
+        window.navigationBarColor = getColor(R.color.keyboard_background)
+        val isDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        window.insetsController?.setSystemBarsAppearance(
+            if (isDark) 0 else APPEARANCE_LIGHT_NAVIGATION_BARS, APPEARANCE_LIGHT_NAVIGATION_BARS,
+        )
     }
 
     private fun showMode() {
@@ -97,8 +120,10 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        selectionStart = attribute.initialSelStart
+        selectionEnd = attribute.initialSelEnd
         controller.start(
-            bypassEngine = isPassword(attribute.inputType) || !takesChinese(attribute.inputType),
+            bypassEngine = !takesChinese(attribute.inputType),
             isPrivate = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
         )
         showMode()
@@ -106,15 +131,36 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        inputView?.keyboard?.enterLabel = enterLabel(info.imeOptions)?.let(::getString)
         // Some apps restart the input while the user is typing: keep Shift, the symbols and the pressed keys then.
-        if (restarting && info.inputType == shownInputType) return
+        // The text may be another, though: some empty the field that way after sending a message.
+        if (restarting && info.inputType == shownInputType) return suggestShift()
         shownInputType = info.inputType
-        val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
-        inputView?.keyboard?.reset(
-            showSymbols = inputClass == InputType.TYPE_CLASS_NUMBER ||
-                inputClass == InputType.TYPE_CLASS_PHONE ||
-                inputClass == InputType.TYPE_CLASS_DATETIME,
-        )
+        inputView?.keyboard?.reset(layoutFor(info.inputType))
+        suggestShift()
+    }
+
+    /** A capital where the field asks for one, but only in English: Pinyin has none. */
+    private fun suggestShift() {
+        val inputType = currentInputEditorInfo?.inputType ?: return
+        val on = !controller.usesEngine && wantsCapitals(inputType) && currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }
+        inputView?.keyboard?.suggestShift(on)
+    }
+
+    private fun slideCursor(): ((Int) -> Unit)? {
+        if (controller.composing) return null
+        val connection = currentInputConnection ?: return null
+        var start = selectionStart
+        var end = selectionEnd
+        // What was reported may be older than the last key, so ask where that is possible
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            connection.getSurroundingText(1, 1, 0)?.takeIf { it.offset >= 0 }?.let {
+                start = it.offset + it.selectionStart
+                end = it.offset + it.selectionEnd
+            }
+        }
+        if (start < 0 || end < 0) return null
+        return CursorSlide(connection, minOf(start, end), maxOf(start, end))::move
     }
 
     /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
@@ -133,6 +179,9 @@ class FansTypeService : InputMethodService(), Editor {
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        selectionStart = newSelStart
+        selectionEnd = newSelEnd
+        suggestShift()
         if (!controller.composing) return
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         // Without composing text this may be a late report about the previous word, unless the app has emptied the field
@@ -150,12 +199,20 @@ class FansTypeService : InputMethodService(), Editor {
             KeyAction.BACKSPACE -> controller.onKey(EngineKey.Backspace)
             KeyAction.ENTER -> controller.onKey(EngineKey.Enter)
             KeyAction.SWITCH_IME -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-            KeyAction.SWITCH_LANGUAGE -> {
-                controller.chinese = !controller.chinese
-                showMode()
-            }
+            KeyAction.SWITCH_LANGUAGE -> switchLanguage()
             KeyAction.SHIFT, KeyAction.SYMBOLS, KeyAction.LETTERS -> Unit // KeyboardView's own business
         }
+        suggestShift()
+    }
+
+    /** In a field that takes no Chinese the choice would only show in the next one, as a surprise. */
+    private fun switchLanguage() {
+        if (controller.bypassEngine) {
+            inputView?.showMessage(getString(R.string.letters_only))
+            return
+        }
+        controller.chinese = !controller.chinese
+        showMode()
     }
 
     override fun commitText(text: String) {
@@ -172,6 +229,7 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun showCandidates(candidates: List<String>) {
         inputView?.showCandidates(candidates)
+        inputView?.keyboard?.composing = controller.composing
     }
 
     /** A key event rather than deleteSurroundingText: it also removes a selection and never splits an emoji. */
@@ -179,26 +237,5 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun performEnter() {
         if (!sendDefaultEditorAction(true)) sendKeyChar('\n')
-    }
-
-    /** Fields for numbers and addresses drop or misread Chinese punctuation. */
-    private fun takesChinese(inputType: Int) = when (inputType and InputType.TYPE_MASK_CLASS) {
-        InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> false
-        InputType.TYPE_CLASS_TEXT -> when (inputType and InputType.TYPE_MASK_VARIATION) {
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> false
-            else -> true
-        }
-        else -> true
-    }
-
-    private fun isPassword(inputType: Int): Boolean {
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        return when (inputType and InputType.TYPE_MASK_CLASS) {
-            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            else -> false
-        }
     }
 }

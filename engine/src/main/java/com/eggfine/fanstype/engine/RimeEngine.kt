@@ -103,6 +103,15 @@ class RimeEngine private constructor(private val handle: Long, private val fuzzy
             return RimeEngine(handle, fuzzy).also { opened = it }
         }
 
+        /**
+         * Copies the dictionary out of the app, the slow part of the first [open]. Not for the main thread.
+         * @throws IOException when it cannot be copied
+         */
+        @Synchronized
+        fun prepare(context: Context) {
+            installData(context, File(context.filesDir, "rime"))
+        }
+
         private fun installData(context: Context, root: File): File {
             fun read(name: String) = context.assets.open("rime/$name").bufferedReader().use { it.readText().trim() }
             val target = File(root, "data-${read("version.txt")}")

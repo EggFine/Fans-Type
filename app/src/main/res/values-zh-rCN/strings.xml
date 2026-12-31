@@ -26,6 +26,15 @@
     <string name="keys">按键</string>
     <string name="vibrate">按键震动</string>
     <string name="sound">按键声音</string>
+    <string name="enlarge">按下时放大显示按键</string>
+    <string name="slide_hint">按住空格左右滑动，可以移动光标。</string>
+    <string name="letters_only">这个输入框不能输入中文</string>
+    <string name="action_go">前往</string>
+    <string name="action_search">搜索</string>
+    <string name="action_send">发送</string>
+    <string name="action_next">下一项</string>
+    <string name="action_done">完成</string>
+    <string name="action_previous">上一项</string>
     <string name="one_handed">单手模式</string>
     <string name="one_handed_off">关闭</string>
     <string name="one_handed_left">靠左</string>

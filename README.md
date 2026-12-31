@@ -1,6 +1,6 @@
 # Fan's Type
 
-Android 中文输入法。目前能做的：全拼输入、整句转换、候选栏和全部候选面板、中英文切换、长按出符号、模糊音、单手模式；选过的词会排到前面。
+Android 中文输入法。目前能做的：全拼输入、整句转换、候选栏和全部候选面板、中英文切换、长按出符号、模糊音、单手模式、数字键盘，按住空格滑动可移动光标；选过的词会排到前面。
 
 GitHub 仓库名不能带撇号，所以仓库叫 `Fans-Type`；应用显示名是 Fan's Type，包名是 `com.eggfine.fanstype`。
 
@@ -23,7 +23,8 @@ GitHub 仓库名不能带撇号，所以仓库叫 `Fans-Type`；应用显示名�
 
 ```
 app/      应用：输入法服务、键盘、设置页
-  ime/       FansTypeService 接系统，InputController 连接引擎和输入框（不含 Android 代码，可单测）
+  ime/       FansTypeService 接系统，InputController 连接引擎和输入框（不含 Android 代码，可单测），
+             Field 按输入框类型决定用哪种键盘、回车写什么，CursorSlide 滑动空格时移动光标
   keyboard/  KeyboardLayout 排布、长按符号和触点判断，KeyboardView 绘制和触摸，
              CandidateBar 候选栏，CandidatePanel 全部候选，InputView 把它们拼在一起并处理单手模式，
              KeyAccessibility 让读屏软件认得每个键，Feedback 震动和声音
@@ -53,6 +54,7 @@ tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test   # 需
 1. **骨架**（完成）：能启用、能打字，CI 自动编译并在模拟器里试打。
 2. **拼音最小可用版**（完成）：librime、雾凇词库、候选栏、中文标点、中英文切换。真机还没有测。
 3. **日常可用**（当前）：展开全部候选、模糊音、长按出符号、按键震动和声音、横屏、单手模式、TalkBack 读键。功能都已写好，还没有在真机上测；读屏只核对过按键信息，没有用 TalkBack 实际打过字。
+   手感：按下的键放大显示，按住空格滑动移动光标，回车键写明搜索、发送等作用，数字框用大数字键盘，英文句首自动大写，双击 Shift 锁定大写。
 4. **以后再定**：九宫格、双拼、皮肤、剪贴板、语音、词库同步。
 
 ## 许可证
