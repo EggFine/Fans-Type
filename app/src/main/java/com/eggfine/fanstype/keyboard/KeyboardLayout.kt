@@ -74,6 +74,16 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
         return KeyboardLayout(firstId, rows.mapIndexed { index, keys -> if (index == row) keys.take(column) + text(SEMICOLON) + keys.drop(column) else keys })
     }
 
+    /** Space takes the room of the key for other keyboards. */
+    fun withoutGlobe(): KeyboardLayout {
+        val row = rows.indexOfFirst { row -> row.any { it.action == KeyAction.SWITCH_IME } }
+        if (row < 0) return this
+        val globe = rows[row].first { it.action == KeyAction.SWITCH_IME }
+        val heir = rows[row].firstOrNull { it.action == KeyAction.SPACE } ?: rows[row].firstOrNull { it.action == KeyAction.SYMBOLS } ?: return this
+        val keys = (rows[row] - globe).map { if (it === heir) it.copy(weight = it.weight + globe.weight) else it }
+        return KeyboardLayout(firstId, rows.mapIndexed { index, old -> if (index == row) keys else old })
+    }
+
     private fun Key.isText(text: String) = action == KeyAction.TEXT && label == text
 
     companion object {

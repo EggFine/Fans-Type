@@ -39,6 +39,20 @@ class KeyboardLayoutTest {
     }
 
     @Test
+    fun withoutTheKeyForOtherKeyboardsTheOthersStayInPlace() {
+        for (layout in layouts) {
+            val rows = layout.withoutGlobe().rows
+            assertTrue(rows.none { row -> row.any { it.action == KeyAction.SWITCH_IME } })
+            for ((old, new) in layout.rows.zip(rows)) {
+                assertEquals(old.map { it.weight }.sum(), new.map { it.weight }.sum(), 0.01f)
+                assertEquals(old.map { it.action } - KeyAction.SWITCH_IME, new.map { it.action })
+            }
+        }
+        val own = KeyboardLayout(0, listOf(listOf(Key(KeyAction.SWITCH_IME, ""), Key(KeyAction.TEXT, "a"))))
+        assertEquals("no key could take its room", own.rows, own.withoutGlobe().rows)
+    }
+
+    @Test
     fun allLettersAreThere() {
         val labels = KeyboardLayout.Letters.place(1000f, 400f)
             .filter { it.key.action == KeyAction.TEXT }.map { it.key.label }

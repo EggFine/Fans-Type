@@ -3,6 +3,7 @@ package com.eggfine.fanstype.design
 import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
+import com.eggfine.fanstype.keyboard.pictureOf
 import com.eggfine.fanstype.keyboard.KeyboardLayout
 import org.json.JSONException
 import org.json.JSONObject
@@ -128,6 +129,27 @@ class DesignTest {
         val oneRow = PageHeights(rowHeight = 54, letterRows = 1, room = 370, least = 36)
         assertEquals("the digits of a PIN need more than a single row of letters", listOf(54, 144), listOf(oneRow.of(1), oneRow.of(4)))
         assertTrue("some height even in a tiny window", PageHeights(rowHeight = 54, letterRows = 4, room = -20, least = 36).of(4) > 0)
+    }
+
+    @Test
+    fun theButtonsBelowTheKeysAreKept() {
+        assertFalse("the usual ones are not stored", Design().toJson().has("footer"))
+        val own = Design(footer = Footer(isOn = false, left = null, right = KeyAction.EMOJI, slides = false), capitals = false)
+        assertEquals(own, read(own.toJson().toString()))
+        val odd = read("""{"format":"fanstype-design","footer":{"left":"FLY","right":"ENTER"}}""")
+        assertEquals("what cannot be there is no choice", Footer(), odd.footer)
+        for (action in Footer.CHOICES) assertTrue("$action has a picture", pictureOf(action) != null)
+    }
+
+    @Test
+    fun theUsualColoursOfOldVersionsWereNoChoice() {
+        fun stored(version: Int, background: String) = read(
+            """{"format":"fanstype-design","version":$version,"light":{"BACKGROUND":"$background","KEY":"#FFFFFF","SPECIAL":"#CDD2DA","PRESSED":"#A9C7FA",
+            "TEXT":"#1B1C1F","HINT":"#5F636B","FIRST":"#1F5AE0","OUTLINE":"#B9BFC9"}}""",
+        ).light
+        assertEquals(Design().light, stored(3, "#E9EBEF"))
+        assertEquals("one of them was changed", 0xFFE9EBEE.toInt(), stored(3, "#E9EBEE")[Shade.BACKGROUND])
+        assertEquals("chosen since", 0xFFE9EBEF.toInt(), stored(4, "#E9EBEF")[Shade.BACKGROUND])
     }
 
     @Test

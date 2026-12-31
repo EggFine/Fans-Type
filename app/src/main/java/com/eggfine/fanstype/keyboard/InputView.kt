@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Insets
 import android.inputmethodservice.InputMethodService
+import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -14,9 +15,11 @@ import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import androidx.annotation.DrawableRes
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.OneHanded
+import com.eggfine.fanstype.settings.Page
 import com.eggfine.fanstype.settings.Preferences
 
 /** Everything the service shows: the candidate bar above the keys, and what covers both: the panel with all candidates, or the [Panels]. */
@@ -40,7 +43,11 @@ class InputView(
     onPanel: PanelListener,
     /** The user pressed one of the [com.eggfine.fanstype.design.Design.tools]. */
     onTool: (Key) -> Unit,
-    feedback: Feedback,
+    private val feedback: Feedback,
+    /** Where a finger that slides below the keys moves the cursor, like [KeyboardView.onSlide]. */
+    onSlide: () -> ((Int) -> Unit)? = { null },
+    /** The user wants to change more than there is room for here. */
+    onPage: (Page) -> Unit = {},
 ) : FrameLayout(context) {
     val keyboard = KeyboardView(context, look, feedback)
 
@@ -64,6 +71,8 @@ class InputView(
     private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::showKeys, feedback)
     private val panels = lazy { Panels(context, look, preferences, onPanel, onBackspace, onCollapse = ::showKeys, feedback) }
 
+    private val toolBox = lazy { ToolBox(context, look, preferences, onTool, onPage, onCollapse = ::showKeys, feedback) }
+
     /** What has covered the keys so far, and what does so now. */
     private val covers = arrayListOf<View>(panel)
     private var cover: View? = null
@@ -85,7 +94,11 @@ class InputView(
     }
     private val bothHands =
         panelButton(context, look, R.drawable.ic_full_width, R.string.full_width, feedback) { onOneHanded(OneHanded.OFF) }
+    private val footer = FooterBar(context, look, onSlide, onTool, feedback)
     private var systemInsets = Insets.NONE
+
+    /** What lies below the keys: the footer, or only the system's own bar. */
+    private var bottomInset = 0
     private val barRow = LinearLayout(context)
     private val main = LinearLayout(context)
     private var candidates = emptyList<String>()
@@ -112,6 +125,7 @@ class InputView(
         strip.addView(otherSide, barHeight, barHeight)
         strip.addView(bothHands, barHeight, barHeight)
         addView(strip)
+        addView(footer, LayoutParams(LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM))
         showCandidates(emptyList())
         applyInsets()
     }
@@ -169,6 +183,11 @@ class InputView(
         coverKeys(panel)
     }
 
+    fun showToolBox() {
+        toolBox.value.show()
+        coverKeys(toolBox.value)
+    }
+
     fun show(panel: Panel) {
         panels.value.show(panel)
         coverKeys(panels.value)
@@ -210,8 +229,9 @@ class InputView(
         }
         strip.measure(
             MeasureSpec.makeMeasureSpec(stripWidth, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(measuredHeight - systemInsets.bottom, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(measuredHeight - bottomInset, MeasureSpec.EXACTLY),
         )
+        measureChild(footer, widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -227,6 +247,7 @@ class InputView(
      */
     override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
         systemInsets = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        hasGestureLine = hasFreeGestureLine(context, windowInsets)
         applyInsets()
         return windowInsets
     }
@@ -237,6 +258,7 @@ class InputView(
         requestApplyInsets()
     }
 
+    private var hasGestureLine = false
     private val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     private val stripWidth = if (isUpright) (resources.displayMetrics.widthPixels * STRIP_SHARE).toInt() else 0
 
@@ -245,10 +267,15 @@ class InputView(
         val side = if (isUpright) oneHanded else OneHanded.OFF
         val left = systemInsets.left + if (side == OneHanded.RIGHT) stripWidth else 0
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
+        val showsFooter = hasGestureLine && isUpright && look.design.footer.isOn
+        bottomInset = if (showsFooter) FooterBar.heightFor(context, systemInsets.bottom) else systemInsets.bottom
+        footer.visibility = if (showsFooter) VISIBLE else GONE
+        footer.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, bottomInset, Gravity.BOTTOM)
+        keyboard.hidesGlobe = showsFooter && footer.switchesKeyboard
         barRow.setPadding(left, 0, right, 0)
-        for (view in covers) view.setPadding(left, 0, right, systemInsets.bottom + look.bottom)
+        for (view in covers) view.setPadding(left, 0, right, bottomInset + look.bottom)
         askBar.setPadding(left, 0, right, 0)
-        keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
+        keyboard.insets = Insets.of(left, 0, right, bottomInset)
         strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
         val gravity = if (side == OneHanded.RIGHT) Gravity.LEFT else Gravity.RIGHT
         strip.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, gravity)
@@ -260,6 +287,25 @@ class InputView(
         const val STRIP_SHARE = 0.18f
     }
 }
+
+/**
+ * Whether there is nothing but the gesture line below the keys. With buttons to navigate the bar is higher, and some
+ * phones have the system's own buttons for the keyboard beside the line, which Android reports as a caption bar.
+ */
+private fun hasFreeGestureLine(context: Context, insets: WindowInsets): Boolean {
+    if (insets.getInsets(WindowInsets.Type.captionBar()).bottom > 0) return false
+    val line = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+    return usesGesturesOnHyperOs(context) || line > 0 && line <= HIGHEST_LINE * context.resources.displayMetrics.density
+}
+
+/**
+ * HyperOS says so itself, also where the user has hidden the line. It has such a bar of its own, but only for the few
+ * keyboards made for it, which no other app can become.
+ */
+private fun usesGesturesOnHyperOs(context: Context) = runCatching { Settings.Global.getInt(context.contentResolver, "force_fsg_nav_bar", 0) != 0 }.getOrDefault(false)
+
+/** In dp. The bar with buttons has 48. */
+private const val HIGHEST_LINE = 36
 
 internal fun panelButton(
     context: Context, look: Look, icon: Int, description: Int, feedback: Feedback, action: KeyAction = KeyAction.TEXT, onClick: () -> Unit,
@@ -275,15 +321,15 @@ internal fun panelButton(
 }
 
 /** At the right of what covers the keys: back to them, and Backspace. */
-internal fun sideButtons(context: Context, look: Look, feedback: Feedback, onBackspace: () -> Unit, onCollapse: () -> Unit) = LinearLayout(context).apply {
+internal fun sideButtons(
+    context: Context, look: Look, feedback: Feedback, onBackspace: () -> Unit, onCollapse: () -> Unit, @DrawableRes picture: Int = R.drawable.ic_close,
+) = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
-    val collapse = panelButton(context, look, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
-    collapse.rotation = 180f
+    val collapse = panelButton(context, look, picture, R.string.hide_all_candidates, feedback, onClick = onCollapse)
     addView(collapse, look.barHeight, look.barHeight)
     val backspace = panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback) {}
     backspace.actsWhileHeld({ feedback.press(it, KeyAction.BACKSPACE) }, onBackspace)
     addView(backspace, look.barHeight, look.barHeight)
-    // Not from the button itself: it is turned round, and with it what it takes for its corner
     addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (isShown) logAsKey("KEYS", y = look.barHeight / 2) }
 }
 

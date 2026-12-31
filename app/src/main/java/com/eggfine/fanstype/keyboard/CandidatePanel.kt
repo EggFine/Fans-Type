@@ -57,7 +57,7 @@ class CandidatePanel(
 
     init {
         addView(list, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(sideButtons(context, look, feedback, onBackspace, onCollapse), rowHeight, LayoutParams.MATCH_PARENT)
+        addView(sideButtons(context, look, feedback, onBackspace, onCollapse, R.drawable.ic_up), rowHeight, LayoutParams.MATCH_PARENT)
     }
 
     fun show(candidates: List<String>) {

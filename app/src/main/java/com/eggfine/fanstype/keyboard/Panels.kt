@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
@@ -14,13 +15,13 @@ import com.eggfine.fanstype.settings.Preferences
 import kotlin.math.roundToInt
 
 /** What can take the place of the bar and the keys, in the order of the tabs that lead from one to the other. */
-enum class Panel(@param:StringRes val title: Int) {
-    EMOJI(R.string.key_emoji),
-    KAOMOJI(R.string.kaomoji),
-    SIGNS(R.string.key_signs),
-    CLIPS(R.string.key_clipboard),
-    PHRASES(R.string.key_phrases),
-    EDITING(R.string.key_editing),
+enum class Panel(@param:StringRes val title: Int, @param:DrawableRes val picture: Int) {
+    EMOJI(R.string.key_emoji, R.drawable.ic_emoji),
+    KAOMOJI(R.string.kaomoji, R.drawable.ic_kaomoji),
+    SIGNS(R.string.key_signs, R.drawable.ic_signs),
+    CLIPS(R.string.key_clipboard, R.drawable.ic_clipboard),
+    PHRASES(R.string.key_phrases, R.drawable.ic_phrases),
+    EDITING(R.string.key_editing, R.drawable.ic_editing),
 }
 
 /** What the user does on the [Panels]. */
@@ -52,7 +53,8 @@ class Panels(
 
     init {
         for (panel in Panel.entries) {
-            val tab = tabOf(context, look, panel.title, feedback) { show(panel) }
+            val tab = panelButton(context, look, panel.picture, panel.title, feedback) { show(panel) }
+            tab.isHapticFeedbackEnabled = false // left to Feedback
             tabs.addView(tab, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, 1f))
         }
         tabRow.isHorizontalScrollBarEnabled = false

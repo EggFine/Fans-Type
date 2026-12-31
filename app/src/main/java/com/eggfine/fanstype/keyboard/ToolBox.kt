@@ -1,0 +1,188 @@
+package com.eggfine.fanstype.keyboard
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Design
+import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.design.Mode
+import com.eggfine.fanstype.design.isDark
+import com.eggfine.fanstype.engine.Spelling
+import com.eggfine.fanstype.settings.Page
+import com.eggfine.fanstype.settings.Preferences
+
+/** Everything the keyboard can do that is not above the keys: what opens something, and switches for the settings needed while typing. */
+@SuppressLint("ViewConstructor") // Created in code by InputView only
+class ToolBox(
+    context: Context,
+    private val look: Look,
+    private val preferences: Preferences,
+    private val onTool: (Key) -> Unit,
+    private val onPage: (Page) -> Unit,
+    onCollapse: () -> Unit,
+    private val feedback: Feedback,
+) : LinearLayout(context) {
+    /**
+     * @property icon the picture, unless there is a [sign] instead
+     * @property isOn whether it is in effect, or null for what is no switch
+     */
+    private class Tool(
+        val name: String, @param:StringRes val title: Int, @param:DrawableRes val icon: Int = 0, val sign: String = "",
+        val isOn: (() -> Boolean)? = null, val action: () -> Unit,
+    )
+
+    private val tools: List<Tool> = buildList {
+        for (action in listOf(KeyAction.PHRASES, KeyAction.CLIPBOARD, KeyAction.EDITING, KeyAction.ONE_HANDED)) {
+            add(Tool(action.name, nameOf(action)!!, pictureOf(action)!!) { onTool(Key(action, "")) })
+        }
+        if (preferences.spelling == Spelling.FULL || preferences.spelling == Spelling.NINE_KEYS) {
+            val isNine = preferences.spelling == Spelling.NINE_KEYS
+            add(
+                Tool("NINE", if (isNine) R.string.box_all_keys else R.string.box_nine_keys, sign = if (isNine) "26" else "9") {
+                    preferences.spelling = if (isNine) Spelling.FULL else Spelling.NINE_KEYS
+                    onCollapse()
+                },
+            )
+        }
+        add(Tool("TRADITIONAL", R.string.box_traditional, sign = "繁", isOn = { preferences.traditional }) { preferences.traditional = !preferences.traditional })
+        add(
+            Tool("DARK", R.string.box_dark, R.drawable.ic_night, isOn = { preferences.design.isDark(context) }) {
+                val design = preferences.design
+                preferences.design = design.copy(mode = if (design.isDark(context)) Mode.LIGHT else Mode.DARK)
+            },
+        )
+        val rows = look.design.rows(Board.LETTERS)
+        val hasDigits = rows.first() == KeyboardLayout.DIGITS
+        if (hasDigits || rows.size < Design.MAX_ROWS) {
+            add(
+                Tool("DIGIT_ROW", R.string.box_digits, sign = "123", isOn = { hasDigits }) {
+                    preferences.design = preferences.design.with(Board.LETTERS, if (hasDigits) rows.drop(1) else listOf(KeyboardLayout.DIGITS) + rows)
+                },
+            )
+        }
+        add(Tool("SUGGEST", R.string.box_suggestions, R.drawable.ic_suggest, isOn = { preferences.suggests }) { preferences.suggests = !preferences.suggests })
+        add(Tool("SPACES", R.string.box_spaces, sign = "中A", isOn = { preferences.spacesOut }) { preferences.spacesOut = !preferences.spacesOut })
+        add(Tool("VIBRATE", R.string.box_vibrate, R.drawable.ic_vibrate, isOn = { preferences.vibrate }) { preferences.vibrate = !preferences.vibrate })
+        add(Tool("SOUND", R.string.box_sound, R.drawable.ic_sound, isOn = { preferences.sound }) { preferences.sound = !preferences.sound })
+        add(Tool("COLORS", R.string.box_colors, R.drawable.ic_colors) { onPage(Page.COLORS) })
+        add(Tool("SIZES", R.string.box_sizes, R.drawable.ic_size) { onPage(Page.SIZES) })
+        add(Tool("TOOLS", R.string.box_tools, R.drawable.ic_buttons) { onPage(Page.TOOLS) })
+        add(Tool("SETTINGS", R.string.box_settings, R.drawable.ic_settings) { onTool(Key(KeyAction.SETTINGS, "")) })
+    }
+
+    private val tiles = tools.map(::Tile)
+    private val scroll = ScrollView(context)
+
+    init {
+        orientation = VERTICAL
+        val top = LinearLayout(context)
+        val title = text(look.labelSize, look.text)
+        title.setText(R.string.box_title)
+        title.gravity = Gravity.CENTER_VERTICAL
+        title.setPadding(resources.getDimensionPixelSize(R.dimen.candidate_padding) * 3 / 2, 0, 0, 0)
+        top.addView(title, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        val collapse = panelButton(context, look, R.drawable.ic_close, R.string.hide_all_candidates, feedback, onClick = onCollapse)
+        top.addView(collapse, look.barHeight, look.barHeight)
+        top.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (isShown) collapse.logAsKey("KEYS") }
+        addView(top, LayoutParams.MATCH_PARENT, look.barHeight)
+
+        val grid = GridLayout(context)
+        grid.columnCount = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) COLUMNS_LANDSCAPE else COLUMNS
+        for (tile in tiles) {
+            grid.addView(tile, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0 })
+        }
+        // The last row is as wide as the others
+        repeat((grid.columnCount - tiles.size % grid.columnCount) % grid.columnCount) {
+            grid.addView(View(context), GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0 })
+        }
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.addView(grid, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    fun show() {
+        scroll.scrollTo(0, 0)
+        tiles.forEach(Tile::update)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        for (tile in tiles) tile.logAsKey("BOX ${tile.tool.name}")
+    }
+
+    private fun text(size: Float, color: Int) = TextView(context).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        setTextColor(color)
+        typeface = look.font
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private inner class Tile(val tool: Tool) : LinearLayout(context) {
+        private val chip = FrameLayout(context)
+        private val picture = ImageView(context)
+        private val sign = text(look.labelSize, look.text)
+
+        init {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val size = resources.getDimensionPixelSize(R.dimen.box_chip_size)
+            val gap = resources.getDimensionPixelSize(R.dimen.box_gap)
+            setPadding(0, gap, 0, gap)
+            val icon = resources.getDimensionPixelSize(R.dimen.keyboard_icon_size)
+            if (tool.icon != 0) picture.setImageResource(tool.icon) else sign.text = tool.sign
+            chip.addView(if (tool.icon != 0) picture else sign, FrameLayout.LayoutParams(if (tool.icon != 0) icon else -2, if (tool.icon != 0) icon else -2, Gravity.CENTER))
+            addView(chip, size, size)
+            val name = text(look.labelSize * NAME_SIZE, look.text)
+            name.setText(tool.title)
+            name.gravity = Gravity.CENTER
+            name.setPadding(0, gap / 2, 0, 0)
+            addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            contentDescription = context.getString(tool.title)
+            sign.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            name.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            setOnClickListener {
+                feedback.press(it)
+                tool.action()
+                update()
+            }
+            update()
+        }
+
+        fun update() {
+            val isOn = tool.isOn?.invoke()
+            val color = if (isOn == true) look.onFirst else look.text
+            chip.background = GradientDrawable().apply {
+                cornerRadius = resources.getDimension(R.dimen.box_chip_radius)
+                setColor(if (isOn == true) look.first else look.key)
+                if (look.outlineWidth > 0) setStroke(look.outlineWidth.toInt().coerceAtLeast(1), look.outline)
+            }
+            picture.imageTintList = ColorStateList.valueOf(color)
+            sign.setTextColor(color)
+            stateDescription = isOn?.let { context.getString(if (it) R.string.shift_on else R.string.shift_off) }
+        }
+    }
+
+    private companion object {
+        const val COLUMNS = 4
+        const val COLUMNS_LANDSCAPE = 8
+
+        /** Compared with the names on keys. */
+        const val NAME_SIZE = 0.8f
+    }
+}
