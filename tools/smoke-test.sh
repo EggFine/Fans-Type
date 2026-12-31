@@ -98,11 +98,14 @@ expect "$chosen$chosen"
 shot learned
 press ENTER # closes the word, so that it is written
 adb shell am force-stop com.eggfine.fanstype
-wait_for "the system to accept the keyboard again" adb shell ime enable "$ime"
-wait_for "the keyboard to be selected again" adb shell ime set "$ime"
 adb logcat -c
 adb shell am start -W -n "$activity" > /dev/null
-wait_for "the keyboard after a restart" open_keyboard
+# The system answers a force-stop by going back to its own keyboard, possibly only after ours was selected again
+reopen_keyboard() {
+  adb shell ime enable "$ime" > /dev/null && adb shell ime set "$ime" > /dev/null && open_keyboard &&
+    [ "$(adb shell settings get secure default_input_method | tr -d '\r')" = "$ime" ]
+}
+wait_for "the keyboard after a restart" reopen_keyboard
 wait_for "the dictionary after a restart" engine_ready
 press BACKSPACE; press BACKSPACE
 letters shishi; press SPACE
