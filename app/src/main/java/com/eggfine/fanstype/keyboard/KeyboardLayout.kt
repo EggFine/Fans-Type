@@ -19,7 +19,8 @@ data class Key(
 
 data class PlacedKey(val key: Key, val left: Float, val top: Float, val right: Float, val bottom: Float)
 
-class KeyboardLayout(private val rows: List<List<Key>>) {
+/** @property firstId what a screen reader knows the first key by. Never the same for two layouts, as it remembers the keys. */
+class KeyboardLayout(internal val firstId: Int, private val rows: List<List<Key>>) {
     val rowCount get() = rows.size
 
     /** Fills the area row by row. Rows narrower than the keyboard are centred. */
@@ -77,6 +78,7 @@ class KeyboardLayout(private val rows: List<List<Key>>) {
         )
 
         val Letters = KeyboardLayout(
+            firstId = 0,
             listOf(
                 text("qwertyuiop"),
                 text("asdfghjkl"),
@@ -86,6 +88,7 @@ class KeyboardLayout(private val rows: List<List<Key>>) {
         )
 
         val Symbols = KeyboardLayout(
+            firstId = 100,
             listOf(
                 text("1234567890"),
                 text("@#$%&-+()/"),
@@ -93,6 +96,35 @@ class KeyboardLayout(private val rows: List<List<Key>>) {
                 bottomRow(Key(KeyAction.LETTERS, "ABC", 1.5f)),
             ),
         )
+
+        /**
+         * Large digits for fields that take nothing else.
+         * @param signs the keys below Backspace and the one beside 0
+         */
+        private fun digits(firstId: Int, vararg signs: Key): KeyboardLayout {
+            fun row(digits: String) = digits.map { Key(KeyAction.TEXT, it.toString(), 2.6f) }
+            return KeyboardLayout(
+                firstId,
+                listOf(
+                    row("123") + Key(KeyAction.BACKSPACE, "⌫", 2.2f),
+                    row("456") + signs[0].copy(weight = 2.2f),
+                    row("789") + signs[1].copy(weight = 2.2f),
+                    listOf(
+                        Key(KeyAction.SYMBOLS, "?123", 1.4f),
+                        Key(KeyAction.SWITCH_IME, "🌐", 1.2f),
+                        row("0").single(),
+                        signs[2].copy(weight = 2.6f),
+                        Key(KeyAction.ENTER, "⏎", 2.2f),
+                    ),
+                ),
+            )
+        }
+
+        private fun sign(label: String, vararg held: String) = Key(KeyAction.TEXT, label, held = held.toList())
+
+        val Number = digits(200, sign("-", "+"), sign(","), sign("."))
+        val Phone = digits(300, sign("*", ",", ";"), sign("#"), sign("+", "-", "(", ")"))
+        val DateTime = digits(400, sign("-"), sign("/", "."), sign(":"))
     }
 }
 

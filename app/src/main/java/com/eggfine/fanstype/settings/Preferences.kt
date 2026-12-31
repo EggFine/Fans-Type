@@ -19,6 +19,10 @@ class Preferences(context: Context) {
         get() = store.getBoolean("sound", false)
         set(on) = store.edit().putBoolean("sound", on).apply()
 
+    var enlarge: Boolean
+        get() = store.getBoolean("enlarge", true)
+        set(on) = store.edit().putBoolean("enlarge", on).apply()
+
     var oneHanded: OneHanded
         get() = store.getString("one_handed", null).let { name -> OneHanded.entries.find { it.name == name } } ?: OneHanded.OFF
         set(side) = store.edit().putString("one_handed", side.name).apply()

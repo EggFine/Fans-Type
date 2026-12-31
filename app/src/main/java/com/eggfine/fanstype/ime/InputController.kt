@@ -38,7 +38,10 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     var composing = false
         private set
-    private var bypassEngine = false
+
+    /** Whether the field takes no Chinese, whatever the user wants. */
+    var bypassEngine = false
+        private set
     private var isPrivate = false
 
     /**

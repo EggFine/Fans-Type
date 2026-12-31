@@ -84,6 +84,26 @@ sleep 1 # the keyboard slides in
 
 letters() { local i; for ((i = 0; i < ${#1}; i++)); do press TEXT "${1:i:1}"; done; }
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
+# slide <characters>: a finger along the space bar, to the left when negative
+slide() {
+  local at x y step start end
+  at=$(key_at SPACE); x=${at% *} y=${at#* }
+  step=$(($(adb shell wm density | grep -o '[0-9]*' | tail -1) * 10 / 160)) # keyboard_slide_step
+  if [ "$1" -lt 0 ]; then step=$((-step)); fi
+  start=$((x + step * 5 / 4)) end=$((x + step * 5 / 4 + step * ${1#-} + step / 4))
+  adb shell "input motionevent DOWN $x $y; input motionevent MOVE $start $y; input motionevent MOVE $end $y; input motionevent UP $end $y"
+}
+# The bar with the navigation buttons looks like a part of the keyboard: the same colour at the left edge of both
+navigation_bar_blends() {
+  local width height y keys bar raw=$out/screen.raw
+  adb exec-out screencap > "$raw"
+  read -r width height < <(od -An -tu4 -N 8 "$raw")
+  pixel() { od -An -tu1 -j $((16 + 4 * ($2 * width + $1))) -N 3 "$raw"; }
+  y=$(key_at TEXT q | cut -d' ' -f2)
+  keys=$(pixel 1 "$y") bar=$(pixel 1 $((height - 3)))
+  rm "$raw"
+  [ "$keys" = "$bar" ] || { echo "the keyboard is$keys, the bar below it$bar" >&2; return 1; }
+}
 clear_field() { adb shell input keycombination 113 29 && adb shell input keyevent 67; } # Ctrl+A, Backspace
 
 # Chinese. The dictionary is copied out of the app at the first start; until then letters are typed as they are.
@@ -92,6 +112,7 @@ wait_for "the dictionary" engine_ready
 press BACKSPACE; press BACKSPACE
 letters niha; press TEXT o
 sleep 1; shot pinyin
+wait_for "a navigation bar like the keyboard" navigation_bar_blends
 press CANDIDATE 0
 expect "你好"
 letters shijie; press TEXT ,
@@ -163,10 +184,13 @@ press FULL_WIDTH
 wait_for "the keys to use the full width" eval '[ "$(key_x)" = "$full" ]'
 clear_field
 
-# Sideways the keys are lower, and everything still works
+# Sideways the keys are lower, and everything still works. The last of many lines stays in view (see the picture).
+for _ in 1 2 3 4 5 6; do letters hang; press SPACE; press ENTER; done
+letters zuihou; press SPACE
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
-sleep 3
+sleep 3; shot turned
+clear_field
 wait_for "the keyboard sideways" open_keyboard
 wait_for "the keys to spread over the longer side" eval '[ "$(key_x)" -gt $((full + 200)) ]'
 letters nihao; sleep 1; shot landscape; press CANDIDATE 0
@@ -218,6 +242,9 @@ press SWITCH_LANGUAGE
 press SHIFT; press TEXT h; press TEXT i; press SPACE; press TEXT x
 expect "Hi x"
 shot letters
+slide -2; press TEXT y
+expect "Hiy x"
+press BACKSPACE; slide 5 # stops at the end
 press BACKSPACE
 expect "Hi "
 press SYMBOLS
@@ -231,4 +258,5 @@ tap_field
 sleep 2
 press SWITCH_LANGUAGE; letters zhongwen
 sleep 1; shot dark
+wait_for "a dark navigation bar" navigation_bar_blends
 echo "PASS after ${SECONDS}s"

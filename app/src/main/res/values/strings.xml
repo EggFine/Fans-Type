@@ -27,6 +27,15 @@
     <string name="keys">Keys</string>
     <string name="vibrate">Vibrate on key press</string>
     <string name="sound">Sound on key press</string>
+    <string name="enlarge">Enlarge the pressed key</string>
+    <string name="slide_hint">Slide along the space bar to move the cursor.</string>
+    <string name="letters_only">This field takes no Chinese</string>
+    <string name="action_go">Go</string>
+    <string name="action_search">Search</string>
+    <string name="action_send">Send</string>
+    <string name="action_next">Next</string>
+    <string name="action_done">Done</string>
+    <string name="action_previous">Previous</string>
     <string name="one_handed">One-handed keyboard</string>
     <string name="one_handed_off">Off</string>
     <string name="one_handed_left">Left</string>

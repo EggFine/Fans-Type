@@ -10,6 +10,8 @@
     <dimen name="keyboard_hint_size">10dp</dimen>
     <dimen name="keyboard_hint_inset">5dp</dimen>
     <dimen name="keyboard_popup_cell_width">40dp</dimen>
+    <dimen name="keyboard_icon_size">24dp</dimen>
+    <dimen name="keyboard_slide_step">10dp</dimen>
     <dimen name="candidate_column_width">48dp</dimen>
     <dimen name="candidate_panel_padding">8dp</dimen>
 </resources>
