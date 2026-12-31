@@ -25,6 +25,7 @@ enum class Setting { ENGINE, DESIGN, OTHER }
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val clipStore = context.getSharedPreferences("clips", Context.MODE_PRIVATE)
+    private val windowStore = context.getSharedPreferences("window", Context.MODE_PRIVATE)
 
     var vibrate: Boolean
         get() = store.getBoolean("vibrate", true)
@@ -93,6 +94,14 @@ class Preferences(context: Context) {
     var clips: List<Clip>
         get() = clipsOf(clipStore.getString("clips", null))
         set(clips) = clipStore.edit().putString("clips", clips.toJson()).apply()
+
+    /**
+     * What was below the keys when they were last on screen, upright: how many pixels, and whether there was only the line
+     * for gestures. Nobody has chosen this, so [observe] does not tell.
+     */
+    var spaceBelow: Pair<Int, Boolean>
+        get() = windowStore.getInt("below", 0) to windowStore.getBoolean("gesture_line", false)
+        set(space) = windowStore.edit().putInt("below", space.first).putBoolean("gesture_line", space.second).apply()
 
     /** How the user has made the keyboard their own. */
     var design: Design
