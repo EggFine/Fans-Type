@@ -139,6 +139,7 @@ class CandidatePanel(
                 ellipsize = TextUtils.TruncateAt.END
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, candidateSize)
                 background = context.selectableBackground()
+                isHapticFeedbackEnabled = false // left to Feedback
                 row.addView(this, LayoutParams(0, LayoutParams.MATCH_PARENT))
             }
             val text = candidates[index]

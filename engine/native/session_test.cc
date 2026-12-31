@@ -98,6 +98,30 @@ int main(int, char* argv[]) {
   Expect("forgotten for good", Type(*session, "shishi").at(2), before.at(2));
   Expect("nothing learned is left", session->IsLearned(0) ? "learned" : "not learned", "not learned");
   session->Clear();
+  // A sentence teaches its words as well
+  Type(*session, "kaihui");
+  Expect("not learned before", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  Type(*session, "jintianwanshangkaihui");
+  session->Select(0);
+  Expect("sentence with a word to learn", Split(session->Output(0)).at(0), "今天晚上开会");
+  session->Flush();
+  Expect("its last word", Type(*session, "kaihui").at(2), "开会");
+  Expect("is learned from it", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  session->Forget(0);
+  Expect("and forgotten", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  // Holding the emoji of a learned word must not forget the word
+  out = Type(*session, "daxiao");
+  const auto word = std::find(out.begin() + 2, out.end(), "大笑") - out.begin() - 2;
+  session->Select(static_cast<int>(word));
+  session->Output(0);
+  session->Flush();
+  out = Type(*session, "daxiao");
+  Expect("a word with an emoji", out.at(2), "大笑");
+  Expect("the word is learned", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  Expect("its emoji is not", session->IsLearned(1) ? "learned" : "not learned", "not learned");
+  session->Clear();
   // A phrase that the dictionary does not have, put together from its parts
   Type(*session, "fantaipu");
   std::string made;

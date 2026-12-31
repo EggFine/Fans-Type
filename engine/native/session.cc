@@ -117,9 +117,11 @@ bool Session::IsLearned(int index) {
   auto session = rime::Service::instance().GetSession(id_);
   rime::Context* context = session ? session->context() : nullptr;
   if (!context || context->composition().empty()) return false;
-  auto candidate = rime::Candidate::GetGenuineCandidate(context->composition().back().GetCandidateAt(index));
-  auto phrase = rime::As<rime::Phrase>(candidate);
-  return phrase && phrase->entry().commit_count > 0;  // always 0 for the dictionary that comes with the app
+  auto candidate = context->composition().back().GetCandidateAt(index);
+  auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
+  if (!phrase || phrase->text() != candidate->text()) return false;  // an emoji stands for a word, but is not learned
+  // A word learned as a part of a sentence has no count of its own yet. A completion may be from either dictionary.
+  return phrase->type() == "user_phrase" || phrase->entry().commit_count > 0;
 }
 
 void Session::Forget(int index) { api_->delete_candidate(id_, index); }

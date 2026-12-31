@@ -136,7 +136,10 @@ class FansTypeService : InputMethodService(), Editor {
         inputView?.keyboard?.enterLabel = enterLabel(info.imeOptions)?.let(::getString)
         // Some apps restart the input while the user is typing: keep Shift, the symbols and the pressed keys then.
         // The text may be another, though: some empty the field that way after sending a message.
-        if (restarting && info.inputType == shownInputType) return suggestShift()
+        if (restarting && info.inputType == shownInputType) {
+            inputView?.keyboard?.suggestShift(false) // what the user made of the last suggestion belongs to the old text
+            return suggestShift()
+        }
         shownInputType = info.inputType
         inputView?.keyboard?.reset(layoutFor(info.inputType))
         suggestShift()

@@ -13,7 +13,7 @@ interface InputEngine {
     /** Whether this candidate is there, or this far in front, because it was chosen before. */
     fun isLearned(index: Int): Boolean
 
-    /** Treats a learned candidate as if it had never been chosen. */
+    /** Drops what was learned about a candidate, until it is chosen again. */
     fun forget(index: Int): EngineOutput
 
     /** Candidates beyond those in the last output, for scrolling. Empty at the end of the list. */

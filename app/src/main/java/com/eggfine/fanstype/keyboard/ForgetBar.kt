@@ -11,7 +11,12 @@ import com.eggfine.fanstype.R
 
 /** Covers the candidate bar to ask whether to forget a learned word. */
 @SuppressLint("ViewConstructor") // Created in code by InputView only
-class ForgetBar(context: Context, private val feedback: Feedback) : LinearLayout(context) {
+class ForgetBar(
+    context: Context,
+    private val feedback: Feedback,
+    /** The candidates are covered, or visible again. */
+    private val onCover: (Boolean) -> Unit,
+) : LinearLayout(context) {
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
     private val question = label(R.color.keyboard_text)
     private val forget = button(R.string.forget, R.color.candidate_first)
@@ -36,10 +41,13 @@ class ForgetBar(context: Context, private val feedback: Feedback) : LinearLayout
         }
         keep.onTap(::hide)
         visibility = VISIBLE
+        onCover(true)
+        feedback.hold(this)
     }
 
     fun hide() {
         visibility = GONE
+        onCover(false)
     }
 
     private fun label(color: Int) = TextView(context).apply {
