@@ -258,6 +258,13 @@
     <string name="clips_turn_off">Stop keeping what you copy?</string>
     <string name="clips_turn_off_warning">The texts kept so far are deleted, pinned ones as well.</string>
     <string name="pin">Pin</string>
+    <string name="clips_all">All</string>
+    <string name="clips_pinned">Pinned</string>
+    <string name="clips_links">Links</string>
+    <string name="clips_numbers">Numbers</string>
+    <string name="split_clip">Pick words</string>
+    <string name="words_none">None</string>
+    <string name="words_type">Type</string>
     <string name="key_signs">Symbols</string>
     <string name="key_editing">Edit</string>
     <string name="key_phrases">Phrases</string>
