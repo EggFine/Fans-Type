@@ -286,7 +286,6 @@ tap_on() {
   find_field "$1" || { swipe_page 1000 600; return 1; }
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
 }
-on_first_page() { on_screen 'resource-id="first_page"'; }
 # open_page <title>: from the first page to the top of the one that the row with this title leads to
 is_open() {
   local xml; xml=$(dump) || return 1
@@ -295,7 +294,13 @@ is_open() {
 }
 open_page() { wait_for "the page $1" is_open "$1"; swipe_page 500 1100; swipe_page 500 1100; }
 # Back from the pages below it. An open keyboard is closed first.
-to_first_page() { on_first_page || { adb shell input keyevent 4; sleep 1; return 1; }; }
+to_first_page() {
+  local xml
+  xml=$(dump) && [ -n "$xml" ] || return 1 # nothing was read, and Back would leave the app if this is the first page already
+  ! grep -q 'resource-id="first_page"' <<< "$xml" || return 0
+  adb shell input keyevent 4; sleep 1
+  return 1
+}
 shot home
 # The pages below the first one move with the finger as well
 row_y() { find_field 'text="Pinyin typing"' && [ -n "$y1" ] && echo "$y1"; }
