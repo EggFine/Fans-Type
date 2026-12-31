@@ -233,6 +233,8 @@ int main(int, char* argv[]) {
     Expect("English word", offers("hello", "hello"), "offered");
     for (char key : std::string(";")) session->Process(key);
     Expect("a semicolon on its own", Split(session->Output(1)).at(0), "；");
+    Expect("behind a word", Type(*session, scheme[1] + ";").at(0), "你好；");
+    Expect("behind a syllable of the user's own", Type(*session, scheme[3] + "'" + scheme[3] + ";").at(0).substr(0, 3), "双");
   }
   session.reset();
   session.reset(Session::Open(argv[1], argv[2], "fanstype_flypy", 1));

@@ -65,6 +65,21 @@ void BuildPrism(const std::filesystem::path& shared_build, const std::filesystem
   throw std::runtime_error("cannot write the prism");
 }
 
+rime::Context* ContextOf(RimeSessionId id) {
+  auto session = rime::Service::instance().GetSession(id);
+  return session ? session->context() : nullptr;
+}
+
+// In double Pinyin a semicolon can only be the second key of a syllable. Behind a whole one it is punctuation, but
+// librime takes it for the beginning of the next. With other spellings librime does the same as this.
+bool EndsWithSyllable(rime::Context* context) {
+  if (!context || context->composition().empty()) return false;
+  const auto& input = context->input();
+  size_t letters = 0;
+  for (size_t i = input.size(); i > context->composition().back().start && input[i - 1] != '\''; i--) letters++;
+  return letters % 2 == 0;
+}
+
 void Append(std::string* out, const char* text) {
   if (text) *out += text;
   *out += '\0';
@@ -116,14 +131,16 @@ Session::~Session() {
   api_->finalize();
 }
 
-bool Session::Process(int key) { return api_->process_key(id_, key, 0); }
+bool Session::Process(int key) {
+  if (key == ';' && EndsWithSyllable(ContextOf(id_))) api_->commit_composition(id_);  // librime adds to what is committed
+  return api_->process_key(id_, key, 0);
+}
 
 void Session::Select(int index) { api_->select_candidate(id_, index); }
 
 bool Session::IsLearned(int index) {
   // The API does not tell where a candidate comes from
-  auto session = rime::Service::instance().GetSession(id_);
-  rime::Context* context = session ? session->context() : nullptr;
+  rime::Context* context = ContextOf(id_);
   if (!context || context->composition().empty()) return false;
   auto candidate = context->composition().back().GetCandidateAt(index);
   auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
