@@ -36,6 +36,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
      */
     var onSlide: () -> ((Int) -> Unit)? = { null }
 
+    /** The user has chosen the one of the [readings] at this position. */
+    var onReading: (Int) -> Unit = {}
+
     /** Set while the user arranges the keys: a touch then picks a key, by its position, instead of typing it. */
     var onPick: ((Int) -> Unit)? = null
 
@@ -57,10 +60,31 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         set(value) {
             if (field == value) return
             field = value
-            val old = letters
-            letters = lettersFor(value)
-            if (layout === old) show(letters) else invalidate()
+            changeLetters()
         }
+
+    /** Whether the page of the letters is the one with nine keys. */
+    var nineKeys = false
+        set(value) {
+            if (field == value) return
+            field = value
+            changeLetters()
+        }
+
+    /** The syllables to choose from, on the keys for [KeyAction.READING]. */
+    var readings = emptyList<String>()
+        set(value) = relabel(field != value) {
+            field = value
+            firstReading = 0
+            for ((index, key) in readingKeys.withIndex()) {
+                val placed = keys.find { it.key === key } ?: continue
+                value.getOrNull(index)?.let { logAsKey("READ $it", placed) }
+            }
+        }
+
+    /** The position of the reading on the first of the keys for them, as there may be more than keys. */
+    private var firstReading = 0
+    private var readingKeys = emptyList<Key>()
 
     /** What Enter does in this field, such as "Search". Null when it starts a new line. */
     var enterLabel: String? = null
@@ -68,7 +92,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** Whether a word is being composed. Enter then only finishes the word, so it does not promise more. */
     var composing = false
-        set(value) = relabel(field != value && enterLabel != null) { field = value }
+        set(value) = relabel(field != value && (enterLabel != null || nineKeys)) { field = value }
 
     private enum class Shift { OFF, ONCE, LOCKED }
 
@@ -82,11 +106,14 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         var selected = 0
     }
 
-    private var letters = lettersFor(spelling)
+    private var letters = look.layoutOf(Board.LETTERS)
     private var layout = letters
 
     /** The pad of a field that takes only digits. From the letters, the way to the symbols then leads back to it. */
     private var pad: KeyboardLayout? = null
+
+    /** Whether the digits were brought up by a key. The way back is then where the way to the symbols is otherwise. */
+    private var isVisitingDigits = false
     internal var keys = emptyList<PlacedKey>()
         private set
 
@@ -129,6 +156,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     /** Set while a finger slides along the space bar, with the place where the cursor last moved. */
     private var moveCursor: ((Int) -> Unit)? = null
     private var slideX = 0f
+    private var slideY = 0f
+    private var mayScroll = false
+    private var hasMovedReadings = false
     private var hasMovedCursor = false
 
     private val keysHeight get() = look.heightOf(layout)
@@ -217,8 +247,15 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     }
 
     /** The semicolon stays in English, or the keys beside it would move with every switch. */
-    private fun lettersFor(spelling: Spelling) =
-        look.layoutOf(Board.LETTERS).let { if (spelling.needsSemicolon) it.withSemicolon() else it }
+    private fun changeLetters() {
+        val old = letters
+        letters = when {
+            nineKeys -> look.layoutOf(Board.NINE_KEYS)
+            spelling.needsSemicolon -> look.layoutOf(Board.LETTERS).withSemicolon()
+            else -> look.layoutOf(Board.LETTERS)
+        }
+        if (layout === old) show(letters) else invalidate()
+    }
 
     /** For the page on which the user arranges the keys. */
     fun showPage(board: Board) = show(look.layoutOf(board))
@@ -241,13 +278,18 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         accessibility.labelsChanged()
     }
 
-    private fun show(newLayout: KeyboardLayout) {
+    private fun show(newLayout: KeyboardLayout, visitsDigits: Boolean = false) {
         layout = newLayout
+        isVisitingDigits = visitsDigits
+        readingKeys = newLayout.rows.flatten().filter { it.action == KeyAction.READING }
         if (height != 0 && height != wantedHeight) requestLayout()
         placeKeys()
         invalidate()
         accessibility.keysChanged()
     }
+
+    private fun logAsKey(name: String, key: PlacedKey) =
+        logAsKey(name, ((key.left + key.right) / 2).toInt(), ((key.top + key.bottom) / 2).toInt())
 
     private fun placeKeys() {
         if (width == 0) return
@@ -256,10 +298,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         keys = layout.place(keysWidth, keysHeight.toFloat())
             .map { it.copy(left = it.left + insets.left, right = it.right + insets.left) }
         for (key in keys) {
-            logAsKey(
-                "${key.key.action} ${key.key.label}",
-                ((key.left + key.right) / 2).toInt(), ((key.top + key.bottom) / 2).toInt(),
-            )
+            logAsKey("${key.key.action} ${key.key.label}", key)
         }
     }
 
@@ -288,7 +327,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             val isPressed = pressed.values.any { it === placed } || (key.action == KeyAction.SHIFT && shift != Shift.OFF)
             keyPaint.color = when {
                 isPressed || keys.getOrNull(picked) === placed -> look.pressed
-                key.action == KeyAction.TEXT || key.action == KeyAction.SPACE -> look.key
+                key.action in LIGHT_KEYS -> look.key
                 else -> look.special
             }
             drawKey(canvas, placed, 0f, keyPaint)
@@ -314,15 +353,40 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 }
             }
             // A phrase would run over the key; what it is shows when the key is held
-            if (look.hintSize > 0) heldOf(key).firstOrNull()?.takeIf { it.length <= 2 }?.let {
+            if (look.hintSize > 0) cornerOf(key)?.let {
                 // Inside the corner, which cannot be rounder than a half circle
                 val corner = minOf(radius, (placed.right - placed.left) / 2 - gapX(placed), (placed.bottom - placed.top) / 2 - gapY(placed))
                 val x = placed.right - gapX(placed) - maxOf(hintInset, corner * CORNER_X)
-                canvas.drawText(it, x, placed.top + gapY(placed) + maxOf(0f, corner * CORNER_Y - hintInset / 2) - hintPaint.ascent(), hintPaint)
+                hintPaint.textSize = look.hintSize
+                val top = placed.top + gapY(placed) + maxOf(0f, corner * CORNER_Y - hintInset / 2) - hintPaint.ascent()
+                // Beside a letter that has moved up there is no room for a dash of double width
+                if (showsSounds(key)) {
+                    val room = (placed.right - placed.left) * SOUNDS_CORNER_WIDTH
+                    hintPaint.textSize *= minOf(1f, room / hintPaint.measureText(it).coerceAtLeast(1f))
+                }
+                canvas.drawText(it, x, top, hintPaint)
             }
         }
         enlarged?.let { drawEnlarged(canvas, it) }
         popup?.let { drawPopup(canvas, it) }
+    }
+
+    private fun cornerOf(key: Key): String? {
+        val position = readingOf(key)
+        return when {
+            position == null -> heldOf(key).firstOrNull()?.takeIf { it.length <= 2 }
+            // There are more in this direction
+            key === readingKeys.first() && firstReading > 0 -> "▴"
+            key === readingKeys.last() && position < readings.lastIndex -> "▾"
+            else -> null
+        }
+    }
+
+    /** The position of the reading that the key offers at the moment. */
+    private fun readingOf(key: Key): Int? {
+        if (key.action != KeyAction.READING || readings.isEmpty()) return null
+        val index = readingKeys.indexOfFirst { it === key }
+        return (firstReading + index).takeIf { index >= 0 && it in readings.indices }
     }
 
     /** The user may want more space than a narrow or low key has. */
@@ -405,7 +469,11 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         return (widest + 4 * popupGap).coerceIn(popupCellWidth, maxOf(popupCellWidth, width.toFloat() / options.size))
     }
 
-    internal fun heldOf(key: Key) = if (chinese) key.heldInChinese else key.held
+    internal fun heldOf(key: Key) = when {
+        readingOf(key) != null -> emptyList()
+        chinese -> key.heldInChinese
+        else -> key.held
+    }
 
     override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = accessibility
 
@@ -413,12 +481,13 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** What a screen reader says for a key. Punctuation speaks for itself. */
     internal fun describe(key: Key): String = when (key.action) {
-        KeyAction.TEXT -> labelOf(key)
+        KeyAction.TEXT, KeyAction.NINE, KeyAction.READING, KeyAction.SEPARATOR, KeyAction.CLEAR -> labelOf(key)
+        KeyAction.DIGITS -> context.getString(R.string.numbers)
         KeyAction.SPACE -> context.getString(R.string.space)
         KeyAction.BACKSPACE -> context.getString(R.string.backspace)
         KeyAction.ENTER -> enterLabel?.takeUnless { composing } ?: context.getString(R.string.enter)
         KeyAction.SHIFT -> context.getString(R.string.shift)
-        KeyAction.SYMBOLS -> context.getString(R.string.symbols)
+        KeyAction.SYMBOLS -> context.getString(if (isVisitingDigits) R.string.letters else R.string.symbols)
         KeyAction.LETTERS -> context.getString(R.string.letters)
         KeyAction.SWITCH_IME -> context.getString(R.string.switch_keyboard)
         KeyAction.SWITCH_LANGUAGE -> context.getString(R.string.switch_language)
@@ -458,6 +527,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 // Fast typists press the next key before lifting the last: type in the order of pressing.
                 releaseAll()
+                slideY = event.getY(index)
+                mayScroll = true
                 press(event.getPointerId(index), event.getX(index), event.getY(index) + newRows) // not before the last key is released
             }
 
@@ -512,11 +583,17 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
         val from = pressed[pointer] ?: return
         if (from.key.action == KeyAction.SPACE && pointer == holding && slideCursor(x)) return
+        if (from.key.action == KeyAction.READING && pointer == holding && mayScroll && slideReadings(from, y - newRows)) return
         val to = keys.keyAt(x, y) ?: return
         if (from.key.action == KeyAction.BACKSPACE || to.key.action == KeyAction.BACKSPACE) return
         pressed[pointer] = to
         if (pointer != holding) return
-        if (to !== from) hold(pointer, x) else holdingX = x
+        if (to === from) {
+            holdingX = x
+            return
+        }
+        mayScroll = false // it is on its way to the right key
+        hold(pointer, x)
     }
 
     /** Returns whether the finger has begun to slide along the space bar. */
@@ -539,6 +616,22 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         return true
     }
 
+    /** Brings up the other readings. Returns whether the finger stays on its key, as it does where there are others. */
+    private fun slideReadings(key: PlacedKey, y: Float): Boolean {
+        val most = readings.size - readingKeys.size
+        if (readings.isEmpty() || most <= 0) return hasMovedReadings
+        val step = (key.bottom - key.top) / 2
+        val steps = ((slideY - y) / step).toInt()
+        if (steps == 0) return true
+        slideY -= steps * step
+        hasMovedReadings = true
+        removeCallbacks(openPopup)
+        val first = (firstReading + steps).coerceIn(0, most)
+        if (first != firstReading) feedback.step(this)
+        relabel(first != firstReading) { firstReading = first }
+        return true
+    }
+
     private fun release(pointer: Int) {
         val key = pressed.remove(pointer)?.key ?: return
         if (pointer == holding) {
@@ -546,7 +639,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             removeCallbacks(openPopup)
             val slid = moveCursor != null && hasMovedCursor
             moveCursor = null
-            if (slid) return
+            val scrolled = hasMovedReadings
+            hasMovedReadings = false
+            if (slid || scrolled) return
             val open = popup
             popup = null
             if (open != null) return onSymbol(open.options[open.selected])
@@ -561,6 +656,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         popup = null
         enlarged = null
         moveCursor = null
+        hasMovedReadings = false
         shiftTappedAt = 0
         removeCallbacks(shrink)
         removeCallbacks(openPopup)
@@ -577,9 +673,11 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 declined = suggested && !isDoubleTap
                 setShift(if (isDoubleTap) Shift.LOCKED else if (shift == Shift.OFF) Shift.ONCE else Shift.OFF)
             }
-            KeyAction.SYMBOLS -> show(pad?.takeIf { layout === letters } ?: look.layoutOf(Board.SYMBOLS))
+            KeyAction.SYMBOLS -> show(if (isVisitingDigits) letters else pad?.takeIf { layout === letters } ?: look.layoutOf(Board.SYMBOLS))
             KeyAction.LETTERS -> show(letters)
+            KeyAction.DIGITS -> show(pad ?: look.layoutOf(Board.NUMBER), visitsDigits = pad == null)
             else -> {
+                readingOf(key)?.let { return onReading(it) }
                 val text = textOf(key)
                 // Before the key is typed, as the text behind it may need a capital again
                 if (key.action == KeyAction.TEXT && shift == Shift.ONCE) setShift(Shift.OFF)
@@ -605,8 +703,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         key.action == KeyAction.ENTER -> enterLabel ?: key.label
         key.action == KeyAction.SPACE && moveCursor != null -> "←  →"
         key.action == KeyAction.SWITCH_LANGUAGE -> if (chinese) "中" else "英"
+        key.action == KeyAction.SYMBOLS && isVisitingDigits -> context.getString(R.string.back)
+        key.action == KeyAction.CLEAR -> context.getString(R.string.key_clear)
+        key.action == KeyAction.SEPARATOR && composing -> context.getString(R.string.key_separator)
+        readingOf(key) != null -> readings[readingOf(key)!!]
         nameOf(key.action) != null -> context.getString(nameOf(key.action)!!)
-        key.action == KeyAction.TEXT && chinese -> CHINESE_PUNCTUATION[key.label] ?: textOf(key)
+        key.action.typesLabel && chinese -> CHINESE_PUNCTUATION[key.label] ?: textOf(key)
         else -> textOf(key)
     }
 
@@ -635,6 +737,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         private const val SOUNDS_MARGIN = 0.04f
         private const val SOUNDS_WIDTH = 0.92f
 
+        /** Of a key that shows its sounds: the part of its width for what is in the corner. */
+        private const val SOUNDS_CORNER_WIDTH = 0.3f
+
         /** How far the letter above the sounds is from the middle, as a part of the width of the key. */
         private const val SOUNDS_LETTER_X = 0.13f
         private const val SOUNDS_LETTER_WIDTH = 0.6f
@@ -644,6 +749,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
         /** The size of an enlarged letter compared with that on the key. */
         private const val ENLARGED = 1.4f
+
+        private val LIGHT_KEYS = setOf(KeyAction.TEXT, KeyAction.SPACE, KeyAction.NINE, KeyAction.SEPARATOR)
 
         /** What the engine makes of these keys. */
         private val CHINESE_PUNCTUATION = mapOf(

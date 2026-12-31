@@ -251,6 +251,155 @@ int main(int, char* argv[]) {
   session->Clear();
   Expect("full Pinyin without the fuzzy sounds", offers("zongguo", "中国"), "missing");
 
+  // Going back to a word of which a part was chosen
+  out = Type(*session, "nihao");
+  const auto part = std::find(out.begin() + 2, out.end(), "你");
+  Expect("a part of the word", part != out.end() ? "offered" : "missing", "offered");
+  session->Select(static_cast<int>(part - out.begin() - 2));
+  session->Process(kBackSpace);
+  session->Process(' ');
+  Expect("the first candidate again", Split(session->Output(1)).at(0), "你好");
+  session->Clear();
+
+  // Nine keys: A D G J M P T W, shown as the Pinyin of the first candidate
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_nine", 0));
+  auto readings = [&] {
+    std::string all;
+    for (const auto& reading : session->Readings()) all += (all.empty() ? "" : " ") + reading;
+    return all;
+  };
+  auto pick = [&](const std::string& reading) {
+    const auto all = session->Readings();
+    session->PickReading(static_cast<int>(std::find(all.begin(), all.end(), reading) - all.begin()));
+  };
+  out = Type(*session, "MGGAM");
+  Expect("nine keys", out.at(2), "你好");
+  Expect("shown in Pinyin", out.at(1), "ni hao");
+  Expect("also the second time", Split(session->Output(1)).at(1), "ni hao");
+  Expect("the most likely reading first", readings(), "ni mi");
+  pick("mi");
+  out = Split(session->Output(60));
+  Expect("picked", out.at(1).substr(0, 3), "mi'");
+  Expect("its characters", std::find(out.begin() + 2, out.end(), "米") != out.end() ? "offered" : "missing", "offered");
+  Expect("not those of the others", std::find(out.begin() + 2, out.end(), "你") != out.end() ? "offered" : "missing", "missing");
+  Expect("then the next syllable", readings().find("hao") != std::string::npos ? "offered" : readings(), "offered");
+  session->Process(kBackSpace);
+  Expect("Backspace takes it back", Split(session->Output(1)).at(1), "ni hao");
+  pick("ni");
+  pick("gao");
+  Expect("both picked", Split(session->Output(1)).at(1), "ni'gao'");
+  Expect("nothing left to pick", readings(), "");
+  session->Process(kBackSpace);
+  session->Process(kBackSpace);
+  Expect("Backspace twice: a key less", Split(session->Output(1)).at(1), "ni'ha");
+  session->Clear();
+  pick("ni");
+  Expect("nothing to pick without keys", Split(session->Output(1)).at(1), "");
+  Type(*session, "MG");
+  pick("ni");
+  Expect("goes on after a picked syllable", Type(*session, "GAM").at(1), "ni'hao");
+  session->Process(' ');
+  Expect("and is committed", Split(session->Output(1)).at(0), "你好");
+  Type(*session, "MGG");
+  pick("ni");
+  Type(*session, "A");
+  session->Process(kBackSpace);
+  session->Process(kBackSpace);
+  session->Process(kBackSpace);
+  Expect("the delimiter goes with the letter before it", Split(session->Output(1)).at(1), "n");
+  session->Clear();
+  out = Type(*session, "WW");
+  Expect("the first letters of a word", std::find(out.begin() + 2, out.end(), "微信") != out.end() ? "offered" : "missing", "offered");
+  session->Select(static_cast<int>(std::find(out.begin() + 2, out.end(), "微信") - out.begin() - 2));
+  session->Output(0);
+  session->Flush();
+  Expect("which are learned as well", Type(*session, "WW").at(2), "微信");
+  session->Forget(0);
+  Expect("and forgotten", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  Expect("whole syllables before them", Type(*session, "WGMMG").at(1).find(' ') == std::string::npos ? "one" : "two", "one");
+  session->Clear();
+  Expect("a syllable that is not complete", Type(*session, "MGGA").at(1), "ni ha");
+  session->Clear();
+  Expect("a delimiter of the user's own", Type(*session, "WG'AM").at(1).substr(2, 1), "'");
+  session->Clear();
+  Expect("sentence", Type(*session, "MGWGAMWAGWAGMAJG").at(2), "你现在在哪里");
+  session->Select(1);
+  session->Clear();
+  // Part of a word chosen: the rest is still in Pinyin
+  Type(*session, "MGGAM");
+  const auto offered = Split(session->Output(60));
+  const auto single = std::find(offered.begin() + 2, offered.end(), "你");
+  Expect("a single character", single != offered.end() ? "offered" : "missing", "offered");
+  session->Select(static_cast<int>(single - offered.begin() - 2));
+  Expect("then the rest", Split(session->Output(1)).at(1), "你hao");
+  Expect("which can be picked too", readings().substr(0, 3), "hao");
+  session->Process(kBackSpace);
+  Expect("Backspace brings the whole word back", Split(session->Output(1)).at(1), "ni hao");
+  session->Process(' ');
+  Expect("with its first candidate", Split(session->Output(1)).at(0), "你好");
+  // Keys that the candidate leaves over are letters and never the names of the keys
+  Type(*session, "MGGAMWWWWWW");
+  Expect("letters left over", Split(session->Output(1)).at(1), "ni haoWWWWWW");
+  session->Commit();
+  Expect("are committed as such", Split(session->Output(1)).at(0), "你好wwwwww");
+  Expect("before a semicolon too", Type(*session, "MGGAMWWWWWW;").at(0), "你好wwwwww；");
+  Expect("and a comma", Type(*session, "MGGAMWWWWWW,").at(0), "你好wwwwww，");
+  Expect("letters that could be a word of their own", Type(*session, "MGGAMJJ,").at(0), "你好jj，");
+  Expect("nothing left over", Type(*session, "MGGAM,").at(0), "你好，");
+  Expect("letters only", Type(*session, "WWWWWW,").at(0), "wwwwww，");
+  // Only the beginning of a syllable picked
+  Type(*session, "WW");
+  pick("w");
+  Expect("a first letter", readings().find("x") != std::string::npos ? "offered" : readings(), "offered");
+  pick("x");
+  out = Split(session->Output(60));
+  Expect("and another", std::find(out.begin() + 2, out.end(), "微信") != out.end() ? "offered" : "missing", "offered");
+  session->Clear();
+  // Whatever is offered must lead to a candidate for all keys, if there was one before. Keys left over are in upper case.
+  const auto covers = [](const std::vector<std::string>& shown) {
+    return shown.size() > 2 && std::none_of(shown[1].begin(), shown[1].end(), [](char c) { return c >= 'A' && c <= 'Z'; });
+  };
+  for (const char* keys : {"M", "WW", "JJ", "MGGAM", "WGMMG", "WGMM", "MGWGAMWAG", "GGAMWAGWAG", "PGWGTP", "WWPJ", "WWPJW", "WW'PJ",
+                           "W''W", "AGATJ", "AGGAT", "DWPJG", "AGATJAGATJ", "MG'GAMWA"}) {
+    const bool is_covered = covers(Type(*session, keys));
+    session->Clear();
+    for (size_t i = 0;; i++) {
+      Type(*session, keys);
+      const auto all = session->Readings();
+      if (all.empty()) Expect(std::string(keys) + " to pick from", "nothing", "something");
+      if (i >= all.size()) break;
+      session->PickReading(static_cast<int>(i));
+      const auto shown = Split(session->Output(1));
+      if (shown.size() < 3 || (is_covered && !covers(shown))) {
+        Expect(std::string(keys) + " as " + all[i], shown.at(1), "a candidate for all keys");
+      }
+      session->Clear();
+    }
+    session->Clear();
+  }
+  out = Type(*session, "W'W");
+  Expect("first letters with a delimiter", std::find(out.begin() + 2, out.end(), "微信") != out.end() ? "offered" : "missing", "offered");
+  session->Clear();
+  Type(*session, "MGGAM'");
+  session->Process(kBackSpace);
+  Expect("Backspace takes only a delimiter of the user's own", Split(session->Output(1)).at(1), "ni hao");
+  session->Clear();
+  for (char key : std::string("3.14")) session->Process(key);
+  Expect("digits are digits", Split(session->Output(1)).at(0), ".");
+  session->Clear();
+  std::ofstream(file) << "# no comment\n" << mail << "\tWW\t1\n";
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_nine", 1));
+  out = Type(*session, "WW");
+  Expect("a phrase on nine keys", out.at(2), mail);
+  Expect("shows letters and no keys", out.at(1).find('W') == std::string::npos ? "letters" : out.at(1), "letters");
+  session->Clear();
+  Expect("fuzzy sounds on nine keys", offers("WMMGGTM", "中国"), "offered");
+  session.reset();
+  std::filesystem::remove(file);
+
   // The prism cannot be written
   session.reset();
   const auto prism = std::filesystem::path(argv[2]) / "build";

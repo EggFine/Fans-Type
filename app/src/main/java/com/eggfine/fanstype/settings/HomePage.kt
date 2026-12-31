@@ -107,6 +107,7 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
 private val Spelling.title
     @StringRes get() = when (this) {
         Spelling.FULL -> R.string.spelling_full
+        Spelling.NINE_KEYS -> R.string.spelling_nine
         Spelling.FLYPY -> R.string.spelling_flypy
         Spelling.ZIRANMA -> R.string.spelling_ziranma
         Spelling.MSPY -> R.string.spelling_mspy

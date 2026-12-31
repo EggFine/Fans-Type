@@ -27,9 +27,15 @@ data class EngineChoices(
 /** Pinyin by librime with the rime-ice dictionary. */
 class RimeEngine private constructor(private val handle: Long, private val choices: EngineChoices) : InputEngine {
     private var composition = ""
+    private var hasCandidates = false
+    private val hasNineKeys = choices.spelling == Spelling.NINE_KEYS
 
     override fun process(key: EngineKey): EngineOutput {
+        if (hasNineKeys && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
         val code = when (key) {
+            // Such a key can be on any page of a design, but only one way of spelling knows it
+            is EngineKey.Letters -> if (hasNineKeys) key.letters.first().code else return output(handled = true)
+            EngineKey.Separator -> if (composition.isEmpty()) return finishWord() else '\''.code
             is EngineKey.Character -> {
                 val character = key.text.singleOrNull()?.takeIf { it in ' '..'~' } ?: return finishWord()
                 // librime would pick a candidate by its number, but the keyboard shows no numbers beside them
@@ -46,6 +52,25 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             EngineKey.Enter -> XK_RETURN
         }
         return output(handled = RimeNative.process(handle, code))
+    }
+
+    /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for the nine keys. */
+    private fun endsLetters(key: EngineKey) = when (key) {
+        is EngineKey.Letters, EngineKey.Separator, EngineKey.Backspace -> false
+        EngineKey.Enter -> true
+        else -> !hasCandidates
+    }
+
+    private fun typeLetters(key: EngineKey): EngineOutput {
+        val letters = composition.filterNot { it == ' ' || it == '\'' }
+        reset()
+        if (key == EngineKey.Enter || key == EngineKey.Space) return EngineOutput(handled = true, commit = letters)
+        return process(key).let { it.copy(commit = letters + it.commit) }
+    }
+
+    override fun pickReading(index: Int): EngineOutput {
+        RimeNative.pickReading(handle, index)
+        return output(handled = true)
     }
 
     override fun selectCandidate(index: Int): EngineOutput {
@@ -66,6 +91,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         RimeNative.clear(handle)
         RimeNative.flush(handle)
         composition = ""
+        hasCandidates = false
     }
 
     override fun setPrivate(isPrivate: Boolean) = RimeNative.setPrivate(handle, isPrivate)
@@ -77,8 +103,12 @@ class RimeEngine private constructor(private val handle: Long, private val choic
 
     private fun output(handled: Boolean): EngineOutput {
         val parts = parse(RimeNative.output(handle, InputEngine.FIRST_CANDIDATES))
-        composition = parts[1]
-        return EngineOutput(handled, commit = parts[0], composition = composition, candidates = parts.drop(2))
+        // Keys that spell nothing are shown as the engine calls them, in upper case
+        composition = if (hasNineKeys) parts[1].lowercase() else parts[1]
+        val candidates = parts.drop(2)
+        hasCandidates = candidates.isNotEmpty()
+        val readings = if (hasNineKeys && composition.isNotEmpty()) parse(RimeNative.readings(handle)) else emptyList()
+        return EngineOutput(handled, commit = parts[0], composition, candidates, readings)
     }
 
     private fun parse(bytes: ByteArray) = bytes.decodeToString().split('\u0000').dropLast(1)
@@ -107,7 +137,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             val root = File(context.filesDir, "rime")
             val userDir = File(root, "user").apply { mkdirs() }
             val data = installData(context, root)
-            writePhrases(userDir, chosen.phrases)
+            writePhrases(userDir, chosen)
             val handle = RimeNative.open(
                 data.path, userDir.path, chosen.spelling.schema, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
             )
@@ -131,13 +161,13 @@ class RimeEngine private constructor(private val handle: Long, private val choic
          * librime reads them when it starts. Without room for a changed file there are none until the next start, as the old
          * one may have a phrase that the user has removed.
          */
-        private fun writePhrases(userDir: File, phrases: List<Phrase>) {
+        private fun writePhrases(userDir: File, choices: EngineChoices) {
             val file = File(userDir, "custom_phrase.txt")
-            if (phrases.isEmpty()) {
+            if (choices.phrases.isEmpty()) {
                 file.delete()
                 return
             }
-            val table = phraseTable(phrases)
+            val table = phraseTable(choices.phrases, choices.spelling)
             if (runCatching { file.readText() }.getOrNull() == table) return
             file.delete()
             val new = File(userDir, "custom_phrase.new")

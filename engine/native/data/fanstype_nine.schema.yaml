@@ -1,0 +1,52 @@
+# Full Pinyin on nine keys, each of which has three or four letters. A key is typed as its first letter in upper case:
+# A for ABC, D for DEF, up to W for WXYZ. That leaves the digits to be typed as digits, and lower case for the syllables
+# that the user has picked, so that both can be mixed: "ni'GAM" is "ni" followed by three keys.
+__include: fanstype.schema:/
+schema:
+  schema_id: fanstype_nine
+  dependencies:
+    - fanstype_nine_short
+engine:
+  __include: fanstype.schema:/engine
+  segmentors:
+    - matcher
+    - abc_segmentor
+    - punct_segmentor
+    - fallback_segmentor
+  translators: # without the English dictionary: the English keys have all letters
+    - punct_translator
+    - script_translator
+    - script_translator@short
+    - table_translator@custom_phrase
+speller:
+  __include: rime_ice.schema:/speller
+  algebra: # without the corrections, as many more spellings than on 26 keys already fit
+    - erase/^[A-Z].*$/ # the T of T恤 would be taken for a key
+    - erase/^hm$/
+    - erase/^m$/
+    - erase/^n$/
+    - erase/^ng$/
+    - derive/^(.+)$/\U$1/
+    - xlit/BCEFHIKLNOQRSUVXYZ/AADDGGJJMMPPPTTWWW/
+    - abbrev/^([a-z]).+$/$1/ # only in lower case, for the first letters that the user has picked
+    - abbrev/^([zcs]h).+$/$1/
+translator:
+  __include: rime_ice.schema:/translator
+  max_sentences: 2
+  prism: fanstype_nine
+  # The comment is the Pinyin of the candidate, which session.cc shows instead of the keys
+  spelling_hints: 100
+  always_show_comments: true
+  comment_format: []
+  preedit_format: []
+# WW for 微信, the first letters of wei xin. Only for up to four syllables, counting those that the user has picked: for a
+# sentence it finds nothing more, but takes a hundred times as long.
+recognizer:
+  patterns:
+    short: "^([a-z]+'+|[A-Z]'*){1,3}[A-Z]'*$"
+short:
+  __include: fanstype_nine.schema:/translator
+  prism: fanstype_nine_short
+  tag: short
+  max_sentences: 1 # this and the next only for speed
+  enable_word_completion: false

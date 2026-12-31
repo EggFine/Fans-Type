@@ -13,6 +13,7 @@ internal object RimeNative {
     @JvmStatic external fun select(handle: Long, index: Int)
     @JvmStatic external fun isLearned(handle: Long, index: Int): Boolean
     @JvmStatic external fun forget(handle: Long, index: Int)
+    @JvmStatic external fun pickReading(handle: Long, index: Int)
     @JvmStatic external fun commit(handle: Long)
     @JvmStatic external fun clear(handle: Long)
     @JvmStatic external fun setPrivate(handle: Long, isPrivate: Boolean)
@@ -20,5 +21,6 @@ internal object RimeNative {
 
     /** Commit, composition and up to [count] candidates, each followed by a zero byte. */
     @JvmStatic external fun output(handle: Long, count: Int): ByteArray
+    @JvmStatic external fun readings(handle: Long): ByteArray
     @JvmStatic external fun candidates(handle: Long, from: Int, count: Int): ByteArray
 }

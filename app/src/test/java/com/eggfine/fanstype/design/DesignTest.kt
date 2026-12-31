@@ -88,7 +88,7 @@ class DesignTest {
         val letters = read("""{"format":"fanstype-design","letters":${List(30) { row }}}""").rows(Board.LETTERS)
         assertEquals(Design.MAX_ROWS, letters.size)
         assertTrue(letters.all { it.size == Design.MAX_KEYS_IN_ROW })
-        for ((board, next) in Board.entries.zipWithNext()) {
+        for ((board, next) in Board.entries.sortedBy { it.usual.firstId }.zipWithNext()) {
             assertTrue(Design.MAX_ROWS * Design.MAX_KEYS_IN_ROW <= next.usual.firstId - board.usual.firstId)
         }
     }
@@ -142,5 +142,13 @@ class DesignTest {
         }
         val (dark, bright) = listOf(light(a), light(b)).sorted()
         return (bright + 0.05) / (dark + 0.05)
+    }
+
+    @Test
+    fun aKeyForNineKeysNeedsLettersTheEngineKnows() {
+        fun key(action: String, label: String) = """{"action":"$action","label":"$label"}"""
+        val row = "[${key("NINE", "ABC")},${key("NINE", "AB")},${key("NINE", "")},${key("READING", "")},${key("READING", "、")},${key("CLEAR", "")}]"
+        val keys = read("""{"format":"fanstype-design","nineKeys":[$row]}""").rows(Board.NINE_KEYS).single()
+        assertEquals(listOf("ABC", "、", ""), keys.map { it.label })
     }
 }

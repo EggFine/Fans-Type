@@ -222,11 +222,35 @@ letters nihc; sleep 1; shot double
 press CANDIDATE 0
 expect "中国你好"
 clear_field
+echo "ok after ${SECONDS}s: double Pinyin"
+
+# Nine keys, first as they are and then with the syllables picked at the left
+nine() { local key; for key in "$@"; do press NINE "$key"; done; }
+nine_works() { nine MNO GHI GHI ABC MNO; sleep 1; press SPACE; sleep 1; field_is "你好" || { clear_field; return 1; }; }
+adb shell input keyevent 4; sleep 1
+wait_for "nine keys" choose_spelling "Nine keys"
+wait_for "the keyboard with nine keys" back_to_field
+wait_for "MNO GHI GHI ABC MNO to become 你好" nine_works
+nine MNO GHI GHI ABC MNO
+wait_for "ni to choose" key_known READ ni
+sleep 1; shot nine
+press READ ni
+wait_for "hao to choose" key_known READ hao
+press READ hao; sleep 1; press SPACE
+expect "你好你好"
+nine WXYZ; press CLEAR; nine MNO GHI; press ENTER
+expect "你好你好ni"
+press DIGITS; wait_for "the digits" key_known TEXT 7
+press TEXT 7; press SYMBOLS; sleep 1; press READING .
+expect "你好你好ni7."
+press SWITCH_LANGUAGE; letters ok; press SWITCH_LANGUAGE
+expect "你好你好ni7.ok"
+echo "ok after ${SECONDS}s: nine keys"
+clear_field
 adb shell input keyevent 4; sleep 1
 wait_for "full Pinyin" choose_spelling "Full Pinyin"
 wait_for "the keyboard for full Pinyin" back_to_field
 wait_for "zhongguo to become 中国" spells zhongguo 中国
-echo "ok after ${SECONDS}s: double Pinyin"
 clear_field
 
 # One-handed: the keys move to one side, and the button beside them brings the full width back

@@ -1,12 +1,13 @@
 package com.eggfine.fanstype.keyboard
 
+import com.eggfine.fanstype.engine.Spelling
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeyboardLayoutTest {
     private val pads = listOf(KeyboardLayout.Number, KeyboardLayout.Phone, KeyboardLayout.DateTime)
-    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols) + pads
+    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols, KeyboardLayout.NineKeys) + pads
 
     @Test
     fun rowsFitTheWidthWithoutOverlap() {
@@ -61,6 +62,15 @@ class KeyboardLayoutTest {
             assertTrue(keys.map { it.label }.containsAll(('0'..'9').map { it.toString() }))
             assertTrue(keys.map { it.action }.containsAll(listOf(KeyAction.BACKSPACE, KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.SWITCH_IME)))
         }
+    }
+
+    @Test
+    fun theNineKeysHaveAllLettersAndTheirDigits() {
+        val keys = KeyboardLayout.NineKeys.rows.flatten()
+        assertEquals(Spelling.NINE, keys.filter { it.action == KeyAction.NINE }.map { it.label })
+        assertEquals("23456789", keys.filter { it.action == KeyAction.NINE }.joinToString("") { it.held.first() })
+        assertTrue(keys.filter { it.action == KeyAction.NINE }.all { key -> key.held.containsAll(key.label.lowercase().map { it.toString() }) })
+        assertTrue("a full row", KeyboardLayout.NineKeys.rows.all { row -> kotlin.math.abs(row.sumOf { it.weight.toDouble() } - 10) < 0.01 })
     }
 
     @Test

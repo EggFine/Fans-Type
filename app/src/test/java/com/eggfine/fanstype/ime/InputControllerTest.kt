@@ -13,10 +13,12 @@ class InputControllerTest {
         var composing = ""
         var enters = 0
         var candidates = emptyList<String>()
+        var readings = emptyList<String>()
         override fun commitText(text: String) { this.text += text; composing = "" }
         override fun setComposingText(text: String) { composing = text }
         override fun finishComposing() { text += composing; composing = "" }
         override fun showCandidates(candidates: List<String>) { this.candidates = candidates }
+        override fun showReadings(readings: List<String>) { this.readings = readings }
         override fun deleteBackward() { text = text.dropLast(1) }
         override fun performEnter() { enters++ }
     }
@@ -33,6 +35,8 @@ class InputControllerTest {
                     typed += key.text
                 }
                 is EngineKey.Symbol -> return EngineOutput(handled = false, commit = take())
+                is EngineKey.Letters -> typed += key.letters.first().lowercase()
+                EngineKey.Separator -> typed += "'"
                 EngineKey.Backspace -> if (typed.isEmpty()) return EngineOutput(false) else typed = typed.dropLast(1)
                 EngineKey.Space -> return if (typed.isEmpty()) EngineOutput(false) else selectCandidate(0)
                 EngineKey.Enter -> {
@@ -40,7 +44,15 @@ class InputControllerTest {
                     return EngineOutput(handled = true, commit = typed).also { typed = "" }
                 }
             }
-            return EngineOutput(handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else listOf("你", "尼"))
+            return EngineOutput(
+                handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else listOf("你", "尼"),
+                readings = if (key is EngineKey.Letters) listOf("m", "n", "o") else emptyList(),
+            )
+        }
+
+        override fun pickReading(index: Int): EngineOutput {
+            typed = typed.dropLast(1) + "mno"[index]
+            return EngineOutput(handled = true, composition = typed, candidates = listOf("你", "尼"))
         }
 
         override fun selectCandidate(index: Int) = EngineOutput(handled = true, commit = take(index))
@@ -79,6 +91,29 @@ class InputControllerTest {
         controller.onKey(EngineKey.Space)
         assertEquals("", editor.composing)
         assertEquals("你", editor.text)
+    }
+
+    @Test
+    fun aReadingIsPickedForNineKeys() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.pickReading(1)
+        controller.onKey(EngineKey.Letters("MNO"))
+        assertEquals(listOf("m", "n", "o"), editor.readings)
+        controller.pickReading(1)
+        assertEquals("n", editor.composing)
+        assertEquals("nothing left to pick", emptyList<String>(), editor.readings)
+        controller.onKey(EngineKey.Letters("MNO"))
+        controller.clear()
+        assertEquals("", editor.text + editor.composing)
+        assertEquals(emptyList<String>(), editor.readings + editor.candidates)
+    }
+
+    @Test
+    fun nineKeysTypeNothingWithoutAnEngine() {
+        val controller = InputController(DirectEngine, editor)
+        controller.onKey(EngineKey.Letters("MNO"))
+        controller.onKey(EngineKey.Separator)
+        assertEquals("", editor.text)
     }
 
     @Test

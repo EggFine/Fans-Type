@@ -8,6 +8,24 @@ enum class KeyAction {
 
     // Not on the usual keyboard, for those who add keys of their own
     LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS,
+
+    /** Three or four letters, of which the engine finds the right one. The label is one of [Spelling.NINE]. */
+    NINE,
+
+    /** Types its label, but while a word is composed on nine keys it offers one of the syllables that the keys may spell. */
+    READING,
+
+    /** Types its label, but while a word is composed it ends the syllable. */
+    SEPARATOR,
+
+    /** Drops the word that is being composed. */
+    CLEAR,
+
+    /** To the large digits. */
+    DIGITS;
+
+    /** Whether the label is what the key types, at least sometimes. */
+    val typesLabel get() = this == TEXT || this == READING || this == SEPARATOR
 }
 
 /**
@@ -119,6 +137,32 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
             ),
         )
 
+        private fun held(label: String, action: KeyAction, weight: Float, vararg held: String) =
+            Key(action, label, weight, held.toList(), held.toList())
+
+        private val nine = Spelling.NINE.mapIndexed { index, letters ->
+            val single = letters.lowercase().map { it.toString() }
+            val capitals = if (letters.length == 3) letters.map { it.toString() } else emptyList() // there is no room for more
+            held(letters, KeyAction.NINE, 2.2f, "${index + 2}", *(single + capitals).toTypedArray())
+        }
+
+        /** Full Pinyin on nine keys, for large thumbs. The keys at the left offer the syllables to choose from. */
+        val NineKeys = KeyboardLayout(
+            firstId = 500,
+            listOf(
+                listOf(
+                    held(",", KeyAction.READING, 1.5f, "、", "；", "：", ","), held("@", KeyAction.SEPARATOR, 2.2f, "1", "'", "#", "/", "_"),
+                    nine[0], nine[1], Key(KeyAction.BACKSPACE, "⌫", 1.9f),
+                ),
+                listOf(held(".", KeyAction.READING, 1.5f, "……", "·", "."), nine[2], nine[3], nine[4], Key(KeyAction.CLEAR, "", 1.9f)),
+                listOf(held("?", KeyAction.READING, 1.5f, "！", "?", "!"), nine[5], nine[6], nine[7], held("123", KeyAction.DIGITS, 1.9f, "0")),
+                listOf(
+                    Key(KeyAction.SYMBOLS, "?123", 1.5f), Key(KeyAction.SWITCH_IME, "🌐", 1.2f), Key(KeyAction.SWITCH_LANGUAGE, "中", 1.2f),
+                    Key(KeyAction.SPACE, "", 4.2f), Key(KeyAction.ENTER, "⏎", 1.9f),
+                ),
+            ),
+        )
+
         /**
          * Large digits for fields that take nothing else.
          * @param signs the keys below Backspace and the one beside 0
@@ -153,12 +197,16 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
 /** The pages of keys, each of which the user can arrange. The last three belong to fields that take nothing but digits and signs. */
 enum class Board(val usual: KeyboardLayout) {
     LETTERS(KeyboardLayout.Letters),
+    NINE_KEYS(KeyboardLayout.NineKeys),
     SYMBOLS(KeyboardLayout.Symbols),
     NUMBER(KeyboardLayout.Number),
     PHONE(KeyboardLayout.Phone),
     DATE_TIME(KeyboardLayout.DateTime);
 
-    val isPad get() = this != LETTERS && this != SYMBOLS
+    val isPad get() = this == NUMBER || this == PHONE || this == DATE_TIME
+
+    /** Whether the page is there both for Chinese and for English, with other signs for each. */
+    val hasBothLanguages get() = this == LETTERS || this == SYMBOLS
 }
 
 /** The key under a touch. Gaps and the edges beside a short row belong to the nearest key, so no touch is lost. */
