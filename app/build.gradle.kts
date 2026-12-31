@@ -25,6 +25,8 @@ android {
 
     buildTypes {
         release {
+            // The emulator tests what users get, but has no key for it
+            if (providers.gradleProperty("debugSigned").isPresent) signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
