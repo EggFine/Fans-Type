@@ -1,10 +1,6 @@
 <resources>
     <string name="app_name" translatable="false">Fan\'s Type</string>
     <string name="keyboard">Keyboard</string>
-    <string name="intro">Two steps and the keyboard is ready. Type Pinyin and pick from the row above the keys; the 中 key switches to English.</string>
-    <string name="enable">1. Turn on Fan\'s Type</string>
-    <string name="enable_done">1. Turned on</string>
-    <string name="select">2. Switch to Fan\'s Type</string>
     <string name="try_it">Try typing here</string>
     <string name="engine_starting">Preparing the dictionary; letters only until then</string>
     <string name="engine_failed">The dictionary could not be opened. Free some storage and restart the phone.</string>
@@ -121,7 +117,6 @@
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
     <string name="off">Off</string>
-    <string name="diy">Make it yours</string>
     <string name="colors">Colours and background</string>
     <string name="colors_summary">8 themes, every colour, your own picture</string>
     <string name="sizes">Shape and size</string>
@@ -129,7 +124,6 @@
     <string name="layout">Keys</string>
     <string name="layout_summary">Change, move, add or remove any key</string>
     <string name="tools">Buttons above the keys</string>
-    <string name="tools_summary">Emoji, symbols, clipboard, editing, phrases of your own</string>
     <string name="feel">Vibration, sound and timing</string>
     <string name="feel_summary">Strength, volume, how long to hold</string>
     <string name="share">Your design</string>
@@ -150,7 +144,6 @@
     <string name="no_design">This is not a keyboard design</string>
     <string name="no_picture">This picture cannot be opened</string>
     <string name="no_font">This is not a font</string>
-    <string name="typing">Typing</string>
     <string name="light">Light</string>
     <string name="dark">Dark</string>
     <string name="theme_plain">Plain</string>
@@ -308,4 +301,40 @@
     <string name="edit_down" translatable="false">↓</string>
     <string name="recent">Recent</string>
     <string name="unpin">Unpin</string>
+    <string name="look">Appearance</string>
+    <string name="look_summary">Colours, size, keys and buttons</string>
+    <string name="typing_page">Typing</string>
+    <string name="typing_summary">Ways of spelling, suggestions, traditional characters</string>
+    <string name="clips_page">Clipboard and phrases</string>
+    <string name="clips_page_summary">Paste again, or type a phrase with a few letters</string>
+    <string name="backup">Backup and restore</string>
+    <string name="backup_summary">Take your design and words to another phone</string>
+    <string name="about">About</string>
+    <string name="version">Version %1$s</string>
+    <string name="about_private">Fan\'s Type has no access to the internet: what you type stays on the phone.</string>
+    <string name="source">Source code</string>
+    <string name="source_summary">github.com/EggFine/Fans-Type</string>
+    <string name="setup">Two steps to begin</string>
+    <string name="setup_intro">Then type Pinyin and choose the words above the keys.</string>
+    <string name="setup_enable">Turn on Fan\'s Type</string>
+    <string name="setup_enable_summary">Switch it on in the system\'s list of keyboards</string>
+    <string name="setup_enabled">Done</string>
+    <string name="setup_select">Switch to Fan\'s Type</string>
+    <string name="setup_select_summary">Choose it as the keyboard to type with</string>
+    <string name="tools_short">Shown above the keys while there are no candidates</string>
+    <string name="on">On</string>
+    <string name="tips">Good to know</string>
+    <string name="learned_group">Words and phrases</string>
+    <string name="corners">Upper corners of the keyboard</string>
+    <string name="capitals">Capital letters on the keys for Chinese</string>
+    <string name="footer">Bottom buttons</string>
+    <string name="footer_summary">Beside the gesture line below the keys</string>
+    <string name="footer_on">With buttons</string>
+    <string name="footer_off">Plain</string>
+    <string name="footer_functions">What they do</string>
+    <string name="footer_left">Left button</string>
+    <string name="footer_right">Right button</string>
+    <string name="footer_middle">Between them</string>
+    <string name="footer_slides">Slide to move the cursor</string>
+    <string name="footer_note">Shown while the phone is upright and uses gestures to go back, unless the system has buttons of its own there.</string>
 </resources>

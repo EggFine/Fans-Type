@@ -51,7 +51,7 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val Theme.title
+internal val Theme.title
     @StringRes get() = when (this) {
         Theme.PLAIN -> R.string.theme_plain
         Theme.SEA -> R.string.theme_sea
@@ -94,11 +94,7 @@ internal fun ColorsPage(settings: SettingsState, onBack: () -> Unit) {
     ) {
         Group {
             Tabs(listOf(stringResource(R.string.light), stringResource(R.string.dark)), if (isDark) 1 else 0) { isDark = it == 1 }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
-                for (theme in Theme.entries) {
-                    ThemeDot(theme, isDark, design.light == theme.light && design.dark == theme.dark) { settings.change(design.with(theme)) }
-                }
-            }
+            ThemeDots(settings, isDark, Modifier.padding(bottom = 12.dp))
         }
         Group(stringResource(if (isDark) R.string.dark_colors else R.string.light_colors)) {
             for (shade in Shade.entries) {
@@ -156,11 +152,21 @@ internal fun ColorsPage(settings: SettingsState, onBack: () -> Unit) {
 }
 
 @Composable
+internal fun ThemeDots(settings: SettingsState, isDark: Boolean, modifier: Modifier = Modifier) {
+    val design = settings.design
+    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+        for (theme in Theme.entries) {
+            ThemeDot(theme, isDark, design.light == theme.light && design.dark == theme.dark) { settings.change(design.with(theme)) }
+        }
+    }
+}
+
+@Composable
 private fun ThemeDot(theme: Theme, isDark: Boolean, isSelected: Boolean, onClick: () -> Unit) {
     val palette = if (isDark) theme.dark else theme.light
     Column(
         Modifier.clip(MiuixCorner).clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = isSelected }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val ring = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.dividerLine
@@ -229,8 +235,8 @@ internal fun SizesPage(settings: SettingsState, onBack: () -> Unit) = SettingsPa
         settings.keepFiles(
             listOf(
                 Amount.RADIUS, Amount.GAP_X, Amount.GAP_Y, Amount.OUTLINE, Amount.ROW_HEIGHT, Amount.ROW_HEIGHT_LANDSCAPE, Amount.BAR_HEIGHT,
-                Amount.BOTTOM, Amount.LETTER_SIZE, Amount.HINT_SIZE, Amount.CANDIDATE_SIZE,
-            ).fold(settings.design.copy(font = null)) { design, amount -> design.with(amount, null) },
+                Amount.BOTTOM, Amount.CORNERS, Amount.LETTER_SIZE, Amount.HINT_SIZE, Amount.CANDIDATE_SIZE,
+            ).fold(settings.design.copy(font = null, capitals = true)) { design, amount -> design.with(amount, null) },
         )
     },
     pinned = { KeyboardPreview(settings) },
@@ -240,6 +246,7 @@ internal fun SizesPage(settings: SettingsState, onBack: () -> Unit) = SettingsPa
         AmountRow(settings, Amount.GAP_X, R.string.gap_x, "")
         AmountRow(settings, Amount.GAP_Y, R.string.gap_y, "")
         AmountRow(settings, Amount.OUTLINE, R.string.outline, "")
+        AmountRow(settings, Amount.CORNERS, R.string.corners, "")
     }
     Group(stringResource(R.string.height)) {
         AmountRow(settings, Amount.ROW_HEIGHT, R.string.row_height, "")
@@ -248,6 +255,7 @@ internal fun SizesPage(settings: SettingsState, onBack: () -> Unit) = SettingsPa
         AmountRow(settings, Amount.BOTTOM, R.string.bottom, "")
     }
     Group(stringResource(R.string.text)) {
+        SwitchPreference(settings.design.capitals, { settings.change(settings.design.copy(capitals = it)) }, stringResource(R.string.capitals))
         AmountRow(settings, Amount.LETTER_SIZE, R.string.letter_size, "%")
         AmountRow(settings, Amount.HINT_SIZE, R.string.hint_size, "%")
         AmountRow(settings, Amount.CANDIDATE_SIZE, R.string.candidate_size, "%")

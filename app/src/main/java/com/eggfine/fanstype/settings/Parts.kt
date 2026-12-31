@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.view.WindowInsets as ViewInsets
 import android.widget.FrameLayout
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,10 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -50,8 +55,8 @@ import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Board
-import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.EditAction
+import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.PanelListener
 import com.eggfine.fanstype.keyboard.Picks
@@ -70,13 +75,14 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * A page that scrolls below its title. Dialogs belong inside [content]: the page draws them.
- * @param onBack null on the first page, which has a large title instead
- * @param pinned stays in view while the rest scrolls: above it, or beside it on a wide screen
+ * A page that scrolls below its title, and behind the gesture line at the bottom. Dialogs belong inside [content]: the page draws them.
+ * @param onBack null on the first page
+ * @param pinned stays in view while the rest scrolls: above it, or beside it on a wide screen. There is no room for a large title then.
  */
 @Composable
 internal fun SettingsPage(
@@ -86,60 +92,100 @@ internal fun SettingsPage(
     pinned: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scrollBehavior = if (onBack == null) MiuixScrollBehavior() else null
-    Scaffold(
-        Modifier.imePadding(),
-        topBar = {
-            if (onBack == null) {
-                TopAppBar(title, scrollBehavior = scrollBehavior)
-            } else {
-                SmallTopAppBar(
-                    title,
-                    navigationIcon = { PageButton(R.drawable.ic_expand, stringResource(R.string.back), Modifier.padding(start = 12.dp), rotation = 90f, onClick = onBack) },
-                    actions = {
-                        if (onReset != null) TextButton(
-                            stringResource(R.string.reset), onReset, Modifier.padding(end = 12.dp), minHeight = 32.dp, cornerRadius = 16.dp,
-                            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp), textStyle = MiuixTheme.textStyles.footnote1,
-                        )
-                    },
-                )
-            }
-        },
-    ) { padding ->
-        val isWide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val page = @Composable { modifier: Modifier ->
-            Column(
-                modifier
-                    // Only together with a title that shrinks: it takes every drag for itself until a title says how far it can
-                    .then(if (scrollBehavior != null) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-            ) {
-                content()
-                Spacer(Modifier.height(24.dp + padding.calculateBottomPadding()))
-            }
+    val isWide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val hasLargeTitle = pinned == null && !isWide
+    val scrollBehavior = if (hasLargeTitle) MiuixScrollBehavior() else null
+    val navigationIcon = @Composable {
+        if (onBack != null) {
+            PageButton(R.drawable.ic_page_back, stringResource(R.string.back), onClick = onBack)
         }
-        // The bar below is left to the page, which scrolls behind it
-        val direction = LocalLayoutDirection.current
-        val sides = Modifier.padding(padding.calculateStartPadding(direction), padding.calculateTopPadding(), padding.calculateEndPadding(direction))
-        if (pinned != null && isWide) {
-            Row(sides) {
-                Box(Modifier.weight(1f).padding(start = 12.dp)) { pinned() }
-                page(Modifier.weight(1f))
+    }
+    // Shows behind the round corners of the keyboard, for which the page itself ends higher
+    Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+        Scaffold(
+            Modifier.imePadding(),
+            topBar = {
+                if (scrollBehavior != null) {
+                    TopAppBar(title, navigationIcon = navigationIcon, scrollBehavior = scrollBehavior)
+                } else {
+                    SmallTopAppBar(
+                        title, navigationIcon = navigationIcon,
+                        actions = {
+                            if (onReset != null) TextButton(
+                                stringResource(R.string.reset), onReset, Modifier.padding(end = 12.dp), minHeight = 32.dp, cornerRadius = 16.dp,
+                                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp), textStyle = MiuixTheme.textStyles.footnote1,
+                            )
+                        },
+                    )
+                }
+            },
+        ) { bars ->
+            val direction = LocalLayoutDirection.current
+            val page = @Composable { modifier: Modifier ->
+                Column(
+                    modifier
+                        // Only together with a title that shrinks: it takes every drag for itself until a title says how far it can
+                        .then(if (scrollBehavior != null) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
+                        .verticalScroll(rememberScrollState())
+                        .testTag(if (onBack == null) "first_page" else "page") // for tools/smoke-test.sh
+                        .padding(horizontal = 12.dp),
+                ) {
+                    content()
+                    Spacer(Modifier.height(24.dp + bars.calculateBottomPadding()))
+                }
             }
-        } else {
-            Column(sides) {
-                if (pinned != null) Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp)) { pinned() }
-                page(Modifier)
+            // The bar below is left to the page, which scrolls behind it
+            val sides = Modifier.padding(bars.calculateStartPadding(direction), bars.calculateTopPadding(), bars.calculateEndPadding(direction))
+            if (pinned != null && isWide) {
+                Row(sides) {
+                    Box(Modifier.weight(1f).padding(start = 12.dp)) { pinned() }
+                    page(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(sides) {
+                    if (pinned != null) Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp)) { pinned() }
+                    page(Modifier.fillMaxSize())
+                }
             }
         }
     }
 }
 
+/** A row with a picture that leads to another page. */
+@Composable
+internal fun PageRow(icon: Int, tint: Color, title: String, summary: String? = null, value: String? = null, onClick: () -> Unit) = ArrowPreference(
+    title, summary = summary, startAction = { RowIcon(icon, tint) }, endActions = { if (value != null) Value(value) }, onClick = onClick,
+)
+
+/** The picture in front of a row, white on its own colour. */
+@Composable
+internal fun RowIcon(icon: Int, tint: Color) = Box(
+    Modifier.padding(end = 6.dp).size(34.dp).background(tint, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center,
+) {
+    Icon(painterResource(icon), null, Modifier.size(21.dp), tint = Color.White)
+}
+
+/** What is chosen, at the end of the row that leads to the choice. */
+@Composable
+internal fun Value(text: String) = Text(
+    text, Modifier.padding(end = 8.dp), color = MiuixTheme.colorScheme.onSurfaceVariantActions, style = MiuixTheme.textStyles.body2,
+)
+
+/** The colours behind the pictures of the rows. White is readable on all of them. */
+internal object Tint {
+    val BLUE = Color(0xFF3B82F6)
+    val PURPLE = Color(0xFF7C5CF5)
+    val ORANGE = Color(0xFFF08A24)
+    val GREEN = Color(0xFF26A869)
+    val TEAL = Color(0xFF1199AE)
+    val PINK = Color(0xFFE5588A)
+    val GREY = Color(0xFF7F8896)
+}
+
 /** A card with rows. */
 @Composable
 internal fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    if (title != null) SmallTitle(title, Modifier.padding(top = 8.dp)) else Spacer(Modifier.height(12.dp))
+    if (title != null) SmallTitle(title, Modifier.padding(top = 8.dp), insideMargin = PaddingValues(16.dp, 8.dp)) else Spacer(Modifier.height(12.dp))
     Card(Modifier.fillMaxWidth(), content = content)
 }
 

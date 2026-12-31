@@ -81,9 +81,23 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-enum class Page { HOME, COLORS, SIZES, KEYS, TOOLS, FEEL, FUZZY, PHRASES, LICENSES }
+enum class Page {
+    HOME, LOOK, COLORS, SIZES, KEYS, TOOLS, FOOTER, TYPING, FUZZY, FEEL, CLIPS, PHRASES, BACKUP, ABOUT, LICENSES;
 
-/** The pages lie one level below the first one. */
+    /** The page that has the way to this one, and to which Back returns. */
+    val parent: Page?
+        get() = when (this) {
+            HOME -> null
+            COLORS, SIZES, KEYS, TOOLS, FOOTER -> LOOK
+            FUZZY -> TYPING
+            PHRASES -> CLIPS
+            LICENSES -> ABOUT
+            LOOK, TYPING, FEEL, CLIPS, BACKUP, ABOUT -> HOME
+        }
+
+    internal val depth: Int get() = parent?.let { it.depth + 1 } ?: 0
+}
+
 @Composable
 internal fun Pages(settings: SettingsState, setup: Setup, wanted: Page? = null, onShown: () -> Unit = {}) {
     var page by rememberSaveable { mutableStateOf(wanted ?: Page.HOME) }
@@ -92,27 +106,34 @@ internal fun Pages(settings: SettingsState, setup: Setup, wanted: Page? = null, 
         onShown()
     }
     val states = rememberSaveableStateHolder()
-    BackHandler(page != Page.HOME) { page = Page.HOME }
+    BackHandler(page != Page.HOME) { page = page.parent ?: Page.HOME }
     AnimatedContent(
         page,
         Modifier.semantics { testTagsAsResourceId = true }, // for tools/smoke-test.sh
         transitionSpec = {
-            val forward = if (targetState == Page.HOME) -1 else 1
+            val forward = if (targetState.depth < initialState.depth) -1 else 1
             (slideInHorizontally { it / 4 * forward } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 * forward } + fadeOut())
         },
         label = "page",
     ) { shown ->
         states.SaveableStateProvider(shown) {
-            val back = { page = Page.HOME }
+            val back = { page = shown.parent ?: Page.HOME }
+            val open = { next: Page -> page = next }
             when (shown) {
-                Page.HOME -> HomePage(settings, setup, onOpen = { page = it })
+                Page.HOME -> HomePage(settings, setup, open)
+                Page.LOOK -> LookPage(settings, back, open)
                 Page.COLORS -> ColorsPage(settings, back)
                 Page.SIZES -> SizesPage(settings, back)
                 Page.KEYS -> KeysPage(settings, back)
                 Page.TOOLS -> ToolsPage(settings, back)
+                Page.FOOTER -> FooterPage(settings, back)
+                Page.TYPING -> TypingPage(settings, back, open)
                 Page.FEEL -> FeelPage(settings, back)
                 Page.FUZZY -> FuzzyPage(settings, back)
+                Page.CLIPS -> ClipsPage(settings, back, open)
                 Page.PHRASES -> PhrasesPage(settings, back)
+                Page.BACKUP -> BackupPage(settings, back)
+                Page.ABOUT -> AboutPage(back, open)
                 Page.LICENSES -> LicensesPage(back)
             }
         }

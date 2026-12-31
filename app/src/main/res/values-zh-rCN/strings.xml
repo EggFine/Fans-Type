@@ -1,9 +1,5 @@
 <resources>
     <string name="keyboard">键盘</string>
-    <string name="intro">两步就能开始使用。输入拼音后，在键盘上方选词；按「中」键切换中英文。</string>
-    <string name="enable">1. 启用 Fan\'s Type</string>
-    <string name="enable_done">1. 已启用</string>
-    <string name="select">2. 切换到 Fan\'s Type</string>
     <string name="try_it">在这里试试打字</string>
     <string name="engine_starting">正在准备词库，稍后才能输入中文</string>
     <string name="engine_failed">词库打不开。请清理一些存储空间，再重启手机。</string>
@@ -116,7 +112,6 @@
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
     <string name="off">关闭</string>
-    <string name="diy">键盘 DIY</string>
     <string name="colors">配色与背景</string>
     <string name="colors_summary">8 套主题，每种颜色都能改，可放自己的图片</string>
     <string name="sizes">外形与大小</string>
@@ -124,7 +119,6 @@
     <string name="layout">按键布局</string>
     <string name="layout_summary">每个键都能改、移动、增加、删除</string>
     <string name="tools">候选栏按钮</string>
-    <string name="tools_summary">没有候选词时显示，如表情、符号、剪贴板、编辑、自己的短语</string>
     <string name="feel">震动与手感</string>
     <string name="feel_summary">震动强度、声音大小、长按时间</string>
     <string name="share">我的方案</string>
@@ -145,7 +139,6 @@
     <string name="no_design">这个文件不是键盘方案</string>
     <string name="no_picture">这张图片打不开</string>
     <string name="no_font">这个文件不是字体</string>
-    <string name="typing">打字</string>
     <string name="light">浅色</string>
     <string name="dark">深色</string>
     <string name="theme_plain">默认</string>
@@ -300,4 +293,40 @@
     <string name="phrases_locked">解锁手机后才能看到常用语</string>
     <string name="recent">最近</string>
     <string name="unpin">取消固定</string>
+    <string name="look">外观</string>
+    <string name="look_summary">配色、大小、按键、按钮</string>
+    <string name="typing_page">输入</string>
+    <string name="typing_summary">拼音方式、模糊音、联想、繁体</string>
+    <string name="clips_page">剪贴板和常用语</string>
+    <string name="clips_page_summary">复制过的再粘贴，几个字母出整句</string>
+    <string name="backup">备份与恢复</string>
+    <string name="backup_summary">把方案和记住的词带到新手机</string>
+    <string name="about">关于</string>
+    <string name="version">版本 %1$s</string>
+    <string name="about_private">Fan\'s Type 没有联网权限，打的字都留在这部手机上。</string>
+    <string name="source">源代码</string>
+    <string name="source_summary">github.com/EggFine/Fans-Type</string>
+    <string name="setup">两步就能开始用</string>
+    <string name="setup_intro">之后输入拼音，在键盘上方选词。</string>
+    <string name="setup_enable">启用 Fan\'s Type</string>
+    <string name="setup_enable_summary">在系统的输入法列表里打开它</string>
+    <string name="setup_enabled">已完成</string>
+    <string name="setup_select">切换到 Fan\'s Type</string>
+    <string name="setup_select_summary">把它选为正在使用的输入法</string>
+    <string name="tools_short">没有候选词时显示在键盘上方</string>
+    <string name="on">已开启</string>
+    <string name="tips">小技巧</string>
+    <string name="learned_group">记住的词和短语</string>
+    <string name="corners">键盘顶部圆角</string>
+    <string name="capitals">中文时字母显示为大写</string>
+    <string name="footer">底部功能键</string>
+    <string name="footer_summary">用上键盘下方小白条两边的空位</string>
+    <string name="footer_on">多功能键盘</string>
+    <string name="footer_off">默认键盘</string>
+    <string name="footer_functions">键盘底部功能设置</string>
+    <string name="footer_left">左侧功能键</string>
+    <string name="footer_right">右侧功能键</string>
+    <string name="footer_middle">中部区域</string>
+    <string name="footer_slides">快捷移动光标</string>
+    <string name="footer_note">竖屏并使用手势导航时显示。系统自己在那里放了按钮时，不会重复显示。</string>
 </resources>

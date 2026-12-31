@@ -25,7 +25,7 @@ import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /** What a key can do, as it is called on the pages. */
-private val KeyAction.title
+internal val KeyAction.title
     @StringRes get() = when (this) {
         KeyAction.TEXT -> R.string.action_text
         KeyAction.SPACE -> R.string.space
@@ -295,6 +295,6 @@ internal fun ToolsPage(settings: SettingsState, onBack: () -> Unit) {
 private fun <T> List<T>.swapping(a: Int, b: Int) = toMutableList().also { it[a] = this[b]; it[b] = this[a] }
 
 private val TOOLS = listOf(
-    KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.CLIPBOARD, KeyAction.EDITING, KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.TRADITIONAL, KeyAction.ONE_HANDED,
+    KeyAction.MORE, KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.CLIPBOARD, KeyAction.PHRASES, KeyAction.EDITING, KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.TRADITIONAL, KeyAction.ONE_HANDED,
     KeyAction.SETTINGS, KeyAction.HIDE,
 )
