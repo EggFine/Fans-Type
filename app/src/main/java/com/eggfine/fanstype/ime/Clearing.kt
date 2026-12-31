@@ -8,19 +8,22 @@ import java.text.BreakIterator
  * back as well.
  * @param selected what is selected, which Backspace deletes
  */
-class Clearing(private val connection: InputConnection, selected: CharSequence?) {
-    private val before = textBeforeCursor() + (selected ?: "")
+class Clearing(connection: InputConnection, selected: CharSequence?) {
+    private val before = textBeforeCursor(connection)?.plus(selected ?: "").orEmpty()
 
-    /** Returns what is gone since this was created. */
-    fun clear(): String {
-        val text = textBeforeCursor()
+    /**
+     * Returns what is gone since this was created. Nothing goes when the app does not say what is there.
+     * @param connection may be another one: some apps start the input again whenever the text changes
+     */
+    fun clear(connection: InputConnection): String {
+        val text = textBeforeCursor(connection) ?: return ""
         val deleted = deletedSince(before, text)
         val now = wholeCharacters(text, MOST)
         if (now.isNotEmpty()) connection.deleteSurroundingText(now.length, 0)
         return now + deleted
     }
 
-    private fun textBeforeCursor() = connection.getTextBeforeCursor(MOST + LONGEST_CHARACTER, 0)?.toString().orEmpty()
+    private fun textBeforeCursor(connection: InputConnection) = connection.getTextBeforeCursor(MOST + LONGEST_CHARACTER, 0)?.toString()
 
     companion object {
         /** Of a longer text the rest stays. It has to pass between the processes at once. */
