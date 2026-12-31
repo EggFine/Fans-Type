@@ -100,15 +100,14 @@ class FansTypeService : InputMethodService(), Editor {
             onForget = controller::forgetCandidate,
             onBackspace = { controller.onKey(EngineKey.Backspace) },
             onOneHanded = { preferences.oneHanded = it },
+            recentEmoji = { preferences.recentEmoji },
+            onEmoji = ::typeEmoji,
             onTool = { onKey(it, it.label) },
             feedback = Feedback(this, preferences, design),
         )
         view.oneHanded = preferences.oneHanded
         view.keyboard.onKey = ::onKey
-        view.keyboard.onSymbol = {
-            controller.onKey(EngineKey.Symbol(it))
-            suggestShift()
-        }
+        view.keyboard.onSymbol = ::typeSymbol
         view.keyboard.onSlide = ::slideCursor
         view.keyboard.onReading = controller::pickReading
         inputView = view
@@ -151,7 +150,7 @@ class FansTypeService : InputMethodService(), Editor {
         selectionEnd = attribute.initialSelEnd
         controller.start(
             bypassEngine = !takesChinese(attribute.inputType),
-            isPrivate = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
+            isPrivate = isPassword(attribute.inputType) || attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
         )
         showMode()
     }
@@ -166,6 +165,7 @@ class FansTypeService : InputMethodService(), Editor {
             return suggestShift()
         }
         shownInputType = info.inputType
+        inputView?.showKeys()
         inputView?.keyboard?.reset(padFor(info.inputType))
         suggestShift()
     }
@@ -196,12 +196,13 @@ class FansTypeService : InputMethodService(), Editor {
     /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
     override fun onFinishInputView(finishingInput: Boolean) {
         controller.finish()
+        inputView?.showKeys()
         super.onFinishInputView(finishingInput)
     }
 
     override fun onFinishInput() {
         super.onFinishInput()
-        controller.finish()
+        controller.start(bypassEngine = false) // nothing private is left
     }
 
     /** Moving the cursor while composing ends the word: the letters stay where they are. */
@@ -243,6 +244,10 @@ class FansTypeService : InputMethodService(), Editor {
             KeyAction.PASTE -> edit(android.R.id.paste)
             KeyAction.UNDO -> edit(android.R.id.undo)
             KeyAction.HIDE -> requestHideSelf(0)
+            KeyAction.EMOJI -> {
+                controller.finish()
+                inputView?.showEmoji()
+            }
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
             KeyAction.SETTINGS -> {
@@ -251,6 +256,16 @@ class FansTypeService : InputMethodService(), Editor {
             }
         }
         suggestShift()
+    }
+
+    private fun typeSymbol(text: String) {
+        controller.onKey(EngineKey.Symbol(text))
+        suggestShift()
+    }
+
+    private fun typeEmoji(emoji: String) {
+        typeSymbol(emoji)
+        if (!controller.isPrivate) preferences.recentEmoji = listOf(emoji) + (preferences.recentEmoji - emoji)
     }
 
     private fun moveCursor(steps: Int) {

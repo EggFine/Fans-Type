@@ -772,5 +772,6 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.HIDE -> R.string.key_hide
     KeyAction.ONE_HANDED -> R.string.key_one_handed
     KeyAction.SETTINGS -> R.string.key_settings
+    KeyAction.EMOJI -> R.string.key_emoji
     else -> null
 }

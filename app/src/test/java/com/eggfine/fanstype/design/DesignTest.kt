@@ -94,6 +94,12 @@ class DesignTest {
     }
 
     @Test
+    fun theUsualButtonsComeBackOnlyWhereTheUserHasChosenNone() {
+        assertEquals("stored before there were any", Design().tools, read("""{"format":"fanstype-design","version":1,"tools":[]}""").tools)
+        assertEquals(emptyList<Key>(), read(Design(tools = emptyList()).toJson().toString()).tools)
+    }
+
+    @Test
     fun aLongPhraseIsCutButNeverInTheMiddleOfAnEmoji() {
         val phrase = "x".repeat(Design.MAX_TEXT - 1) + "👋👋"
         val key = read("""{"format":"fanstype-design","tools":[{"action":"TEXT","label":"$phrase"}]}""").tools.single()

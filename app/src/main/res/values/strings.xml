@@ -79,6 +79,17 @@
     <string name="key_hide">Hide</string>
     <string name="key_one_handed">One hand</string>
     <string name="key_settings">Settings</string>
+    <string name="key_emoji">Emoji</string>
+    <string name="emoji_recent">Recent</string>
+    <string name="emoji_smileys">Smileys</string>
+    <string name="emoji_people">People</string>
+    <string name="emoji_animals">Animals and nature</string>
+    <string name="emoji_food">Food and drink</string>
+    <string name="emoji_travel">Travel and places</string>
+    <string name="emoji_activities">Activities</string>
+    <string name="emoji_objects">Objects</string>
+    <string name="emoji_symbols">Symbols</string>
+    <string name="emoji_flags">Flags</string>
     <string name="back">Back</string>
     <string name="reset">Reset</string>
     <string name="ok">OK</string>
@@ -92,7 +103,7 @@
     <string name="layout">Keys</string>
     <string name="layout_summary">Change, move, add or remove any key</string>
     <string name="tools">Buttons above the keys</string>
-    <string name="tools_summary">Paste, move the cursor, phrases of your own</string>
+    <string name="tools_summary">Emoji, paste, move the cursor, phrases of your own</string>
     <string name="feel">Vibration, sound and timing</string>
     <string name="feel_summary">Strength, volume, how long to hold</string>
     <string name="share">Your design</string>

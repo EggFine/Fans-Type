@@ -147,6 +147,15 @@ letters nihao; press SPACE
 expect "${chosen}你好"
 clear_field
 
+# Emoji, from the button above the keys
+press TOOL 0
+wait_for "the emoji" key_known EMOJI 3
+sleep 1; shot emoji
+press EMOJI 0; press EMOJI 1; press KEYS; sleep 1
+letters nihao; press SPACE
+expect "😀😃你好"
+clear_field
+
 # Held keys finish the word and offer more symbols than fit on the keys
 letters ni; hold 0 TEXT ,
 hold 0 TEXT q; press TEXT .
