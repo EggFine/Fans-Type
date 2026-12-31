@@ -101,6 +101,24 @@ slide() {
   # Events within 20 ms of each other make Android guess where the finger is, which can cost a step
   adb shell "input motionevent DOWN $x $y; sleep 0.2; input motionevent MOVE $start $y; sleep 0.2; input motionevent MOVE $end $y; sleep 0.2; input motionevent UP $end $y"
 }
+# swipe_up <label>: a finger from a key up by most of its height. In one command, or the key would count as held.
+swipe_up() {
+  local at x y row
+  at=$(key_at TEXT "$1"); x=${at% *} y=${at#* }
+  row=$(($(key_at TEXT a | cut -d' ' -f2) - $(key_at TEXT q | cut -d' ' -f2)))
+  adb shell input swipe "$x" "$y" "$x" $((y - row * 3 / 4)) 200
+}
+# swipe_to_clear [screenshot]: a finger from Backspace to the left by the width of two and a half letters. With a
+# screenshot it takes so long that Backspace repeats.
+swipe_to_clear() {
+  local at x y to
+  at=$(key_at BACKSPACE); x=${at% *} y=${at#* }
+  to=$((x - ($(key_at TEXT w | cut -d' ' -f1) - $(key_at TEXT q | cut -d' ' -f1)) * 5 / 2))
+  if [ -z "${1:-}" ]; then adb shell input swipe "$x" "$y" "$to" "$y" 200; return; fi
+  adb shell "input motionevent DOWN $x $y; sleep 0.2; input motionevent MOVE $to $y"
+  sleep 1; shot "$1"
+  adb shell input motionevent UP "$to" "$y"
+}
 # navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
 navigation_bar_is() {
   local width height y keys bar shade raw=$out/screen.raw
@@ -191,6 +209,24 @@ letters ni; hold 0 TEXT ,
 hold 0 TEXT q; press TEXT .
 hold 1 TEXT k held
 expect "你、1.《"
+clear_field
+
+# Sliding up on a key types the sign in its corner
+letters ni; swipe_up q; swipe_up k
+expect "你1（"
+# Sliding from Backspace to the left clears the text, together with what Backspace has deleted by then, and all of it can come back
+swipe_to_clear clearing
+wait_for "the offer to restore the text" key_known RESTORE
+no_text() { local text; text=$(field_text) && [[ $text != *你* ]]; }
+wait_for "the text to be cleared" no_text
+shot cleared
+press RESTORE
+expect "你1（"
+swipe_to_clear; letters ni; press SPACE
+expect "你"
+# What is being composed goes alone
+letters hao; swipe_to_clear
+expect "你"
 clear_field
 
 # Fuzzy sounds are turned on in the settings and work at once
