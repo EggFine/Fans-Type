@@ -31,6 +31,7 @@ class PhrasesTest {
     @Test
     fun aPhraseHasTextButNotTooMuch() {
         assertNull(phraseOf("a", "  "))
-        assertEquals(Design.MAX_TEXT, phraseOf("a", "字".repeat(300))?.text?.length)
+        assertEquals(Design.MAX_TEXT, phraseOf("a", "字".repeat(Design.MAX_TEXT))?.text?.length)
+        assertNull("never stored without its end", phraseOf("a", "字".repeat(Design.MAX_TEXT + 1)))
     }
 }

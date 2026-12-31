@@ -21,6 +21,7 @@
     <string name="phrases_summary">打几个字母就出整句，如邮箱、地址</string>
     <string name="phrases_intro">输入中文时打出缩写，短语会排在候选词第一个。短语只存在这部手机上，导出方案时不会带上。</string>
     <string name="add_phrase">添加短语</string>
+    <string name="remove_phrase">移除 %1$s</string>
     <string name="change_phrase">修改短语</string>
     <string name="phrase_text">短语：最多 100 个字</string>
     <string name="phrase_shortcut">缩写：1 到 12 个字母</string>

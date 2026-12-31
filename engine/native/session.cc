@@ -94,8 +94,9 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, unsigned fu
   RimeSessionId id = api->create_session();
   if (!id) return nullptr;
   Session* session = new Session(api, id);
-  // A session without its dictionary still exists, but offers nothing
-  for (char key : {'n', 'i'}) session->Process(key);
+  // A session without its dictionary still exists, but offers nothing except for the user's own phrases: this is longer
+  // than any of their shortcuts
+  for (char key : std::string("nihaonihaonihao")) session->Process(key);
   bool works = !session->Candidates(0, 1).empty();
   session->Clear();
   if (works) return session;

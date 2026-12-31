@@ -21,7 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.eggfine.fanstype.R
-import com.eggfine.fanstype.design.cut
+import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.engine.Phrase
 import org.json.JSONArray
 import org.json.JSONException
@@ -47,13 +47,13 @@ internal fun phrasesOf(json: String?): List<Phrase> = try {
 }
 
 /**
- * Null when this is nothing the engine could offer. A keyboard may show spaces between the letters while they are typed,
+ * Null when this is nothing the engine could offer, or longer than allowed: it would come out without its end. A keyboard may show spaces between the letters while they are typed,
  * so these do not count.
  */
 internal fun phraseOf(shortcut: String, text: String): Phrase? {
     val letters = shortcut.filterNot(Char::isWhitespace).lowercase()
-    if (letters.length !in 1..LONGEST_SHORTCUT || letters.any { it !in 'a'..'z' } || text.isBlank()) return null
-    return Phrase(letters, text.cut())
+    if (letters.length !in 1..LONGEST_SHORTCUT || letters.any { it !in 'a'..'z' }) return null
+    return if (text.isBlank() || text.length > Design.MAX_TEXT) null else Phrase(letters, text)
 }
 
 /** What the user types often: a few letters bring the whole text. */
@@ -71,7 +71,7 @@ internal fun PhrasesPage(settings: SettingsState, onBack: () -> Unit) = Settings
             phrases.forEachIndexed { index, phrase ->
                 BasicComponent(
                     title = phrase.text, summary = phrase.shortcut, onClick = { edited = index },
-                    endActions = { PageButton(R.drawable.ic_close, stringResource(R.string.remove)) { settings.preferences.phrases = phrases - phrase } },
+                    endActions = { PageButton(R.drawable.ic_close, stringResource(R.string.remove_phrase, phrase.text)) { settings.preferences.phrases = phrases - phrase } },
                 )
             }
         }

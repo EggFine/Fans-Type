@@ -216,4 +216,14 @@ int main(int, char* argv[]) {
   std::filesystem::create_directories(prism);
   session.reset(Session::Open(argv[1], argv[2], 1));
   Expect("without a prism", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
+
+  // Without its dictionary the engine must not start, whatever phrases there are: the app copies the dictionary anew then
+  session.reset();
+  std::ofstream(file) << "你\tni\t1\n";
+  const auto broken = std::filesystem::path(argv[2]) / "broken", from = std::filesystem::path(argv[1]) / "build";
+  std::filesystem::create_directories(broken / "build");
+  for (const char* name : {"default.yaml", "fanstype.schema.yaml"})
+    std::filesystem::copy_file(from / name, broken / "build" / name);
+  session.reset(Session::Open(broken.c_str(), argv[2], 0));
+  Expect("no dictionary", session ? "started" : "not started", "not started");
 }

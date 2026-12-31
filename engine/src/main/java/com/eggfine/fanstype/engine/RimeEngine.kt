@@ -123,15 +123,21 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             installData(context, File(context.filesDir, "rime"))
         }
 
-        /** librime reads them when it starts. Without room for a new file those of the last start stay, and all else works. */
+        /**
+         * librime reads them when it starts. Without room for a changed file there are none until the next start, as the old
+         * one may have a phrase that the user has removed.
+         */
         private fun writePhrases(userDir: File, phrases: List<Phrase>) {
             val file = File(userDir, "custom_phrase.txt")
             if (phrases.isEmpty()) {
                 file.delete()
                 return
             }
+            val table = phraseTable(phrases)
+            if (runCatching { file.readText() }.getOrNull() == table) return
+            file.delete()
             val new = File(userDir, "custom_phrase.new")
-            val isWritten = runCatching { new.writeText(phraseTable(phrases)) }.isSuccess && new.renameTo(file)
+            val isWritten = runCatching { new.writeText(table) }.isSuccess && new.renameTo(file)
             if (!isWritten) new.delete()
         }
 
