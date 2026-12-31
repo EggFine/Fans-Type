@@ -72,7 +72,7 @@ data class Design(
     val picture: String? = null,
     val font: String? = null,
     private val boards: Map<Board, List<List<Key>>> = emptyMap(),
-    val tools: List<Key> = listOf(Key(KeyAction.EMOJI, "")),
+    val tools: List<Key> = listOf(Key(KeyAction.EMOJI, ""), Key(KeyAction.CLIPBOARD, "")),
 ) {
     operator fun get(amount: Amount) = amounts[amount] ?: amount.default
 

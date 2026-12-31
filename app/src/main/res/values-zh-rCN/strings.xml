@@ -99,7 +99,7 @@
     <string name="layout">按键布局</string>
     <string name="layout_summary">每个键都能改、移动、增加、删除</string>
     <string name="tools">候选栏按钮</string>
-    <string name="tools_summary">没有候选词时显示，如表情、粘贴、移动光标、常用语</string>
+    <string name="tools_summary">没有候选词时显示，如表情、剪贴板、移动光标、常用语</string>
     <string name="feel">震动与手感</string>
     <string name="feel_summary">震动强度、声音大小、长按时间</string>
     <string name="share">我的方案</string>
@@ -220,4 +220,15 @@
     <plurals name="sounds_on">
         <item quantity="other">已开 %d 组</item>
     </plurals>
+    <string name="key_clipboard">剪贴板</string>
+    <string name="clips">剪贴板历史</string>
+    <string name="clips_summary">复制过的文字一天内可以再次粘贴，只存在这部手机上</string>
+    <string name="clips_off">开启后，复制过的文字会留在这里，方便再次粘贴。只存在这部手机上，最多 30 条，一天后删除，固定的会一直保留。应用标为敏感的内容（如密码）不会保存。</string>
+    <string name="clips_turn_on">开启</string>
+    <string name="clips_none">之后复制的文字会出现在这里</string>
+    <string name="clips_locked">解锁手机后才能看到复制过的文字</string>
+    <string name="clips_turn_off">关闭剪贴板历史？</string>
+    <string name="clips_turn_off_warning">已保存的文字会全部删除，包括固定的。</string>
+    <string name="pin">固定</string>
+    <string name="unpin">取消固定</string>
 </resources>
