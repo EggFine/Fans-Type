@@ -26,6 +26,7 @@ class InputControllerTest {
         override fun textBefore(length: Int) = (text + composing).takeLast(length)
         var after = ""
         override fun textAfter(length: Int) = after.take(length)
+        override var hasSelection = false
         override fun showReadings(readings: List<String>) { this.readings = readings }
         override fun deleteBackward() { text = text.dropLast(1) }
         override fun performEnter() { enters++ }
@@ -297,6 +298,11 @@ class InputControllerTest {
         controller.onKey(EngineKey.Backspace)
         controller.onKey(EngineKey.Symbol("B"))
         assertEquals("only right after that", "你 B", editor.text)
+        controller.onKey(EngineKey.Backspace)
+        assertEquals("it goes with the last letter", "你", editor.text)
+        editor.text = "我 C"
+        controller.onKey(EngineKey.Backspace)
+        assertEquals("the user's own space stays", "我 ", editor.text)
         editor.text = "𠮷"
         controller.onKey(EngineKey.Symbol("1"))
         assertEquals("a rare character counts as well", "𠮷 1", editor.text)
@@ -304,6 +310,39 @@ class InputControllerTest {
         editor.text = "你"
         controller.onKey(EngineKey.Symbol("a"))
         assertEquals("not in an address or a password", "你a", editor.text)
+    }
+
+    @Test
+    fun aMistakeInEnglishLeavesNoSpaceBehind() {
+        val controller = suggesting()
+        controller.spacesOut = true
+        editor.text = "我"
+        controller.chinese = false
+        controller.type("hel")
+        assertEquals("我 hel", editor.text)
+        repeat(3) { controller.onKey(EngineKey.Backspace) }
+        assertEquals("我", editor.text)
+        controller.type("h")
+        editor.hasSelection = true
+        controller.onKey(EngineKey.Backspace)
+        assertEquals("what is selected goes, and nothing else", "我 ", editor.text)
+        editor.hasSelection = false
+        controller.finish()
+        editor.text = ""
+        editor.after = "你"
+        controller.type("hel")
+        controller.selectCandidate(0)
+        assertEquals("in front of Chinese as well", "help ", editor.text)
+    }
+
+    @Test
+    fun aWordIsNotCompletedInsideAnother() {
+        val controller = suggesting()
+        controller.chinese = false
+        controller.type("he")
+        editor.text = "the"
+        controller.selectCandidate(0)
+        assertEquals("the", editor.text)
     }
 
     @Test

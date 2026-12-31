@@ -92,7 +92,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 Setting.OTHER -> {
                     showTraditional()
                     changeSuggester()
-                    controller.spacesOut = preferences.spacesOut
+                    showSpaces(currentInputEditorInfo)
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
                 }
@@ -100,7 +100,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         }
         clipboard.addPrimaryClipChangedListener(onCopy)
         showTraditional()
-        controller.spacesOut = preferences.spacesOut
+        showSpaces(currentInputEditorInfo)
         startEngine()
     }
 
@@ -200,6 +200,11 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         if (isInputViewShown) currentInputEditorInfo?.let { onStartInputView(it, false) }
     }
 
+    /** Never in an address, which would no longer be one. */
+    private fun showSpaces(field: EditorInfo?) {
+        controller.spacesOut = preferences.spacesOut && !(field != null && isWebAddress(field.inputType))
+    }
+
     private fun showTraditional() {
         controller.traditional = preferences.traditional
         inputView?.traditional = preferences.traditional
@@ -218,6 +223,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         super.onStartInput(attribute, restarting)
         selectionStart = attribute.initialSelStart
         selectionEnd = attribute.initialSelEnd
+        showSpaces(attribute)
         controller.start(
             bypassEngine = !takesChinese(attribute.inputType),
             isPrivate = isPassword(attribute.inputType) || attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
@@ -551,6 +557,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     override fun textBefore(length: Int) = currentInputConnection?.getTextBeforeCursor(length, 0)?.toString().orEmpty()
 
     override fun textAfter(length: Int) = currentInputConnection?.getTextAfterCursor(length, 0)?.toString().orEmpty()
+
+    override val hasSelection get() = selectionStart != selectionEnd
 
     override fun showReadings(readings: List<String>) {
         inputView?.keyboard?.readings = readings

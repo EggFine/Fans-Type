@@ -26,6 +26,7 @@ interface Editor {
     /** The text in front of the cursor, at most so many characters. */
     fun textBefore(length: Int): String
     fun textAfter(length: Int): String
+    val hasSelection: Boolean
 
     /** Puts [text] in the place of so many characters in front of the cursor. */
     fun replaceBefore(length: Int, text: String)
@@ -102,8 +103,11 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** Whether a space goes between Chinese and the letters or digits next to it. */
     var spacesOut = false
 
-    /** Whether the user has just deleted a space, maybe one of these. It does not come back then. */
-    private var isUnwanted = false
+    /** What the last of these spaces was added to, and the space. It goes again with the last letter behind it. */
+    private var spaced = ""
+
+    /** What is left where the user has just deleted a space, maybe one of these. It does not come back then. */
+    private var unspaced = ""
 
     /** How many characters in front of the cursor are still being composed. */
     private var composed = 0
@@ -131,7 +135,6 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         if (composing) editor.finishComposing()
         composing = false
         composed = 0
-        isUnwanted = false
         engine.reset()
         editor.showCandidates(emptyList())
         editor.showReadings(emptyList())
@@ -153,7 +156,8 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     }
 
     fun onKey(key: EngineKey) {
-        if (spacesOut && key == EngineKey.Backspace && !composing) isUnwanted = editor.textBefore(1) == " "
+        if (spacesOut && !bypassEngine && key == EngineKey.Backspace && !composing)
+            unspaced = editor.textBefore(3).let { if (it.endsWith(' ')) it.dropLast(1) else "" }
         if (usesEngine) {
             val output = engine.process(key)
             apply(output)
@@ -183,7 +187,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         // The cursor may be somewhere else by now, and behind letters that were there before
         val before = editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord)
         if (before != old || old.isEmpty()) isAtEnd = editor.textAfter(1).none(::isInWord)
-        if (isLetter) commit(typed!!) else editor.deleteBackward()
+        if (isLetter) commit(typed!!) else deleteBackward()
         word = if (isLetter) before + typed else before.dropLast(1)
         suggest(if (isAtEnd && word.length < LONGEST_WORD) suggester.completions(word) else emptyList())
         return true
@@ -198,7 +202,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             is EngineKey.Symbol -> commit(key.text)
             is EngineKey.Letters, EngineKey.Separator -> Unit // mean nothing without the engine
             EngineKey.Space -> editor.commitText(" ")
-            EngineKey.Backspace -> editor.deleteBackward()
+            EngineKey.Backspace -> deleteBackward()
             EngineKey.Enter -> editor.performEnter()
         }
     }
@@ -225,9 +229,9 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     /** Writes the word in full, unless the cursor has moved away from it. */
     private fun complete(suggestion: String) {
-        val isThere = editor.textBefore(word.length) == word
+        val isThere = editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord) == word
         val next = editor.textAfter(1)
-        val getsSpace = next.isEmpty() || next == "\n"
+        val getsSpace = next.isEmpty() || next == "\n" || spacesOut && isHan(next.codePointAt(0))
         if (isThere) editor.replaceBefore(word.length, if (getsSpace) "$suggestion " else suggestion)
         dropSuggestions()
         if (isThere && getsSpace) completed = suggestion
@@ -256,17 +260,24 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     }
 
     private fun commit(text: String) {
-        editor.commitText(if (needsSpace(text)) " $text" else text)
+        val before = if (spacesOut && !bypassEngine) editor.textBefore(composed + 2).dropLast(composed) else ""
+        val needsSpace = before != unspaced && needsSpace(before, text)
+        editor.commitText(if (needsSpace) " $text" else text)
+        if (needsSpace) spaced = "$before "
         composed = 0
-        isUnwanted = false
+        unspaced = ""
     }
 
-    private fun needsSpace(text: String): Boolean {
-        if (!spacesOut || bypassEngine || isUnwanted || text.isEmpty()) return false
+    private fun deleteBackward() {
+        val withLetter = if (spaced.isEmpty() || editor.hasSelection) "" else editor.textBefore(spaced.length + 1)
+        if (withLetter.length <= spaced.length || !withLetter.startsWith(spaced)) return editor.deleteBackward()
+        editor.replaceBefore(2, "")
+        spaced = ""
+    }
+
+    private fun needsSpace(before: String, text: String): Boolean {
+        if (before.isEmpty() || text.isEmpty()) return false
         val first = text.codePointAt(0)
-        if (!isHan(first) && !isLatin(first)) return false
-        val before = editor.textBefore(composed + 2).dropLast(composed)
-        if (before.isEmpty()) return false
         val last = before.codePointBefore(before.length)
         return isHan(last) && isLatin(first) || isLatin(last) && isHan(first)
     }
