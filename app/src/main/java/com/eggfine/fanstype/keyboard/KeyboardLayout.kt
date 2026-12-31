@@ -7,7 +7,7 @@ enum class KeyAction {
     TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME, SWITCH_LANGUAGE,
 
     // Not on the usual keyboard, for those who add keys of their own
-    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, TRADITIONAL,
+    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL,
 
     /** Three or four letters, of which the engine finds the right one. The label is one of [Spelling.NINE]. */
     NINE,
@@ -90,7 +90,7 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
             "$" to listOf("€ £ ¥", "$ € £"), "%" to listOf("‰ °"), "-" to listOf("– — ~"), "+" to listOf("= × ÷ ±"),
             "(" to listOf("[ { <", "《 【 「 ( [ { <"), ")" to listOf("] } >", "》 】 」 ) ] } >"),
             "/" to listOf("\\ |"), "*" to listOf("· ^"), "\"" to listOf("“ ”", "“ ” \""), "'" to listOf("‘ ’ `", "‘ ’ ' `"),
-            ":" to listOf("：", ":"), ";" to listOf("；", ";"), "!" to listOf("！", "!"), "?" to listOf("？", "?"),
+            ":" to listOf("; ：", "； : ;"), ";" to listOf("；", ";"), "!" to listOf("！", "!"), "?" to listOf("？", "?"),
             "_" to listOf("——", "_"),
         ).mapValues { (_, held) -> held.map { it.split(' ') } }
 
@@ -132,7 +132,7 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
             listOf(
                 text("1234567890"),
                 text("@#$%&-+()/"),
-                text("*\"':;!?_") + Key(KeyAction.BACKSPACE, "⌫", 2f),
+                listOf(Key(KeyAction.SIGNS, "", 1.5f)) + text("*\"':!?_") + Key(KeyAction.BACKSPACE, "⌫", 1.5f),
                 bottomRow(Key(KeyAction.LETTERS, "ABC", 1.5f)),
             ),
         )

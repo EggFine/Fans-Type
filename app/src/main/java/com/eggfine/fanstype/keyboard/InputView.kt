@@ -8,6 +8,7 @@ import android.graphics.Insets
 import android.inputmethodservice.InputMethodService
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
@@ -18,7 +19,7 @@ import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Preferences
 
-/** Everything the service shows: the candidate bar above the keys, and the panels with all candidates, emoji or copied texts, which cover both. */
+/** Everything the service shows: the candidate bar above the keys, and what covers both: the panel with all candidates, or the [Panels]. */
 @SuppressLint("ViewConstructor") // Created in code by the service only
 class InputView(
     context: Context,
@@ -31,12 +32,12 @@ class InputView(
     /** Whether the user can make the engine forget the candidate at this position, and the wish to do so. */
     private val isLearned: (Int) -> Boolean,
     private val onForget: (Int) -> Unit,
+    /** The user would rather see the buttons than what could come next. */
+    onDropSuggestions: () -> Unit,
     onBackspace: () -> Unit,
     /** The user moved the keys to the other side, or back to the full width. */
     onOneHanded: (OneHanded) -> Unit,
-    onEmoji: (String) -> Unit,
-    /** The user wants to paste this text. */
-    onClip: (String) -> Unit,
+    onPanel: PanelListener,
     /** The user pressed one of the [com.eggfine.fanstype.design.Design.tools]. */
     onTool: (Key) -> Unit,
     feedback: Feedback,
@@ -61,19 +62,21 @@ class InputView(
 
     private val bar = CandidateBar(context, look, onSelect, ::askToForget, onMore, feedback)
     private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::showKeys, feedback)
-    private val emoji by lazy { EmojiPanel(context, look, { preferences.recentEmoji }, onEmoji, onBackspace, onCollapse = ::showKeys, feedback) }
-    private val clips = lazy { ClipPanel(context, look, preferences, onClip, onBackspace, onCollapse = ::showKeys, feedback) }
+    private val panels = lazy { Panels(context, look, preferences, onPanel, onBackspace, onCollapse = ::showKeys, feedback) }
 
     /** What has covered the keys so far, and what does so now. */
     private val covers = arrayListOf<View>(panel)
     private var cover: View? = null
-    private val forgetBar = ForgetBar(context, look, feedback) { covered ->
+    private val askBar = AskBar(context, look, feedback) { covered ->
         val importance = if (covered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
         for (view in listOf(barRow, panel)) view.importantForAccessibility = importance
     }
     private val tools = ToolBar(context, look, onTool, feedback)
     private val expand =
-        panelButton(context, look, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
+        panelButton(context, look, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showAllCandidates() }
+
+    private val dropSuggestions =
+        panelButton(context, look, R.drawable.ic_close, R.string.drop_suggestions, feedback) { onDropSuggestions() }
 
     /** Beside the keys while they are at one side. */
     private val strip = LinearLayout(context)
@@ -86,6 +89,7 @@ class InputView(
     private val barRow = LinearLayout(context)
     private val main = LinearLayout(context)
     private var candidates = emptyList<String>()
+    private var suggestions = emptyList<String>()
 
     init {
         val barHeight = look.barHeight
@@ -93,6 +97,7 @@ class InputView(
         barRow.addView(tools, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(bar, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(expand, barHeight, barHeight)
+        barRow.addView(dropSuggestions, barHeight, barHeight)
         main.orientation = LinearLayout.VERTICAL
         main.clipChildren = false // what a held key offers is drawn above it, for the first row over the bar
         main.addView(barRow, LinearLayout.LayoutParams.MATCH_PARENT, barHeight)
@@ -100,7 +105,7 @@ class InputView(
         addView(main, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(panel)
         panel.visibility = GONE
-        addView(forgetBar, LayoutParams.MATCH_PARENT, barHeight)
+        addView(askBar, LayoutParams.MATCH_PARENT, barHeight)
         strip.orientation = LinearLayout.VERTICAL
         strip.gravity = Gravity.CENTER
         strip.isClickable = true // or the nearest key would take the touch
@@ -113,23 +118,16 @@ class InputView(
 
     /** @param message shown while there are no candidates */
     fun showMessage(message: String) {
+        if (message.isNotEmpty()) suggestions = emptyList()
         bar.message = message
-        showTools()
-    }
-
-    /** In the place of the candidates while there are none. */
-    private fun showTools() {
-        val shows = candidates.isEmpty() && bar.message.isEmpty() && tools.childCount > 0
-        tools.visibility = if (shows) VISIBLE else GONE
-        bar.visibility = if (shows) GONE else VISIBLE
+        showBar()
     }
 
     fun showCandidates(candidates: List<String>) {
         this.candidates = candidates
-        forgetBar.hide() // the positions have changed
-        bar.show(candidates)
-        showTools()
-        expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
+        if (candidates.isNotEmpty()) suggestions = emptyList()
+        askBar.hide() // the positions have changed
+        showBar()
         when {
             cover != panel -> Unit
             candidates.isEmpty() -> showKeys()
@@ -137,30 +135,48 @@ class InputView(
         }
     }
 
+    /** In the row of the candidates while there are none, but Space does not choose one. */
+    fun showSuggestions(suggestions: List<String>) {
+        if (suggestions == this.suggestions) return
+        this.suggestions = suggestions
+        showBar()
+    }
+
+    /** The candidates, or else the suggestions, or else the message or the buttons. */
+    private fun showBar() {
+        val suggests = candidates.isEmpty() && suggestions.isNotEmpty()
+        bar.show(if (suggests) suggestions else candidates, hasFirst = !suggests)
+        val showsTools = candidates.isEmpty() && !suggests && bar.message.isEmpty() && tools.childCount > 0
+        tools.visibility = if (showsTools) VISIBLE else GONE
+        bar.visibility = if (showsTools) GONE else VISIBLE
+        expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
+        dropSuggestions.visibility = if (suggests) VISIBLE else GONE
+    }
+
     private fun askToForget(index: Int, word: String): Boolean {
         if (!isLearned(index)) return false
-        forgetBar.ask(word) { onForget(index) }
+        askBar.askToForget(word) { onForget(index) }
         return true
     }
 
-    private fun showPanel() {
+    /** Offers to undo that [count] characters were cleared, until the next candidates or [hideOffer]. */
+    fun offerBack(count: Int, onAnswer: (Boolean) -> Unit) = askBar.offerBack(count, onAnswer)
+
+    fun hideOffer() = askBar.hide()
+
+    private fun showAllCandidates() {
         panel.show(candidates)
         coverKeys(panel)
     }
 
-    fun showEmoji() {
-        emoji.show()
-        coverKeys(emoji)
-    }
-
-    fun showClips() {
-        clips.value.open()
-        coverKeys(clips.value)
+    fun show(panel: Panel) {
+        panels.value.show(panel)
+        coverKeys(panels.value)
     }
 
     /** The user has copied something, or deleted all of it in the settings, maybe while they are on screen. */
     fun clipsChanged() {
-        if (clips.isInitialized() && cover == clips.value) clips.value.show()
+        if (panels.isInitialized() && cover == panels.value) panels.value.clipsChanged()
     }
 
     private fun coverKeys(view: View) {
@@ -185,7 +201,7 @@ class InputView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         measureChild(main, widthMeasureSpec, heightMeasureSpec)
         setMeasuredDimension(main.measuredWidth, main.measuredHeight)
-        measureChild(forgetBar, widthMeasureSpec, heightMeasureSpec)
+        measureChild(askBar, widthMeasureSpec, heightMeasureSpec)
         for (view in covers) {
             view.measure(
                 MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
@@ -201,6 +217,7 @@ class InputView(
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (expand.visibility == VISIBLE) expand.logAsKey("EXPAND")
+        if (dropSuggestions.visibility == VISIBLE) dropSuggestions.logAsKey("NO_SUGGESTIONS")
         if (strip.visibility == VISIBLE) bothHands.logAsKey("FULL_WIDTH")
     }
 
@@ -230,7 +247,7 @@ class InputView(
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
         barRow.setPadding(left, 0, right, 0)
         for (view in covers) view.setPadding(left, 0, right, systemInsets.bottom + look.bottom)
-        forgetBar.setPadding(left, 0, right, 0)
+        askBar.setPadding(left, 0, right, 0)
         keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
         strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
         val gravity = if (side == OneHanded.RIGHT) Gravity.LEFT else Gravity.RIGHT
@@ -263,9 +280,42 @@ internal fun sideButtons(context: Context, look: Look, feedback: Feedback, onBac
     val collapse = panelButton(context, look, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
     collapse.rotation = 180f
     addView(collapse, look.barHeight, look.barHeight)
-    addView(panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback, KeyAction.BACKSPACE, onBackspace), look.barHeight, look.barHeight)
+    val backspace = panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback) {}
+    backspace.actsWhileHeld({ feedback.press(it, KeyAction.BACKSPACE) }, onBackspace)
+    addView(backspace, look.barHeight, look.barHeight)
     // Not from the button itself: it is turned round, and with it what it takes for its corner
     addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (isShown) logAsKey("KEYS", y = look.barHeight / 2) }
+}
+
+/** Acts at once, and again and again for as long as it is held, like Backspace on the keys. A screen reader makes it act once. */
+@SuppressLint("ClickableViewAccessibility") // the listener for clicks does the same
+internal fun View.actsWhileHeld(onPress: (View) -> Unit, action: () -> Unit) {
+    val again = object : Runnable {
+        override fun run() {
+            if (!isPressed || !isShown) return
+            action()
+            postDelayed(this, KeyboardView.REPEAT_INTERVAL_MS)
+        }
+    }
+    setOnClickListener {
+        onPress(it)
+        action()
+    }
+    setOnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                isPressed = true
+                onPress(this)
+                action()
+                postDelayed(again, KeyboardView.REPEAT_DELAY_MS)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                isPressed = false
+                removeCallbacks(again)
+            }
+        }
+        true
+    }
 }
 
 internal fun Context.selectableBackground() =

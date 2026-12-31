@@ -48,7 +48,10 @@ import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Feedback
+import com.eggfine.fanstype.keyboard.EditAction
 import com.eggfine.fanstype.keyboard.InputView
+import com.eggfine.fanstype.keyboard.PanelListener
+import com.eggfine.fanstype.keyboard.Picks
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -242,6 +245,14 @@ internal fun KeyboardPreview(
 
 private val SAMPLE = listOf("你好", "👋", "拟好", "你", "尼", "泥", "逆", "拟")
 
+/** None of them can be opened in a picture of the keyboard. */
+private object NoPanels : PanelListener {
+    override fun onPick(picks: Picks, text: String) = Unit
+    override fun onPaste(text: String) = Unit
+    override fun onEdit(action: EditAction, selects: Boolean) = Unit
+    override fun onAddPhrase() = Unit
+}
+
 private class PreviewFrame(context: Context) : FrameLayout(context) {
     private var shown: List<Any?>? = null
 
@@ -261,8 +272,8 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
             shown = wanted
             val look = if (isDark == null) Look(context, design) else Look(context, design, isDark)
             val input = InputView(
-                context, look, preferences, onSelect = {}, onMore = { _, _ -> emptyList() }, isLearned = { false }, onForget = {}, onBackspace = {},
-                onOneHanded = {}, onEmoji = {}, onClip = {}, onTool = {}, Feedback(context, preferences, design),
+                context, look, preferences, onSelect = {}, onMore = { _, _ -> emptyList() }, isLearned = { false }, onForget = {},
+                onDropSuggestions = {}, onBackspace = {}, onOneHanded = {}, NoPanels, onTool = {}, Feedback(context, preferences, design),
             )
             input.keyboard.chinese = !board.isPad
             input.keyboard.showPage(board)

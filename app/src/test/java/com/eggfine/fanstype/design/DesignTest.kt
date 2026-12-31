@@ -97,6 +97,11 @@ class DesignTest {
     fun theUsualButtonsComeBackOnlyWhereTheUserHasChosenNone() {
         assertEquals("stored before there were any", Design().tools, read("""{"format":"fanstype-design","version":1,"tools":[]}""").tools)
         assertEquals(emptyList<Key>(), read(Design(tools = emptyList()).toJson().toString()).tools)
+        // Version 2 stored the usual ones as well, so whoever had changed only a colour would never get the new ones
+        val old = """"tools":[{"action":"EMOJI"},{"action":"CLIPBOARD"}]"""
+        assertEquals(Design().tools, read("""{"format":"fanstype-design","version":2,$old}""").tools)
+        assertEquals("chosen since", listOf(KeyAction.EMOJI, KeyAction.CLIPBOARD), read("""{"format":"fanstype-design","version":3,$old}""").tools.map { it.action })
+        assertFalse("the usual ones are not stored", Design().toJson().has("tools"))
     }
 
     @Test

@@ -270,6 +270,8 @@ internal fun FeelPage(settings: SettingsState, onBack: () -> Unit) = SettingsPag
         preferences.vibrate = true
         preferences.sound = false
         preferences.enlarge = true
+        preferences.swipeUp = true
+        preferences.swipeToClear = true
         settings.change(
             listOf(Amount.VIBRATION, Amount.VOLUME, Amount.HOLD_DELAY, Amount.SLIDE_STEP).fold(settings.design) { design, amount -> design.with(amount, null) },
         )
@@ -287,6 +289,11 @@ internal fun FeelPage(settings: SettingsState, onBack: () -> Unit) = SettingsPag
     Group {
         val preferences = settings.current
         SwitchPreference(preferences.enlarge, { preferences.enlarge = it }, stringResource(R.string.enlarge))
+        SwitchPreference(preferences.swipeUp, { preferences.swipeUp = it }, stringResource(R.string.swipe_up), summary = stringResource(R.string.swipe_up_hint))
+        SwitchPreference(
+            preferences.swipeToClear, { preferences.swipeToClear = it }, stringResource(R.string.swipe_to_clear),
+            summary = stringResource(R.string.swipe_to_clear_hint),
+        )
         AmountRow(settings, Amount.HOLD_DELAY, R.string.hold_delay, " ms", R.string.as_system)
         AmountRow(settings, Amount.SLIDE_STEP, R.string.slide_step, "")
     }

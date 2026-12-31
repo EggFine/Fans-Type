@@ -10,6 +10,8 @@ import com.eggfine.fanstype.engine.FuzzyPinyin
 import com.eggfine.fanstype.engine.Phrase
 import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 import org.json.JSONObject
 
 /** Where the keys go when one hand has to reach them all. */
@@ -39,6 +41,21 @@ class Preferences(context: Context) {
         get() = store.getBoolean("traditional", false)
         set(on) = store.edit().putBoolean("traditional", on).apply()
 
+    /** Whether to offer the next word, and what a sum comes to. */
+    var suggests: Boolean
+        get() = store.getBoolean("suggest", true)
+        set(on) = store.edit().putBoolean("suggest", on).apply()
+
+    /** Whether sliding up on a key types the sign in its corner. */
+    var swipeUp: Boolean
+        get() = store.getBoolean("swipe_up", true)
+        set(on) = store.edit().putBoolean("swipe_up", on).apply()
+
+    /** Whether sliding from Backspace to the left clears the text. */
+    var swipeToClear: Boolean
+        get() = store.getBoolean("swipe_to_clear", true)
+        set(on) = store.edit().putBoolean("swipe_to_clear", on).apply()
+
     var oneHanded: OneHanded
         get() = store.getString("one_handed", null).let { name -> OneHanded.entries.find { it.name == name } } ?: OneHanded.OFF
         set(side) = store.edit().putString("one_handed", side.name).apply()
@@ -47,6 +64,16 @@ class Preferences(context: Context) {
     var recentEmoji: List<String>
         get() = store.getString("recent_emoji", null)?.split(' ').orEmpty()
         set(emoji) = store.edit().putString("recent_emoji", emoji.take(RECENT_EMOJI).joinToString(" ")).apply()
+
+    var recentKaomoji by recent("recent_kaomoji")
+    var recentSigns by recent("recent_signs")
+
+    /** One in each line, as there may be spaces in them. The latest first. */
+    private fun recent(key: String) = object : ReadWriteProperty<Preferences, List<String>> {
+        override fun getValue(thisRef: Preferences, property: KProperty<*>) = store.getString(key, null)?.split('\n').orEmpty()
+        override fun setValue(thisRef: Preferences, property: KProperty<*>, value: List<String>) =
+            store.edit().putString(key, value.take(RECENT_EMOJI).joinToString("\n")).apply()
+    }
 
     /** Whether to keep what the user copies. Off until they ask for it, as that can be anything. Turning it off deletes the [clips]. */
     var keepsClips: Boolean

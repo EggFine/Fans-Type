@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.settings
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -34,9 +35,13 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 class SettingsActivity : ComponentActivity() {
     private val setup by lazy { Setup(this) }
 
+    /** The page that the keyboard asks for, until it is shown. */
+    private var wanted by mutableStateOf<Page?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = Preferences(this)
+        if (savedInstanceState == null) wanted = pageOf(intent)
         setContent {
             val isDark = isSystemInDarkTheme()
             LaunchedEffect(isDark) {
@@ -44,17 +49,29 @@ class SettingsActivity : ComponentActivity() {
                 enableEdgeToEdge(bars, bars)
             }
             MiuixTheme(remember { ThemeController(ColorSchemeMode.System) }) {
-                Pages(rememberSettings(preferences), setup)
+                Pages(rememberSettings(preferences), setup, wanted, onShown = { wanted = null })
             }
         }
         // While the user is still reading, so that Chinese works from the first word on
         if (savedInstanceState == null) thread { runCatching { RimeEngine.prepare(applicationContext) } }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        wanted = pageOf(intent)
+    }
+
+    private fun pageOf(intent: Intent) = Page.entries.find { it.name == intent.getStringExtra(PAGE) }
+
     /** The keyboard picker is a dialog: closing it returns the focus without resuming the activity. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) setup.check()
+    }
+
+    companion object {
+        /** The name of a [Page] to begin with. */
+        const val PAGE = "page"
     }
 }
 
@@ -62,8 +79,12 @@ enum class Page { HOME, COLORS, SIZES, KEYS, TOOLS, FEEL, FUZZY, PHRASES, LICENS
 
 /** The pages lie one level below the first one. */
 @Composable
-internal fun Pages(settings: SettingsState, setup: Setup) {
-    var page by rememberSaveable { mutableStateOf(Page.HOME) }
+internal fun Pages(settings: SettingsState, setup: Setup, wanted: Page? = null, onShown: () -> Unit = {}) {
+    var page by rememberSaveable { mutableStateOf(wanted ?: Page.HOME) }
+    LaunchedEffect(wanted) {
+        page = wanted ?: return@LaunchedEffect
+        onShown()
+    }
     val states = rememberSaveableStateHolder()
     BackHandler(page != Page.HOME) { page = Page.HOME }
     AnimatedContent(

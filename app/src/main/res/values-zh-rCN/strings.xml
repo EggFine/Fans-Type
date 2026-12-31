@@ -15,6 +15,12 @@
     <string name="forget_question">不再记住「%1$s」？</string>
     <string name="forget">忘掉</string>
     <string name="keep">保留</string>
+    <string name="clear_text">清空</string>
+    <plurals name="cleared">
+        <item quantity="other">已清空 %d 字</item>
+    </plurals>
+    <string name="restore">恢复</string>
+    <string name="close">关闭</string>
     <string name="spelling">拼音输入方式</string>
     <string name="spelling_full">全拼</string>
     <string name="spelling_nine">九键</string>
@@ -31,6 +37,9 @@
     <string name="parts_hint">不会读的字可以拆开打：先打 u，再打每个部件的拼音，例如 uniuniuniu 找到「犇」。</string>
     <string name="fuzzy">模糊音</string>
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
+    <string name="suggestions">联想</string>
+    <string name="suggestions_summary">提示接下来的词、英文单词、刚复制的内容，打「今天」提示日期，打「12*3=」提示结果</string>
+    <string name="drop_suggestions">收起联想</string>
     <string name="phrases">短语缩写</string>
     <string name="phrases_summary">打几个字母就出整句，如邮箱、地址</string>
     <string name="phrases_intro">输入中文时打出缩写，短语会排在候选词第一个。短语只存在这部手机上，导出方案时不会带上。</string>
@@ -63,7 +72,7 @@
     <string name="vibrate">按键震动</string>
     <string name="sound">按键声音</string>
     <string name="enlarge">按下时放大显示按键</string>
-    <string name="slide_hint">按住空格左右滑动，可以移动光标。</string>
+    <string name="slide_hint">按住空格左右滑动，可以移动光标；在按键上往上滑，打出角上的符号；从退格键往左滑，清空文字。</string>
     <string name="letters_only">这个输入框不能输入中文</string>
     <string name="action_go">前往</string>
     <string name="action_search">搜索</string>
@@ -113,7 +122,7 @@
     <string name="layout">按键布局</string>
     <string name="layout_summary">每个键都能改、移动、增加、删除</string>
     <string name="tools">候选栏按钮</string>
-    <string name="tools_summary">没有候选词时显示，如表情、剪贴板、移动光标、常用语</string>
+    <string name="tools_summary">没有候选词时显示，如表情、符号、剪贴板、编辑、自己的短语</string>
     <string name="feel">震动与手感</string>
     <string name="feel_summary">震动强度、声音大小、长按时间</string>
     <string name="share">我的方案</string>
@@ -188,6 +197,10 @@
     <string name="vibration">震动强度</string>
     <string name="volume">声音大小</string>
     <string name="as_system">跟随系统</string>
+    <string name="swipe_up">按键上滑打出角上的符号</string>
+    <string name="swipe_up_hint">例如在 Q 键上往上滑，就打出 1。松手前滑回来，还是打字母。</string>
+    <string name="swipe_to_clear">退格键左滑清空文字</string>
+    <string name="swipe_to_clear_hint">清空光标前的所有文字。清空后马上点「恢复」，可以放回来。</string>
     <string name="hold_delay">长按多久出符号</string>
     <string name="slide_step">滑动多远移动一格光标</string>
     <string name="numbers">数字</string>
@@ -244,5 +257,44 @@
     <string name="clips_turn_off">关闭剪贴板历史？</string>
     <string name="clips_turn_off_warning">已保存的文字会全部删除，包括固定的。</string>
     <string name="pin">固定</string>
+    <string name="key_signs">符号</string>
+    <string name="key_editing">编辑</string>
+    <string name="key_phrases">常用语</string>
+    <string name="kaomoji">颜文字</string>
+    <string name="all_signs">全部符号</string>
+    <string name="editing">移动光标和编辑文字</string>
+    <string name="cursor_up">光标上移</string>
+    <string name="cursor_down">光标下移</string>
+    <string name="edit_line_start">行首</string>
+    <string name="edit_line_end">行尾</string>
+    <string name="edit_text_start">文首</string>
+    <string name="edit_text_end">文尾</string>
+    <string name="edit_select">选择</string>
+    <string name="edit_redo">重做</string>
+    <string name="face_happy">开心</string>
+    <string name="face_love">喜欢</string>
+    <string name="face_sad">难过</string>
+    <string name="face_angry">生气</string>
+    <string name="face_surprised">惊讶</string>
+    <string name="face_speechless">无奈</string>
+    <string name="face_greeting">打招呼</string>
+    <string name="face_animals">动物</string>
+    <string name="signs_chinese">中文</string>
+    <string name="signs_english">英文</string>
+    <string name="signs_maths">数学</string>
+    <string name="signs_units">单位</string>
+    <string name="signs_numbers">序号</string>
+    <string name="signs_arrows">箭头</string>
+    <string name="signs_shapes">图形</string>
+    <string name="signs_greek">希腊</string>
+    <string name="signs_russian">俄文</string>
+    <string name="signs_japanese">日文</string>
+    <string name="signs_pinyin">拼音</string>
+    <string name="signs_bopomofo">注音</string>
+    <string name="signs_frames">框线</string>
+    <string name="signs_radicals">部首</string>
+    <string name="phrases_none">把常用的地址、号码或句子存成短语，在这里点一下就能输入。</string>
+    <string name="phrases_locked">解锁手机后才能看到常用语</string>
+    <string name="recent">最近</string>
     <string name="unpin">取消固定</string>
 </resources>

@@ -16,7 +16,7 @@ private const val FORMAT = "fanstype-design"
 
 internal fun Design.toJson(): JSONObject = JSONObject().apply {
     put("format", FORMAT)
-    put("version", 2)
+    put("version", 3)
     put("mode", mode.name)
     put("light", light.toJson())
     put("dark", dark.toJson())
@@ -24,7 +24,8 @@ internal fun Design.toJson(): JSONObject = JSONObject().apply {
     putOpt("picture", picture)
     putOpt("font", font)
     for (board in Board.entries) if (rows(board) != board.usual.rows) put(board.id, rows(board).toJson())
-    put("tools", JSONArray(tools.map(Key::toJson)))
+    // Like the usual keys, so that there can be better ones after an update
+    if (tools != Design().tools) put("tools", JSONArray(tools.map(Key::toJson)))
 }
 
 /** @throws JSONException when this is no design at all. Parts that make no sense are left at their defaults. */
@@ -45,10 +46,15 @@ internal fun designOf(json: JSONObject): Design {
     return design
 }
 
-/** In version 1 there were none until the user chose some, so an empty list is no choice there. */
+/**
+ * In version 1 there were none until the user chose some, so an empty list is no choice there. Version 2 also stored the
+ * usual ones, which were those for emoji and the clipboard.
+ */
 private fun toolsOf(json: JSONObject): List<Key>? {
     val tools = keysOf(json.optJSONArray("tools") ?: return null, Design.MAX_TOOLS).filter { it.action == KeyAction.TEXT || nameOf(it.action) != null }
-    return tools.takeUnless { it.isEmpty() && json.optInt("version") < 2 }
+    val version = json.optInt("version")
+    val isNoChoice = tools.isEmpty() && version < 2 || tools.map { it.action } == listOf(KeyAction.EMOJI, KeyAction.CLIPBOARD) && version < 3
+    return tools.takeUnless { isNoChoice }
 }
 
 /** What the rows of a page are stored under. */

@@ -65,6 +65,7 @@ for name in STPhrases STCharacters TWVariants; do
   build/host/opencc/src/tools/opencc_dict --from text --to ocd2 \
     --input "src/librime/deps/opencc/data/dictionary/$name.txt" --output "$rime/opencc/$name.ocd2" > /dev/null
 done
+./next_words.sh src/rime-ice/cn_dicts/base.dict.yaml "$out/assets/next_words.txt"
 mkdir -p "$out/assets/licenses"
 cp src/rime-ice/LICENSE "$out/assets/licenses/rime-ice.txt"
 cp src/rime-ice/LICENSE "$out/assets/licenses/rime-radical-pinyin.txt" # the parts of the characters, under GPL-3.0 as well
