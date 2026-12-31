@@ -220,6 +220,9 @@ enum class Board(val usual: KeyboardLayout) {
 
     /** Whether the page is there both for Chinese and for English, with other signs for each. */
     val hasBothLanguages get() = this == LETTERS || this == SYMBOLS
+
+    /** Also with a row of digits above them, which has a switch of its own. The usual symbols begin with the same row. */
+    fun isUsual(rows: List<List<Key>>) = rows == usual.rows || rows == listOf(KeyboardLayout.DIGITS) + usual.rows
 }
 
 /** The key under a touch. Gaps and the edges beside a short row belong to the nearest key, so no touch is lost. */
