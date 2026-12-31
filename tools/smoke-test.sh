@@ -533,10 +533,11 @@ adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.
 sleep 3 # the page starts again, scrolled away from the field
 wait_for "the keyboard above the gesture line" back_to_field
 sleep 1; shot gestures
-# Plain Android puts its own there. Where it is told to leave that to the navigation bar, as some phones do, the space is ours.
+# Plain Android puts its own there. HyperOS does not, and says in a setting of its own that it uses gestures: then the space is ours.
 if ! key_known FOOT RIGHT && [[ $(adb root) != *cannot* ]]; then
   adb wait-for-device
   adb shell setprop persist.sys.ime.can_render_gestural_nav_buttons false
+  adb shell settings put global force_fsg_nav_bar 1
   adb shell am force-stop com.eggfine.fanstype
   adb logcat -c
   adb shell am start -W -n "$activity" > /dev/null
