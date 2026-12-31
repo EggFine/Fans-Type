@@ -48,4 +48,12 @@
     <string name="switch_language">切换中英文</string>
     <string name="chinese">当前中文</string>
     <string name="english">当前英文</string>
+    <string name="key_select_all">全选</string>
+    <string name="key_copy">复制</string>
+    <string name="key_cut">剪切</string>
+    <string name="key_paste">粘贴</string>
+    <string name="key_undo">撤销</string>
+    <string name="key_hide">收起</string>
+    <string name="key_one_handed">单手</string>
+    <string name="key_settings">设置</string>
 </resources>

@@ -2,9 +2,15 @@ package com.eggfine.fanstype.keyboard
 
 import kotlin.math.abs
 
-enum class KeyAction { TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME, SWITCH_LANGUAGE }
+enum class KeyAction {
+    TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME, SWITCH_LANGUAGE,
+
+    // Not on the usual keyboard, for those who add keys of their own
+    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS,
+}
 
 /**
+ * @property label what the key types, and what it shows as far as it has no picture or name
  * @property weight width in units of one letter key; a full row is [KeyboardLayout.COLUMNS] units wide.
  * @property held what a long press offers, typed exactly as shown. The first is also shown in the corner of the key.
  * @property heldInChinese the same while the keys type Chinese
@@ -20,15 +26,16 @@ data class Key(
 data class PlacedKey(val key: Key, val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 /** @property firstId what a screen reader knows the first key by. Never the same for two layouts, as it remembers the keys. */
-class KeyboardLayout(internal val firstId: Int, private val rows: List<List<Key>>) {
+class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
     val rowCount get() = rows.size
 
-    /** Fills the area row by row. Rows narrower than the keyboard are centred. */
+    /** Fills the area row by row. Rows narrower than the keyboard are centred; in one with too many keys all get narrower. */
     fun place(width: Float, height: Float): List<PlacedKey> {
-        val unit = width / COLUMNS
         val rowHeight = height / rows.size
         return rows.flatMapIndexed { row, keys ->
-            var x = (width - keys.sumOf { it.weight.toDouble() }.toFloat() * unit) / 2
+            val units = keys.sumOf { it.weight.toDouble() }.toFloat()
+            val unit = width / maxOf(COLUMNS.toFloat(), units)
+            var x = (width - units * unit) / 2
             keys.map { key ->
                 val left = x
                 x += key.weight * unit
@@ -76,6 +83,9 @@ class KeyboardLayout(internal val firstId: Int, private val rows: List<List<Key>
             text(".").single(),
             Key(KeyAction.ENTER, "⏎", 1.5f),
         )
+
+        /** The digits as keys of their own, for a row above the letters. */
+        val DIGITS = text("1234567890").map { it.copy(held = emptyList(), heldInChinese = emptyList()) }
 
         val Letters = KeyboardLayout(
             firstId = 0,

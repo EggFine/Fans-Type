@@ -40,4 +40,5 @@ android {
 dependencies {
     implementation(project(":engine"))
     testImplementation(libs.junit)
+    testImplementation(libs.json) // Android's own does nothing in unit tests
 }

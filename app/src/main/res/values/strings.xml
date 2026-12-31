@@ -49,4 +49,14 @@
     <string name="switch_language">Switch between Chinese and English</string>
     <string name="chinese">Chinese</string>
     <string name="english">English</string>
+    <string name="key_left" translatable="false">←</string>
+    <string name="key_right" translatable="false">→</string>
+    <string name="key_select_all">All</string>
+    <string name="key_copy">Copy</string>
+    <string name="key_cut">Cut</string>
+    <string name="key_paste">Paste</string>
+    <string name="key_undo">Undo</string>
+    <string name="key_hide">Hide</string>
+    <string name="key_one_handed">One hand</string>
+    <string name="key_settings">Settings</string>
 </resources>

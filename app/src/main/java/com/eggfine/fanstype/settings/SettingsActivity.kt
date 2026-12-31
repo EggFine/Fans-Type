@@ -64,7 +64,7 @@ class SettingsActivity : Activity() {
             sides.setOnCheckedChangeListener { _, button -> buttons[button]?.let { preferences.oneHanded = it } }
         }
         showSide()
-        stopObserving = preferences.observe { isFuzzy -> if (!isFuzzy) showSide() } // the keyboard can change it as well
+        stopObserving = preferences.observe { if (it == Setting.OTHER) showSide() } // the keyboard can change it as well
 
         val fuzzy = findViewById<LinearLayout>(R.id.fuzzy)
         for (sound in FuzzyPinyin.entries) {

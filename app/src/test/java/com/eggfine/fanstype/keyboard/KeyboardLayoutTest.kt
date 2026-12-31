@@ -74,4 +74,12 @@ class KeyboardLayoutTest {
         val firstRow = KeyboardLayout.Letters.place(1000f, 400f).filter { it.top == 0f }
         assertEquals("1234567890", firstRow.joinToString("") { it.key.held.single() })
     }
+
+    @Test
+    fun aRowWithTooManyKeysStillFits() {
+        val rows = listOf(KeyboardLayout.DIGITS + KeyboardLayout.DIGITS, KeyboardLayout.DIGITS)
+        val keys = KeyboardLayout(0, rows).place(1000f, 400f).groupBy { it.top }.values.toList()
+        assertEquals(1000f, keys[0].last().right, 0.01f)
+        assertEquals("the other rows keep their size", 100f, keys[1].first().let { it.right - it.left }, 0.01f)
+    }
 }

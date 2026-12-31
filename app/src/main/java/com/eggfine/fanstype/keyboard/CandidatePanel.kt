@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.InputEngine
 import kotlin.math.ceil
 
@@ -20,6 +21,7 @@ import kotlin.math.ceil
 @SuppressLint("ViewConstructor") // Created in code by InputView only
 class CandidatePanel(
     context: Context,
+    private val look: Look,
     private val onSelect: (Int) -> Unit,
     /** As in [CandidateBar]. */
     private val onHold: (Int, String) -> Boolean,
@@ -34,13 +36,13 @@ class CandidatePanel(
     private var columns = 0
     private var columnWidth = 0f
 
-    private val textColor = context.getColor(R.color.keyboard_text)
-    private val firstColor = context.getColor(R.color.candidate_first)
-    private val rowHeight = resources.getDimensionPixelSize(R.dimen.candidate_bar_height)
+    private val rowHeight = look.barHeight
     private val minColumnWidth = resources.getDimensionPixelSize(R.dimen.candidate_column_width)
     private val cellPadding = resources.getDimensionPixelSize(R.dimen.candidate_panel_padding)
-    private val candidateSize = resources.getDimension(R.dimen.candidate_text_size)
-    private val paint = Paint().apply { textSize = candidateSize }
+    private val paint = Paint().apply {
+        textSize = look.candidateSize
+        typeface = look.font
+    }
 
     private val list = ListView(context).apply {
         divider = null
@@ -54,16 +56,14 @@ class CandidatePanel(
     }
 
     init {
-        setBackgroundColor(context.getColor(R.color.keyboard_background))
-        isClickable = true // touches must not reach the keys behind
         addView(list, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         val buttons = LinearLayout(context)
         buttons.orientation = VERTICAL
-        val collapse = panelButton(context, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
+        val collapse = panelButton(context, look, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
         collapse.rotation = 180f
         buttons.addView(collapse, rowHeight, rowHeight)
         val backspace =
-            panelButton(context, R.drawable.ic_backspace, R.string.backspace, feedback, KeyAction.BACKSPACE, onBackspace)
+            panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback, KeyAction.BACKSPACE, onBackspace)
         buttons.addView(backspace, rowHeight, rowHeight)
         addView(buttons, rowHeight, LayoutParams.MATCH_PARENT)
     }
@@ -137,14 +137,15 @@ class CandidatePanel(
                 gravity = Gravity.CENTER
                 isSingleLine = true
                 ellipsize = TextUtils.TruncateAt.END
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, candidateSize)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, look.candidateSize)
+                typeface = look.font
                 background = context.selectableBackground()
                 isHapticFeedbackEnabled = false // left to Feedback
                 row.addView(this, LayoutParams(0, LayoutParams.MATCH_PARENT))
             }
             val text = candidates[index]
             view.text = text
-            view.setTextColor(if (index == 0) firstColor else textColor)
+            view.setTextColor(if (index == 0) look.first else look.text)
             view.visibility = VISIBLE
             (view.layoutParams as LayoutParams).weight =
                 ceil((paint.measureText(text) + 2 * cellPadding) / columnWidth).coerceIn(1f, columns.toFloat())
