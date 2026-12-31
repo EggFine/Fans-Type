@@ -328,15 +328,19 @@ traditional_is() { find_field 'text="Traditional characters"' || { swipe_page 10
 adb shell input keyevent 4; sleep 1
 wait_for "the switch for traditional characters" traditional_is
 shot traditional-switch
+# Together with the spaces around letters and digits
+wait_for "the switch for spaces" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for traditional characters" back_to_field
 letters toufa; sleep 1; shot traditional; press SPACE
-expect "頭髮"
+swipe_up q; letters toufa; press SPACE
+expect "頭髮 1 頭髮"
 clear_field
 adb shell input keyevent 4; sleep 1
 wait_for "the switch for traditional characters again" traditional_is
+wait_for "the switch for spaces again" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for simplified characters" back_to_field
-letters toufa; press SPACE
-expect "头发"
+letters toufa; press SPACE; swipe_up q
+expect "头发1"
 clear_field
 echo "ok after ${SECONDS}s: traditional characters"
 
