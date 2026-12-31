@@ -51,7 +51,7 @@ class FansTypeService : InputMethodService(), Editor {
         showMode()
         val start = ++engineStarts
         engineStarter.execute {
-            val engine = runCatching { RimeEngine.open(applicationContext, preferences.fuzzy) }
+            val engine = runCatching { RimeEngine.open(applicationContext) { preferences.fuzzy } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
             mainExecutor.execute {

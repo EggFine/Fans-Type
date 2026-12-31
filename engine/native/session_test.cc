@@ -1,6 +1,7 @@
 // Types on the compiled dictionary. Usage: session_test <shared directory> <empty user directory>
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -105,7 +106,18 @@ int main(int, char* argv[]) {
   session.reset();
   session.reset(Session::Open(argv[1], argv[2], (1u << fuzzy.size()) - 1));
   Expect("all at once", Type(*session, "jintiantianqizhenbucuo").at(2), "今天天气真不错");
+  session->Clear();
+  Expect("lenggou for 能够 (n = l)", offers("lenggou", "能够"), "offered");
+  Expect("renggou for 能够 (r = l = n)", offers("renggou", "能够"), "missing");
+  Expect("zangsi for 展示 (two pairs in one syllable)", offers("zangsi", "展示"), "offered");
   session.reset();
   session.reset(Session::Open(argv[1], argv[2], 0));
   Expect("off again", offers("zongguo", "中国"), "missing");
+
+  // The prism cannot be written: a directory is in its place
+  session.reset();
+  const auto prism = std::filesystem::path(argv[2]) / "build" / "rime_ice.prism.bin";
+  std::filesystem::create_directories(prism);
+  session.reset(Session::Open(argv[1], argv[2], 1));
+  Expect("without a prism", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
 }
