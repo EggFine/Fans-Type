@@ -265,8 +265,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         // What was reported may be older than the last key, so ask where that is possible
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             connection.getSurroundingText(1, 1, 0)?.takeIf { it.offset >= 0 }?.let {
-                start = it.offset + it.selectionStart
-                end = it.offset + it.selectionEnd
+                val isBackwards = selectionStart > selectionEnd // here the lower one always comes first
+                start = it.offset + if (isBackwards) it.selectionEnd else it.selectionStart
+                end = it.offset + if (isBackwards) it.selectionStart else it.selectionEnd
             }
         }
         return if (start < 0 || end < 0) null else start to end
