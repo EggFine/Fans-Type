@@ -582,7 +582,8 @@ sleep 3 # the page starts again, scrolled away from the field
 wait_for "the keyboard above the gesture line" back_to_field
 sleep 1; shot gestures
 # Plain Android puts its own there. HyperOS does not, and says in a setting of its own that it uses gestures: then the space is ours.
-if ! key_known FOOT RIGHT && [[ $(adb root) != *cannot* ]]; then
+# Only up to Android 14 can plain Android be told to leave it free.
+if ! key_known FOOT RIGHT && [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -le 34 ] && [[ $(adb root) != *cannot* ]]; then
   adb wait-for-device
   adb shell setprop persist.sys.ime.can_render_gestural_nav_buttons false
   adb shell settings put global force_fsg_nav_bar 1
