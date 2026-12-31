@@ -64,5 +64,8 @@ enum class Spelling(val id: String, internal val schema: String, keys: String = 
         /** The keys that a word is typed with on nine keys, as the engine knows them. */
         internal fun nineKeysFor(letters: String) =
             letters.map { letter -> NINE.find { letter.uppercaseChar() in it }?.first() ?: letter }.joinToString("")
+
+        /** Whether what the engine shows on nine keys is nothing but whole syllables, without names of keys that are left over. */
+        internal fun isPinyin(shown: String) = shown.split(' ').all { part -> part.none(Char::isUpperCase) && part.any { it in "aeiouv" } }
     }
 }

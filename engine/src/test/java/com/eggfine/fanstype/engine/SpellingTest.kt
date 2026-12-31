@@ -29,5 +29,11 @@ class SpellingTest {
     }
 
     @Test
+    fun wholeSyllablesArePinyin() {
+        for (shown in listOf("ni hao", "lv cha", "an e")) assertTrue(shown, Spelling.isPinyin(shown))
+        for (shown in listOf("geJJM", "GPGMMD", "bo s s", "tianJP")) assertTrue(shown, !Spelling.isPinyin(shown))
+    }
+
+    @Test
     fun fullPinyinShowsNothing() = assertTrue(Spelling.FULL.sounds.isEmpty() && !Spelling.FULL.needsSemicolon)
 }
