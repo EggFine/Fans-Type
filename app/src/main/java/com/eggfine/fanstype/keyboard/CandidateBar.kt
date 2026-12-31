@@ -87,6 +87,7 @@ class CandidateBar(
                 feedback.press(it)
                 onSelect(index)
             }
+            cell.isHapticFeedbackEnabled = false // left to Feedback
             cell.setOnLongClickListener { onHold(index, cell.text.toString()) }
             // Spoken while typing, so that the user knows what the space bar will choose
             if (index == 0) cell.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE

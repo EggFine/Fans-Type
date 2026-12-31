@@ -41,7 +41,10 @@ class InputView(
 
     private val bar = CandidateBar(context, onSelect, ::askToForget, onMore, feedback)
     private val panel = CandidatePanel(context, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::collapse, feedback)
-    private val forgetBar = ForgetBar(context, feedback)
+    private val forgetBar = ForgetBar(context, feedback) { covered ->
+        val importance = if (covered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        for (view in listOf(barRow, panel)) view.importantForAccessibility = importance
+    }
     private val expand =
         panelButton(context, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
 
