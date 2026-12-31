@@ -528,16 +528,29 @@ expect "5你好"
 sleep 1; shot diy
 wait_for "a navigation bar in the new colour" navigation_bar_is dark
 
-# With gestures there are buttons beside the line below the keys, ours or, on some phones, the system's own, but never both
+# With gestures there are buttons beside the line below the keys, ours or the system's own, but never both
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural > /dev/null
-sleep 3; adb logcat -c
-wait_for "the keyboard above the gesture line" open_keyboard
+sleep 3 # the page starts again, scrolled away from the field
+wait_for "the keyboard above the gesture line" back_to_field
 sleep 1; shot gestures
-if key_known FOOT RIGHT; then
-  press FOOT RIGHT
-  wait_for "the clipboard from below the keys" key_known PAGE CLIPS
+# Plain Android puts its own there. Where it is told to leave that to the navigation bar, as some phones do, the space is ours.
+if ! key_known FOOT RIGHT && [[ $(adb root) != *cannot* ]]; then
+  adb wait-for-device
+  adb shell setprop persist.sys.ime.can_render_gestural_nav_buttons false
+  adb shell am force-stop com.eggfine.fanstype
+  adb logcat -c
+  adb shell am start -W -n "$activity" > /dev/null
+  wait_for "the keyboard with free space below it" reopen_keyboard
+  wait_for "our buttons below the keys" key_known FOOT RIGHT
   sleep 1; shot footer
-  press KEYS
+fi
+if key_known FOOT RIGHT; then
+  at=$(key_at FOOT RIGHT); adb logcat -c # the clipboard has been open before
+  # shellcheck disable=SC2086
+  adb shell input tap $at
+  wait_for "the clipboard from below the keys" key_known PAGE CLIPS
+  sleep 1; shot footer-clips
+  echo "ok after ${SECONDS}s: buttons below the keys"
 else
   echo "no buttons of our own below the keys: the system should show its own, see gestures.png"
 fi
