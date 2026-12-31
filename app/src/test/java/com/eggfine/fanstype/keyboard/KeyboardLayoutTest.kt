@@ -1,0 +1,45 @@
+package com.eggfine.fanstype.keyboard
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KeyboardLayoutTest {
+    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols)
+
+    @Test
+    fun rowsFitTheWidthWithoutOverlap() {
+        for (layout in layouts) {
+            for (row in layout.place(1000f, 400f).groupBy { it.top }.values) {
+                assertTrue(row.first().left >= -0.01f && row.last().right <= 1000.01f)
+                row.zipWithNext { a, b -> assertEquals(a.right, b.left, 0.01f) }
+            }
+        }
+    }
+
+    @Test
+    fun theCentreOfEveryKeyHitsThatKey() {
+        for (layout in layouts) {
+            val keys = layout.place(1000f, 400f)
+            for (key in keys) {
+                assertEquals(key, keys.keyAt((key.left + key.right) / 2, (key.top + key.bottom) / 2))
+            }
+        }
+    }
+
+    @Test
+    fun touchesBesideAShortRowOrOutsideTheKeysGoToTheNearestKey() {
+        val keys = KeyboardLayout.Letters.place(1000f, 400f)
+        assertEquals("a", keys.keyAt(1f, 150f)?.key?.label)
+        assertEquals("l", keys.keyAt(999f, 150f)?.key?.label)
+        assertEquals("q", keys.keyAt(1f, -5f)?.key?.label)
+        assertEquals(KeyAction.ENTER, keys.keyAt(999f, 450f)?.key?.action)
+    }
+
+    @Test
+    fun allLettersAreThere() {
+        val labels = KeyboardLayout.Letters.place(1000f, 400f)
+            .filter { it.key.action == KeyAction.TEXT }.map { it.key.label }
+        assertTrue(labels.containsAll(('a'..'z').map { it.toString() }))
+    }
+}

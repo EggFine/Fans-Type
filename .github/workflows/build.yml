@@ -1,0 +1,92 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --stacktrace
+      # The storage for artifacts is shared by the whole account. When it is full, the checks above still count.
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: FansType-debug
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  # Types on the real keyboard in an emulator. Runs beside the build job instead of after it to finish sooner.
+  emulator:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew assembleDebug
+      - name: Make room for the emulator's 7 GB data partition
+        run: |
+          sudo rm -rf "$ANDROID_HOME/ndk" /usr/share/dotnet
+          df -h "$HOME"
+      - name: Allow the runner to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: Nexus 4 # a small screen: the runner has no GPU
+          cores: 2
+          ram-size: 4096M
+          emulator-boot-timeout: 180
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: timeout 240 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
+      - uses: actions/upload-artifact@v7
+        id: upload
+        if: always()
+        continue-on-error: true
+        with:
+          name: smoke-test-${{ matrix.api }}
+          path: smoke-test
+          retention-days: 14
+      # Restore one with: base64 -d
+      - name: Print the screenshots when they could not be uploaded
+        if: always() && steps.upload.outcome == 'failure'
+        run: |
+          for file in smoke-test/*.png; do
+            echo "::group::$file"
+            base64 "$file"
+            echo "::endgroup::"
+          done

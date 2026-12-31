@@ -1,0 +1,7 @@
+<resources>
+    <dimen name="keyboard_row_height">54dp</dimen>
+    <dimen name="keyboard_key_gap">3dp</dimen>
+    <dimen name="keyboard_key_radius">8dp</dimen>
+    <dimen name="keyboard_letter_size">22dp</dimen>
+    <dimen name="keyboard_label_size">15dp</dimen>
+</resources>
