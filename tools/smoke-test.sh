@@ -536,7 +536,7 @@ wait_for "a navigation bar in the new colour" navigation_bar_is dark
 # Whether the last row is above the bar with the navigation buttons. That has none where the first key would be.
 last_row_is_free() {
   local x y empty=1
-  screen || return 1
+  wait_for "a screenshot" screen
   x=$(($(key_at SYMBOLS | cut -d' ' -f1) / 3)) y=$((height - 24 * $(adb shell wm density | grep -o '[0-9]*' | tail -1) / 160))
   [ "$(pixel 1 "$y")" = "$(pixel "$x" "$y")" ] || empty=0
   rm "$raw"; [ $empty = 1 ]
