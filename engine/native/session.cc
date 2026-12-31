@@ -5,36 +5,45 @@
 #include <rime/dict/prism.h>
 #include <rime/dict/table.h>
 
+#include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <iterator>
 
 namespace {
 constexpr int kNoKey = 0xffffff;  // XK_VoidSymbol
+constexpr std::uintmax_t kPrismSpace = 4 << 20;  // far more than a prism takes
 
-// What to add to the spelling rules for sounds that count as the same. "fuzz" ranks these below what was really typed.
-// In the order of FuzzyPinyin in RimeEngine.kt.
+// What to add to the spelling rules for sounds that count as the same, in the order of FuzzyPinyin in RimeEngine.kt.
+// "fuzz" halves the weight of a match, so between two words that are about as common the one really typed comes first.
+// Each rule also applies to what the rules before it have added. All rules of the first column therefore come before
+// those of the second: otherwise n = l and r = l together would make r = n.
 constexpr const char* kFuzzy[][2] = {
-    {"fuzz/^([zcs])h/$1/", "fuzz/^([zcs])([^h])/$1h$2/"},
-    {"fuzz/^n/l/", "fuzz/^l/n/"},
-    {"fuzz/^f/h/", "fuzz/^h/f/"},
-    {"fuzz/^r/l/", "fuzz/^l/r/"},
-    {"fuzz/ang$/an/", "fuzz/an$/ang/"},
-    {"fuzz/eng$/en/", "fuzz/en$/eng/"},
-    {"fuzz/ing$/in/", "fuzz/in$/ing/"},
+    {"fuzz/^([zcs])([^h])/$1h$2/", "fuzz/^([zcs])h/$1/"},
+    {"fuzz/^l/n/", "fuzz/^n/l/"},
+    {"fuzz/^h/f/", "fuzz/^f/h/"},
+    {"fuzz/^l/r/", "fuzz/^r/l/"},
+    {"fuzz/an$/ang/", "fuzz/ang$/an/"},
+    {"fuzz/en$/eng/", "fuzz/eng$/en/"},
+    {"fuzz/in$/ing/", "fuzz/ing$/in/"},
 };
 
 // The rules are compiled into the prism, a small index from spellings to the syllables of the dictionary. librime
 // prefers one in the user directory over the one that comes with the dictionary. Written anew at every start, so that it
 // always belongs to the dictionary it is used with: that takes 25 to 50 ms on a computer.
+// Throws when a file cannot be read or written.
 bool BuildPrism(const std::filesystem::path& shared_build, const std::filesystem::path& file, unsigned fuzzy) {
+  // The file is written through a memory mapping, where running out of space is a signal that ends the process
+  if (std::filesystem::space(file.parent_path()).available < kPrismSpace) return false;
   rime::Config schema;
   if (!schema.LoadFromFile(rime::path(shared_build / "fanstype.schema.yaml"))) return false;
   auto rules = schema.GetList("speller/algebra");
   if (!rules) return false;
   size_t position = 0;  // before the abbreviations, so that these also cover the added spellings
-  for (size_t i = 0; i < std::size(kFuzzy); i++) {
-    if (!(fuzzy >> i & 1)) continue;
-    for (const char* rule : kFuzzy[i]) rules->Insert(position++, rime::New<rime::ConfigValue>(rule));
+  for (size_t column = 0; column < 2; column++) {
+    for (size_t i = 0; i < std::size(kFuzzy); i++) {
+      if (fuzzy >> i & 1) rules->Insert(position++, rime::New<rime::ConfigValue>(kFuzzy[i][column]));
+    }
   }
   rime::Projection projection;
   rime::Table table(rime::path(shared_build / "rime_ice.table.bin"));
@@ -56,10 +65,13 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, unsigned fu
   const auto prism = std::filesystem::path(user_dir) / "build" / "rime_ice.prism.bin";
   std::error_code ignored;
   std::filesystem::create_directories(prism.parent_path(), ignored);
-  // Without the prism, for example when the storage is full, everything but the fuzzy sounds still works
-  if (!fuzzy || !BuildPrism(std::filesystem::path(shared_dir) / "build", prism, fuzzy)) {
-    std::filesystem::remove(prism, ignored);
+  bool built = false;
+  try {
+    built = fuzzy && BuildPrism(std::filesystem::path(shared_dir) / "build", prism, fuzzy);
+  } catch (const std::exception&) {
+    // Without the prism, for example when the storage is full, everything but the fuzzy sounds still works
   }
+  if (!built) std::filesystem::remove(prism, ignored);
 
   RimeApi* api = rime_get_api();
   RIME_STRUCT(RimeTraits, traits);

@@ -137,8 +137,10 @@ wait_for "the switch for fuzzy sounds" turn_on_fuzzy
 shot fuzzy
 swipe_page 400 1100; swipe_page 400 1100
 wait_for "the keyboard after the settings" open_keyboard
-letters zongguo; sleep 1; press SPACE
-expect "中国"
+# The engine starts again when the switch changes; until then letters are typed as they are
+fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
+wait_for "zongguo to become 中国" fuzzy_works
+echo "ok after ${SECONDS}s: fuzzy sounds"
 clear_field
 
 # A chosen word moves to the front and is remembered by a new process

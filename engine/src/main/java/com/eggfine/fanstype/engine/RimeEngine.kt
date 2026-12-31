@@ -80,11 +80,13 @@ class RimeEngine private constructor(private val handle: Long, private val fuzzy
         /**
          * The engine of this process. Slow the first time, and slower after an update, when the dictionary is copied out
          * of the app: librime maps it into memory from a file. Not for the main thread.
-         * Asking for other [fuzzy] sounds than before closes the previous engine, which must not be used any more.
+         * Asking for other [fuzzySounds] than before closes the previous engine, which must not be used any more.
+         * They are asked for only when it is this call's turn, so that a delayed one cannot bring back an old choice.
          * @throws IOException when the dictionary cannot be copied or read
          */
         @Synchronized
-        fun open(context: Context, fuzzy: Set<FuzzyPinyin>): RimeEngine {
+        fun open(context: Context, fuzzySounds: () -> Set<FuzzyPinyin>): RimeEngine {
+            val fuzzy = fuzzySounds()
             opened?.let {
                 if (it.fuzzy == fuzzy) return it
                 opened = null

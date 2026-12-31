@@ -18,7 +18,12 @@ jbyteArray Bytes(JNIEnv* env, const std::string& text) {
 jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir, jint fuzzy) {
   const char* shared = env->GetStringUTFChars(shared_dir, nullptr);
   const char* user = env->GetStringUTFChars(user_dir, nullptr);
-  Session* session = Session::Open(shared, user, static_cast<unsigned>(fuzzy));
+  Session* session = nullptr;
+  try {
+    session = Session::Open(shared, user, static_cast<unsigned>(fuzzy));
+  } catch (...) {
+    // Nothing may be thrown into Java. A damaged dictionary counts as one that cannot be loaded, and is copied again
+  }
   env->ReleaseStringUTFChars(shared_dir, shared);
   env->ReleaseStringUTFChars(user_dir, user);
   return reinterpret_cast<jlong>(session);
