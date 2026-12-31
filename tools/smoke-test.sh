@@ -346,7 +346,8 @@ phrase_kept() {
 }
 wait_for "the phrase in the list" phrase_kept
 wait_for "the first page after the phrases" to_first_page
-back_to_field() { to_first_page || return 1; swipe_page 500 1100; find_field && open_keyboard; }
+# The steps to turn the keyboard on may still stand above the field, and push it off the screen.
+back_to_field() { to_first_page || return 1; swipe_page 500 1100; { reach || reach || reach; } && open_keyboard; }
 wait_for "the keyboard after the settings" back_to_field
 # The engine starts again when the switch changes; until then letters are typed as they are
 fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
