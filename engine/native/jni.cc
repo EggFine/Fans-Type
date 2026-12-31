@@ -1,0 +1,56 @@
+#include <jni.h>
+
+#include "session.h"
+
+// Text crosses as UTF-8 bytes: JNI's own strings cannot hold emoji and rare characters as librime writes them.
+
+namespace {
+Session* From(jlong handle) { return reinterpret_cast<Session*>(handle); }
+
+jbyteArray Bytes(JNIEnv* env, const std::string& text) {
+  jbyteArray array = env->NewByteArray(static_cast<jsize>(text.size()));
+  if (array) {
+    env->SetByteArrayRegion(array, 0, static_cast<jsize>(text.size()), reinterpret_cast<const jbyte*>(text.data()));
+  }
+  return array;
+}
+
+jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir) {
+  const char* shared = env->GetStringUTFChars(shared_dir, nullptr);
+  const char* user = env->GetStringUTFChars(user_dir, nullptr);
+  Session* session = Session::Open(shared, user);
+  env->ReleaseStringUTFChars(shared_dir, shared);
+  env->ReleaseStringUTFChars(user_dir, user);
+  return reinterpret_cast<jlong>(session);
+}
+jboolean Process(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)->Process(key); }
+void Select(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Select(index); }
+void Commit(JNIEnv*, jclass, jlong handle) { From(handle)->Commit(); }
+void Clear(JNIEnv*, jclass, jlong handle) { From(handle)->Clear(); }
+void SetPrivate(JNIEnv*, jclass, jlong handle, jboolean on) { From(handle)->SetPrivate(on); }
+void Flush(JNIEnv*, jclass, jlong handle) { From(handle)->Flush(); }
+jbyteArray Output(JNIEnv* env, jclass, jlong handle, jint count) { return Bytes(env, From(handle)->Output(count)); }
+jbyteArray Candidates(JNIEnv* env, jclass, jlong handle, jint from, jint count) {
+  return Bytes(env, From(handle)->Candidates(from, count));
+}
+
+const JNINativeMethod kMethods[] = {
+    {"open", "(Ljava/lang/String;Ljava/lang/String;)J", reinterpret_cast<void*>(Open)},
+    {"process", "(JI)Z", reinterpret_cast<void*>(Process)},
+    {"select", "(JI)V", reinterpret_cast<void*>(Select)},
+    {"commit", "(J)V", reinterpret_cast<void*>(Commit)},
+    {"clear", "(J)V", reinterpret_cast<void*>(Clear)},
+    {"setPrivate", "(JZ)V", reinterpret_cast<void*>(SetPrivate)},
+    {"flush", "(J)V", reinterpret_cast<void*>(Flush)},
+    {"output", "(JI)[B", reinterpret_cast<void*>(Output)},
+    {"candidates", "(JII)[B", reinterpret_cast<void*>(Candidates)},
+};
+}  // namespace
+
+extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
+  JNIEnv* env;
+  if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
+  jclass bridge = env->FindClass("com/eggfine/fanstype/engine/RimeNative");
+  if (!bridge || env->RegisterNatives(bridge, kMethods, std::size(kMethods)) != JNI_OK) return JNI_ERR;
+  return JNI_VERSION_1_6;
+}

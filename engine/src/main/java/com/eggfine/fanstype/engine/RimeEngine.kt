@@ -1,0 +1,97 @@
+package com.eggfine.fanstype.engine
+
+import android.content.Context
+import java.io.File
+import java.io.IOException
+
+/** Pinyin by librime with the rime-ice dictionary. */
+class RimeEngine private constructor(private val handle: Long) : InputEngine {
+    private var composition = ""
+
+    override fun process(key: EngineKey): EngineOutput {
+        val code = when (key) {
+            is EngineKey.Character -> {
+                val character = key.text.singleOrNull()?.takeIf { it in ' '..'~' } ?: return finishWord()
+                // librime would pick a candidate by its number, but the keyboard shows no numbers beside them
+                if (character.isDigit() && composition.any(Char::isLetter)) RimeNative.commit(handle)
+                character.code // the same as in X11
+            }
+            EngineKey.Space -> ' '.code
+            EngineKey.Backspace -> XK_BACKSPACE
+            EngineKey.Enter -> XK_RETURN
+        }
+        return output(handled = RimeNative.process(handle, code))
+    }
+
+    override fun selectCandidate(index: Int): EngineOutput {
+        RimeNative.select(handle, index)
+        return output(handled = true)
+    }
+
+    override fun candidates(from: Int, count: Int) = parse(RimeNative.candidates(handle, from, count))
+
+    override fun reset() {
+        RimeNative.clear(handle)
+        RimeNative.flush(handle)
+        composition = ""
+    }
+
+    override fun setPrivate(isPrivate: Boolean) = RimeNative.setPrivate(handle, isPrivate)
+
+    private fun finishWord(): EngineOutput {
+        RimeNative.commit(handle)
+        return output(handled = false)
+    }
+
+    private fun output(handled: Boolean): EngineOutput {
+        val parts = parse(RimeNative.output(handle, InputEngine.FIRST_CANDIDATES))
+        composition = parts[1]
+        return EngineOutput(handled, commit = parts[0], composition = composition, candidates = parts.drop(2))
+    }
+
+    private fun parse(bytes: ByteArray) = bytes.decodeToString().split('\u0000').dropLast(1)
+
+    companion object {
+        private const val XK_BACKSPACE = 0xff08
+        private const val XK_RETURN = 0xff0d
+
+        private var opened: RimeEngine? = null
+
+        /**
+         * The engine of this process. Slow the first time, and slower after an update, when the dictionary is copied out
+         * of the app: librime maps it into memory from a file. Not for the main thread.
+         * @throws IOException when the dictionary cannot be copied or read
+         */
+        @Synchronized
+        fun open(context: Context): RimeEngine = opened ?: run {
+            val root = File(context.filesDir, "rime")
+            val userDir = File(root, "user").apply { mkdirs() }
+            val data = installData(context, root)
+            val handle = RimeNative.open(data.path, userDir.path)
+            if (handle == 0L) {
+                data.deleteRecursively() // copied again at the next start, in case it is damaged
+                throw IOException("librime cannot load the dictionary")
+            }
+            RimeEngine(handle).also { opened = it }
+        }
+
+        private fun installData(context: Context, root: File): File {
+            fun read(name: String) = context.assets.open("rime/$name").bufferedReader().use { it.readText().trim() }
+            val target = File(root, "data-${read("version.txt")}")
+            if (target.exists()) return target
+            root.listFiles { file -> file.name.startsWith("data-") || file.name == "new" }?.forEach { it.deleteRecursively() }
+            // Renamed when complete, so that an interrupted copy is never used
+            val new = File(root, "new")
+            for (name in read("files.txt").lines()) {
+                val file = File(new, name)
+                file.parentFile!!.mkdirs()
+                context.assets.open("rime/$name").use { input -> file.outputStream().use { output ->
+                    input.copyTo(output)
+                    output.fd.sync() // or a power cut could leave an empty file behind the new name
+                } }
+            }
+            if (!new.renameTo(target)) throw IOException("cannot rename $new")
+            return target
+        }
+    }
+}

@@ -1,9 +1,13 @@
 <resources>
     <string name="keyboard">键盘</string>
-    <string name="intro">两步就能开始使用。当前是早期版本，只能输入字母和符号，拼音是下一步。</string>
+    <string name="intro">两步就能开始使用。输入拼音后，在键盘上方选词；按「中」键切换中英文。</string>
     <string name="enable">1. 启用 Fan\'s Type</string>
     <string name="enable_done">1. 已启用</string>
     <string name="select">2. 切换到 Fan\'s Type</string>
     <string name="select_done">2. 正在使用</string>
     <string name="try_it">在这里试试打字</string>
+    <string name="engine_starting">正在准备词库，稍后才能输入中文</string>
+    <string name="engine_failed">词库打不开。请清理一些存储空间，再重启手机。</string>
+    <string name="licenses">开源许可</string>
+    <string name="licenses_intro">Fan\'s Type 按 GPL-3.0 开源，包含以下内容：</string>
 </resources>

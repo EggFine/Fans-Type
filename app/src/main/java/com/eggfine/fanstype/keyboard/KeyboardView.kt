@@ -21,6 +21,13 @@ class KeyboardView(context: Context) : View(context) {
     /** Receives the key and the text it stands for, with Shift applied. */
     var onKey: (Key, String) -> Unit = { _, _ -> }
 
+    /** Whether the keys type Chinese. Changes what they show; the engine does the rest. */
+    var chinese = false
+        set(value) {
+            if (field != value) invalidate()
+            field = value
+        }
+
     private enum class Shift { OFF, ONCE, LOCKED }
 
     private var layout = KeyboardLayout.Letters
@@ -123,8 +130,9 @@ class KeyboardView(context: Context) : View(context) {
             canvas.drawRoundRect(
                 placed.left + gap, placed.top + gap, placed.right - gap, placed.bottom - gap, radius, radius, keyPaint,
             )
-            val label = if (key.action == KeyAction.SHIFT && shift == Shift.LOCKED) "⇪" else textOf(key)
-            textPaint.textSize = if (label.length > 1) labelSize else letterSize
+            val label = labelOf(key)
+            textPaint.textSize =
+                if (label.length > 1 || key.action == KeyAction.SWITCH_LANGUAGE) labelSize else letterSize
             val baseline = (placed.top + placed.bottom - textPaint.ascent() - textPaint.descent()) / 2
             canvas.drawText(label, (placed.left + placed.right) / 2, baseline, textPaint)
         }
@@ -192,6 +200,13 @@ class KeyboardView(context: Context) : View(context) {
         }
     }
 
+    private fun labelOf(key: Key) = when {
+        key.action == KeyAction.SHIFT && shift == Shift.LOCKED -> "⇪"
+        key.action == KeyAction.SWITCH_LANGUAGE -> if (chinese) "中" else "英"
+        key.action == KeyAction.TEXT && chinese -> CHINESE_PUNCTUATION[key.label] ?: textOf(key)
+        else -> textOf(key)
+    }
+
     private fun textOf(key: Key) =
         if (key.action == KeyAction.TEXT && shift != Shift.OFF) key.label.uppercase() else key.label
 
@@ -200,9 +215,14 @@ class KeyboardView(context: Context) : View(context) {
         super.onDetachedFromWindow()
     }
 
-    private companion object {
+    companion object {
         const val TAG = "FansType"
-        const val REPEAT_DELAY_MS = 400L
-        const val REPEAT_INTERVAL_MS = 50L
+        private const val REPEAT_DELAY_MS = 400L
+        private const val REPEAT_INTERVAL_MS = 50L
+
+        /** What the engine makes of these keys. */
+        private val CHINESE_PUNCTUATION = mapOf(
+            "," to "，", "." to "。", "?" to "？", "!" to "！", ":" to "：", ";" to "；", "(" to "（", ")" to "）", "$" to "¥",
+        )
     }
 }

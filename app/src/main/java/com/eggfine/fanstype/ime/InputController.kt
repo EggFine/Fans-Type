@@ -1,44 +1,68 @@
 package com.eggfine.fanstype.ime
 
 import com.eggfine.fanstype.engine.EngineKey
+import com.eggfine.fanstype.engine.EngineOutput
 import com.eggfine.fanstype.engine.InputEngine
 
-/** What the controller needs from the text field. Implemented by [FansTypeService], and by a fake in tests. */
+/** What the controller needs from the text field and the screen. Implemented by [FansTypeService], and by a fake in tests. */
 interface Editor {
     fun commitText(text: String)
     fun setComposingText(text: String)
+
+    /** Leaves the composing text in the field as ordinary text. */
+    fun finishComposing()
     fun deleteBackward()
     fun performEnter()
+    fun showCandidates(candidates: List<String>)
 }
 
 /** Connects the engine and the text field. Contains no Android code, so it runs in plain unit tests. */
-class InputController(private val engine: InputEngine, private val editor: Editor) {
-    private var bypassEngine = false
-    private var composing = false
+class InputController(engine: InputEngine, private val editor: Editor) {
+    var engine = engine
+        set(value) {
+            finish()
+            field = value
+            value.setPrivate(isPrivate)
+        }
 
-    /** @param bypassEngine true for passwords: what is typed there must never reach an engine that learns words. */
-    fun start(bypassEngine: Boolean) {
-        this.bypassEngine = bypassEngine
+    /** Whether the user wants Chinese; otherwise keys are typed as they are. */
+    var chinese = true
+        set(value) {
+            // What is being composed was meant as letters, or the user would have chosen a candidate
+            if (!value && composing) apply(engine.process(EngineKey.Enter))
+            field = value
+        }
+
+    /** Whether keys currently go to the engine. */
+    val usesEngine get() = chinese && !bypassEngine
+
+    var composing = false
+        private set
+    private var bypassEngine = false
+    private var isPrivate = false
+
+    /**
+     * @param bypassEngine true for passwords: what is typed there must never reach an engine that learns words.
+     * @param isPrivate true when the app asks not to learn, for example in a private browser tab.
+     */
+    fun start(bypassEngine: Boolean, isPrivate: Boolean = false) {
         finish()
+        this.bypassEngine = bypassEngine
+        this.isPrivate = isPrivate
+        engine.setPrivate(isPrivate)
     }
 
     fun finish() {
+        if (composing) editor.finishComposing()
         composing = false
         engine.reset()
+        editor.showCandidates(emptyList())
     }
 
     fun onKey(key: EngineKey) {
-        if (!bypassEngine) {
+        if (usesEngine) {
             val output = engine.process(key)
-            if (output.commit.isNotEmpty()) {
-                // Committing also replaces the composing text.
-                editor.commitText(output.commit)
-                composing = false
-            }
-            if (output.composition.isNotEmpty() || composing) {
-                editor.setComposingText(output.composition)
-                composing = output.composition.isNotEmpty()
-            }
+            apply(output)
             if (output.handled) return
         }
         when (key) {
@@ -47,5 +71,24 @@ class InputController(private val engine: InputEngine, private val editor: Edito
             EngineKey.Backspace -> editor.deleteBackward()
             EngineKey.Enter -> editor.performEnter()
         }
+    }
+
+    fun selectCandidate(index: Int) {
+        if (composing) apply(engine.selectCandidate(index))
+    }
+
+    fun moreCandidates(from: Int) = if (composing) engine.candidates(from, InputEngine.FIRST_CANDIDATES) else emptyList()
+
+    private fun apply(output: EngineOutput) {
+        if (output.commit.isNotEmpty()) {
+            // Committing also replaces the composing text.
+            editor.commitText(output.commit)
+            composing = false
+        }
+        if (output.composition.isNotEmpty() || composing) {
+            editor.setComposingText(output.composition)
+            composing = output.composition.isNotEmpty()
+        }
+        editor.showCandidates(output.candidates)
     }
 }

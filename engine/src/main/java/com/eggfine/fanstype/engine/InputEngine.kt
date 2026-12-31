@@ -10,8 +10,19 @@ interface InputEngine {
     /** Picks a candidate by its position in the last [EngineOutput.candidates]. */
     fun selectCandidate(index: Int): EngineOutput
 
+    /** Candidates beyond those in the last output, for scrolling. Empty at the end of the list. */
+    fun candidates(from: Int, count: Int): List<String>
+
     /** Drops whatever is being composed, for example when the cursor moves to another text field. */
     fun reset()
+
+    /** While private, nothing that is typed may be learned. */
+    fun setPrivate(isPrivate: Boolean)
+
+    companion object {
+        /** How many candidates an [EngineOutput] holds at most. */
+        const val FIRST_CANDIDATES = 24
+    }
 }
 
 sealed interface EngineKey {
@@ -33,7 +44,7 @@ data class EngineOutput(
     val candidates: List<String> = emptyList(),
 )
 
-/** Leaves every key to the keyboard, so letters are typed as they are. Used until librime is connected. */
+/** Leaves every key to the keyboard, so letters are typed as they are. Used until librime has started. */
 object DirectEngine : InputEngine {
     private val notHandled = EngineOutput(handled = false)
 
@@ -41,5 +52,9 @@ object DirectEngine : InputEngine {
 
     override fun selectCandidate(index: Int) = notHandled
 
+    override fun candidates(from: Int, count: Int) = emptyList<String>()
+
     override fun reset() = Unit
+
+    override fun setPrivate(isPrivate: Boolean) = Unit
 }

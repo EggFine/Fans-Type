@@ -1,0 +1,43 @@
+# Full Pinyin with the dictionaries and spelling rules of rime-ice (雾凇拼音), without the parts that need librime-lua.
+schema:
+  schema_id: fanstype
+  name: 拼音
+  version: "1"
+  dependencies:
+    - melt_eng # compiles the English dictionary
+
+switches:
+  - name: emoji
+    reset: 1
+
+engine:
+  processors:
+    - speller
+    - punctuator
+    - selector
+    - express_editor
+  segmentors:
+    - abc_segmentor
+    - punct_segmentor
+    - fallback_segmentor
+  translators:
+    - punct_translator
+    - script_translator
+    - table_translator@melt_eng
+  filters:
+    - simplifier@emoji
+    - uniquifier
+
+speller:
+  __include: rime_ice.schema:/speller
+translator:
+  __include: rime_ice.schema:/translator
+melt_eng:
+  __include: rime_ice.schema:/melt_eng
+emoji:
+  __include: rime_ice.schema:/emoji
+editor:
+  __include: rime_ice.schema:/editor
+punctuator:
+  __include: default:/punctuator
+  digit_separator_action: commit # otherwise the point in 3.14 waits for the next key
