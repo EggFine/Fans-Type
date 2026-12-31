@@ -25,6 +25,7 @@ interface Editor {
 
     /** The text in front of the cursor, at most so many characters. */
     fun textBefore(length: Int): String
+    fun textAfter(length: Int): String
 
     /** Puts [text] in the place of so many characters in front of the cursor. */
     fun replaceBefore(length: Int, text: String)
@@ -78,8 +79,11 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** The English word in front of the cursor while it is being typed. The [suggestions] are then for the whole of it. */
     private var word = ""
 
-    /** Whether the space in front of the cursor came with a suggestion. A full stop takes its place. */
-    private var hasOwnSpace = false
+    /** Whether nothing follows that belongs to the [word]. */
+    private var isAtEnd = true
+
+    /** The word that was chosen last, if a space came with it. A full stop takes the place of that. */
+    private var completed = ""
 
     /** Whether the field takes no Chinese, whatever the user wants. */
     var bypassEngine = false
@@ -113,7 +117,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     fun dropSuggestions() {
         lately = ""
         word = ""
-        hasOwnSpace = false
+        completed = ""
         suggest(emptyList())
     }
 
@@ -136,31 +140,26 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     /** Returns whether that was all there is to do. */
     private fun typeEnglish(key: EngineKey): Boolean {
-        val typed = (key as? EngineKey.Character)?.text
-        val replacesSpace = hasOwnSpace && typed != null && typed in ".,!?;:)"
-        hasOwnSpace = false
+        // Signs from a key that is held or from the panels as well, but not a whole text from there
+        val typed = (key as? EngineKey.Character)?.text ?: (key as? EngineKey.Symbol)?.text?.takeIf { it.length == 1 }
         val old = word
+        val withSpace = "$completed "
         word = ""
-        if (replacesSpace && editor.textBefore(1) == " ") {
+        completed = ""
+        if (withSpace.length > 1 && typed != null && typed in ".,!?;:)" && editor.textBefore(withSpace.length) == withSpace) {
             suggest(emptyList())
-            editor.replaceBefore(1, typed!!)
+            editor.replaceBefore(1, typed)
             return true
         }
         val suggester = suggester ?: return false
-        when {
-            typed != null && typed.all(::isInWord) -> {
-                // The cursor may be behind letters that were there before
-                val before = old.ifEmpty { editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord) }
-                editor.commitText(typed)
-                word = before + typed
-            }
-            key == EngineKey.Backspace && old.isNotEmpty() -> {
-                editor.deleteBackward()
-                word = old.dropLast(1)
-            }
-            else -> return false
-        }
-        suggest(if (word.length < LONGEST_WORD) suggester.completions(word) else emptyList())
+        val isLetter = typed != null && typed.all(::isInWord)
+        if (!isLetter && (key != EngineKey.Backspace || old.isEmpty())) return false
+        // The cursor may be somewhere else by now, and behind letters that were there before
+        val before = editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord)
+        if (before != old || old.isEmpty()) isAtEnd = editor.textAfter(1).none(::isInWord)
+        if (isLetter) editor.commitText(typed!!) else editor.deleteBackward()
+        word = if (isLetter) before + typed else before.dropLast(1)
+        suggest(if (isAtEnd && word.length < LONGEST_WORD) suggester.completions(word) else emptyList())
         return true
     }
 
@@ -201,9 +200,11 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** Writes the word in full, unless the cursor has moved away from it. */
     private fun complete(suggestion: String) {
         val isThere = editor.textBefore(word.length) == word
-        if (isThere) editor.replaceBefore(word.length, "$suggestion ")
+        val next = editor.textAfter(1)
+        val getsSpace = next.isEmpty() || next == "\n"
+        if (isThere) editor.replaceBefore(word.length, if (getsSpace) "$suggestion " else suggestion)
         dropSuggestions()
-        hasOwnSpace = isThere
+        if (isThere && getsSpace) completed = suggestion
     }
 
     private fun suggestAfter(typed: String) {

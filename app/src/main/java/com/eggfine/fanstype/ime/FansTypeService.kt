@@ -467,6 +467,8 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun textBefore(length: Int) = currentInputConnection?.getTextBeforeCursor(length, 0)?.toString().orEmpty()
 
+    override fun textAfter(length: Int) = currentInputConnection?.getTextAfterCursor(length, 0)?.toString().orEmpty()
+
     override fun showReadings(readings: List<String>) {
         inputView?.keyboard?.readings = readings
     }
