@@ -68,7 +68,8 @@ add_subdirectory(${rime} librime EXCLUDE_FROM_ALL)
 # librime's modules register themselves, which the linker cannot see: without the whole archive it drops them.
 add_library(rime-all INTERFACE)
 target_link_libraries(rime-all INTERFACE "$<LINK_LIBRARY:WHOLE_ARCHIVE,rime-static>")
-target_include_directories(rime-all SYSTEM INTERFACE ${rime}/src ${CMAKE_CURRENT_BINARY_DIR}/librime/src ${boost})
+target_include_directories(rime-all SYSTEM INTERFACE ${rime}/src ${rime}/include
+  ${CMAKE_CURRENT_BINARY_DIR}/librime/src ${boost})
 
 if(ANDROID)
   add_library(fanstype SHARED jni.cc session.cc)

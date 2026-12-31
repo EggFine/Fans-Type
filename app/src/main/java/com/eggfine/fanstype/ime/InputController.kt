@@ -67,6 +67,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         }
         when (key) {
             is EngineKey.Character -> editor.commitText(key.text)
+            is EngineKey.Symbol -> editor.commitText(key.text)
             EngineKey.Space -> editor.commitText(" ")
             EngineKey.Backspace -> editor.deleteBackward()
             EngineKey.Enter -> editor.performEnter()
@@ -77,7 +78,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         if (composing) apply(engine.selectCandidate(index))
     }
 
-    fun moreCandidates(from: Int) = if (composing) engine.candidates(from, InputEngine.FIRST_CANDIDATES) else emptyList()
+    fun moreCandidates(from: Int, count: Int) = if (composing) engine.candidates(from, count) else emptyList()
 
     private fun apply(output: EngineOutput) {
         if (output.commit.isNotEmpty()) {

@@ -10,4 +10,9 @@
     <string name="engine_failed">词库打不开。请清理一些存储空间，再重启手机。</string>
     <string name="licenses">开源许可</string>
     <string name="licenses_intro">Fan\'s Type 按 GPL-3.0 开源，包含以下内容：</string>
+    <string name="show_all_candidates">展开全部候选</string>
+    <string name="hide_all_candidates">收起候选</string>
+    <string name="backspace">退格</string>
+    <string name="fuzzy">模糊音</string>
+    <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
 </resources>

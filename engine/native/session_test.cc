@@ -1,5 +1,7 @@
 // Types on the compiled dictionary. Usage: session_test <shared directory> <empty user directory>
+#include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -30,7 +32,7 @@ constexpr int kReturn = 0xff0d, kBackSpace = 0xff08;
 }  // namespace
 
 int main(int, char* argv[]) {
-  std::unique_ptr<Session> session(Session::Open(argv[1], argv[2]));
+  std::unique_ptr<Session> session(Session::Open(argv[1], argv[2], 0));
   if (!session) return std::cout << "FAIL the engine does not start" << std::endl, 1;
 
   auto out = Type(*session, "nihao");
@@ -74,6 +76,48 @@ int main(int, char* argv[]) {
   session->Output(0);
   session->Flush();
   session.reset();
-  session.reset(Session::Open(argv[1], argv[2]));
+  session.reset(Session::Open(argv[1], argv[2], 0));
   Expect("learned", Type(*session, "shishi").at(2), before.at(5));
+
+  // Fuzzy sounds: each pair on its own finds the word typed the wrong way round, and nothing else changes
+  const std::vector<std::vector<std::string>> fuzzy = {
+      {"zongguo", "中国", "sangdian", "商店"},   // z c s = zh ch sh
+      {"lanfang", "南方", "nanse", "蓝色"},      // n = l
+      {"hangfa", "方法", "fenhao", "很好"},      // f = h
+      {"lenshi", "认识", "rengjing", "冷静"},      // r = l
+      {"shanhai", "上海", "tiangtang", "天堂"},  // an = ang
+      {"fenzheng", "风筝", "zhengzheng", "真正"},  // en = eng
+      {"beijin", "北京", "yingwei", "因为"},     // in = ing
+  };
+  auto offers = [&](const std::string& keys, const std::string& word) {
+    auto out = Type(*session, keys);
+    session->Clear();
+    return std::find(out.begin() + 2, out.end(), word) != out.end() ? "offered" : "missing";
+  };
+  for (size_t i = 0; i < fuzzy.size(); i++) {
+    session.reset();
+    session.reset(Session::Open(argv[1], argv[2], 1u << i));
+    for (size_t j = 0; j < fuzzy[i].size(); j += 2) {
+      Expect(fuzzy[i][j] + " for " + fuzzy[i][j + 1], offers(fuzzy[i][j], fuzzy[i][j + 1]), "offered");
+    }
+    Expect("what was really typed stays first", Type(*session, "nihao").at(2), "你好");
+    session->Clear();
+  }
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], (1u << fuzzy.size()) - 1));
+  Expect("all at once", Type(*session, "jintiantianqizhenbucuo").at(2), "今天天气真不错");
+  session->Clear();
+  Expect("lenggou for 能够 (n = l)", offers("lenggou", "能够"), "offered");
+  Expect("renggou for 能够 (r = l = n)", offers("renggou", "能够"), "missing");
+  Expect("zangsi for 展示 (two pairs in one syllable)", offers("zangsi", "展示"), "offered");
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], 0));
+  Expect("off again", offers("zongguo", "中国"), "missing");
+
+  // The prism cannot be written: a directory is in its place
+  session.reset();
+  const auto prism = std::filesystem::path(argv[2]) / "build" / "rime_ice.prism.bin";
+  std::filesystem::create_directories(prism);
+  session.reset(Session::Open(argv[1], argv[2], 1));
+  Expect("without a prism", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
 }

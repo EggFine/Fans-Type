@@ -6,8 +6,9 @@ internal object RimeNative {
         System.loadLibrary("fanstype")
     }
 
-    /** Returns 0 when the dictionary cannot be loaded. */
-    @JvmStatic external fun open(sharedDir: String, userDir: String): Long
+    /** Returns 0 when the dictionary cannot be loaded. [fuzzy] has one bit for each [FuzzyPinyin]. */
+    @JvmStatic external fun open(sharedDir: String, userDir: String, fuzzy: Int): Long
+    @JvmStatic external fun close(handle: Long)
     @JvmStatic external fun process(handle: Long, key: Int): Boolean
     @JvmStatic external fun select(handle: Long, index: Int)
     @JvmStatic external fun commit(handle: Long)

@@ -4,8 +4,23 @@ import android.content.Context
 import java.io.File
 import java.io.IOException
 
+/**
+ * Sounds that many speakers do not tell apart. When on, either spelling finds the words of both.
+ * The order is that of kFuzzy in session.cc.
+ * @property id what the choice is stored under
+ */
+enum class FuzzyPinyin(val id: String, val label: String) {
+    RETROFLEX("zh_z", "z c s = zh ch sh"),
+    N_L("n_l", "n = l"),
+    F_H("f_h", "f = h"),
+    R_L("r_l", "r = l"),
+    AN_ANG("an_ang", "an = ang"),
+    EN_ENG("en_eng", "en = eng"),
+    IN_ING("in_ing", "in = ing"),
+}
+
 /** Pinyin by librime with the rime-ice dictionary. */
-class RimeEngine private constructor(private val handle: Long) : InputEngine {
+class RimeEngine private constructor(private val handle: Long, private val fuzzy: Set<FuzzyPinyin>) : InputEngine {
     private var composition = ""
 
     override fun process(key: EngineKey): EngineOutput {
@@ -15,6 +30,11 @@ class RimeEngine private constructor(private val handle: Long) : InputEngine {
                 // librime would pick a candidate by its number, but the keyboard shows no numbers beside them
                 if (character.isDigit() && composition.any(Char::isLetter)) RimeNative.commit(handle)
                 character.code // the same as in X11
+            }
+            is EngineKey.Symbol -> {
+                // A digit goes through librime, which then knows that a point after it is a decimal point
+                if (key.text.singleOrNull() in '0'..'9') return process(EngineKey.Character(key.text))
+                return finishWord()
             }
             EngineKey.Space -> ' '.code
             EngineKey.Backspace -> XK_BACKSPACE
@@ -60,19 +80,27 @@ class RimeEngine private constructor(private val handle: Long) : InputEngine {
         /**
          * The engine of this process. Slow the first time, and slower after an update, when the dictionary is copied out
          * of the app: librime maps it into memory from a file. Not for the main thread.
+         * Asking for other [fuzzySounds] than before closes the previous engine, which must not be used any more.
+         * They are asked for only when it is this call's turn, so that a delayed one cannot bring back an old choice.
          * @throws IOException when the dictionary cannot be copied or read
          */
         @Synchronized
-        fun open(context: Context): RimeEngine = opened ?: run {
+        fun open(context: Context, fuzzySounds: () -> Set<FuzzyPinyin>): RimeEngine {
+            val fuzzy = fuzzySounds()
+            opened?.let {
+                if (it.fuzzy == fuzzy) return it
+                opened = null
+                RimeNative.close(it.handle)
+            }
             val root = File(context.filesDir, "rime")
             val userDir = File(root, "user").apply { mkdirs() }
             val data = installData(context, root)
-            val handle = RimeNative.open(data.path, userDir.path)
+            val handle = RimeNative.open(data.path, userDir.path, fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) })
             if (handle == 0L) {
                 data.deleteRecursively() // copied again at the next start, in case it is damaged
                 throw IOException("librime cannot load the dictionary")
             }
-            RimeEngine(handle).also { opened = it }
+            return RimeEngine(handle, fuzzy).also { opened = it }
         }
 
         private fun installData(context: Context, root: File): File {

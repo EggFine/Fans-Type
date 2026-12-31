@@ -5,4 +5,6 @@
     <color name="keyboard_key_pressed">#4A6FB0</color>
     <color name="keyboard_text">#F1F2F4</color>
     <color name="candidate_first">#8AB4FF</color>
+    <color name="keyboard_hint">#B4B8C0</color>
+    <color name="keyboard_shadow">#CC000000</color>
 </resources>
