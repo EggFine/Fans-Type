@@ -63,8 +63,11 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
 
     private val layouts = Board.entries.associateWith { KeyboardLayout(it.usual.firstId, design.rows(it)) }
 
-    /** For when there is a button for that below the keys. Not where the user has arranged the keys. */
-    private val layoutsWithoutGlobe = layouts.mapValues { (board, layout) -> if (design.rows(board) == board.usual.rows) layout.withoutGlobe() else layout }
+    /** For when there is a button for that below the keys. Not where the user has arranged the keys, other than by the row of digits. */
+    private val layoutsWithoutGlobe = layouts.mapValues { (board, layout) ->
+        val rows = layout.rows.let { if (it.first() == KeyboardLayout.DIGITS) it.drop(1) else it }
+        if (rows == board.usual.rows) layout.withoutGlobe() else layout
+    }
 
     /** Seven high rows would push the last ones off the screen, and the text with them. */
     private val pages = PageHeights(

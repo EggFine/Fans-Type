@@ -569,5 +569,7 @@ if key_known FOOT RIGHT; then
   wait_for "the clipboard from below the keys" key_known PAGE CLIPS
   sleep 1; shot footer
   press KEYS
+else
+  echo "no buttons of our own below the keys: the system should show its own, see gestures.png"
 fi
 echo "PASS after ${SECONDS}s"

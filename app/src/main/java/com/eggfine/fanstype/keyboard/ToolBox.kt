@@ -34,7 +34,7 @@ class ToolBox(
     private val preferences: Preferences,
     private val onTool: (Key) -> Unit,
     private val onPage: (Page) -> Unit,
-    onCollapse: () -> Unit,
+    private val onCollapse: () -> Unit,
     private val feedback: Feedback,
 ) : LinearLayout(context) {
     /**
@@ -46,7 +46,8 @@ class ToolBox(
         val isOn: (() -> Boolean)? = null, val action: () -> Unit,
     )
 
-    private val tools: List<Tool> = buildList {
+    /** Worked out each time, as some depend on what was chosen elsewhere since. */
+    private fun tools(): List<Tool> = buildList {
         for (action in listOf(KeyAction.PHRASES, KeyAction.CLIPBOARD, KeyAction.EDITING, KeyAction.ONE_HANDED)) {
             add(Tool(action.name, nameOf(action)!!, pictureOf(action)!!) { onTool(Key(action, "")) })
         }
@@ -63,7 +64,10 @@ class ToolBox(
         add(
             Tool("DARK", R.string.box_dark, R.drawable.ic_night, isOn = { preferences.design.isDark(context) }) {
                 val design = preferences.design
-                preferences.design = design.copy(mode = if (design.isDark(context)) Mode.LIGHT else Mode.DARK)
+                val wanted = if (design.isDark(context)) Mode.LIGHT else Mode.DARK
+                // Back to what the system shows means to follow it again, or the keyboard would stay light at night
+                val system = design.copy(mode = Mode.SYSTEM)
+                preferences.design = if (system.isDark(context) == (wanted == Mode.DARK)) system else design.copy(mode = wanted)
             },
         )
         val rows = look.design.rows(Board.LETTERS)
@@ -85,8 +89,9 @@ class ToolBox(
         add(Tool("SETTINGS", R.string.box_settings, R.drawable.ic_settings) { onTool(Key(KeyAction.SETTINGS, "")) })
     }
 
-    private val tiles = tools.map(::Tile)
+    private var tiles = emptyList<Tile>()
     private val scroll = ScrollView(context)
+    private val grid = GridLayout(context)
 
     init {
         orientation = VERTICAL
@@ -101,15 +106,7 @@ class ToolBox(
         top.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (isShown) collapse.logAsKey("KEYS") }
         addView(top, LayoutParams.MATCH_PARENT, look.barHeight)
 
-        val grid = GridLayout(context)
         grid.columnCount = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) COLUMNS_LANDSCAPE else COLUMNS
-        for (tile in tiles) {
-            grid.addView(tile, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0 })
-        }
-        // The last row is as wide as the others
-        repeat((grid.columnCount - tiles.size % grid.columnCount) % grid.columnCount) {
-            grid.addView(View(context), GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0 })
-        }
         scroll.isVerticalScrollBarEnabled = false
         scroll.addView(grid, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -117,7 +114,13 @@ class ToolBox(
 
     fun show() {
         scroll.scrollTo(0, 0)
-        tiles.forEach(Tile::update)
+        tiles = tools().map(::Tile)
+        grid.removeAllViews()
+        // The last row is as wide as the others
+        val empty = List((grid.columnCount - tiles.size % grid.columnCount) % grid.columnCount) { View(context) }
+        for (view in tiles + empty) {
+            grid.addView(view, GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply { width = 0 })
+        }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
