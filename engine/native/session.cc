@@ -156,6 +156,16 @@ size_t OpenKey(rime::Context* context) {
   return key == input.end() ? std::string::npos : key - input.begin();
 }
 
+// In double Pinyin a semicolon can only be the second key of a syllable. Behind a whole one it is punctuation, but
+// librime takes it for the beginning of the next. With other spellings librime does the same as this.
+bool EndsWithSyllable(rime::Context* context) {
+  if (!context || context->composition().empty()) return false;
+  const auto& input = context->input();
+  size_t letters = 0;
+  for (size_t i = input.size(); i > context->composition().back().start && input[i - 1] != '\''; i--) letters++;
+  return letters % 2 == 0;
+}
+
 void Append(std::string* out, const char* text) {
   if (text) *out += text;
   *out += '\0';
@@ -223,6 +233,7 @@ bool Session::Process(int key) {
       context->composition().back().status < rime::Segment::kSelected) {
     api_->process_key(id_, key, 0);
   }
+  if (key == ';' && EndsWithSyllable(ContextOf(id_))) api_->commit_composition(id_);  // librime adds to what is committed
   return api_->process_key(id_, key, 0);
 }
 

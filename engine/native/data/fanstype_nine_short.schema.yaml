@@ -1,0 +1,20 @@
+# For fanstype_nine, which takes the spellings from here while there are only a few keys: those with the first letters.
+__include: fanstype_nine.schema:/
+schema:
+  schema_id: fanstype_nine_short
+  dependencies: []
+speller:
+  __include: fanstype_nine.schema:/speller
+  algebra:
+    - erase/^[A-Z].*$/
+    - erase/^hm$/
+    - erase/^m$/
+    - erase/^n$/
+    - erase/^ng$/
+    - abbrev/^([a-z]).+$/$1/
+    - abbrev/^([zcs]h).+$/$1/
+    - derive/^(.+)$/\U$1/
+    - xlit/BCEFHIKLNOQRSUVXYZ/AADDGGJJMMPPPTTWWW/
+translator:
+  __include: fanstype_nine.schema:/translator
+  prism: fanstype_nine_short

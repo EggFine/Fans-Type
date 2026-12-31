@@ -4,22 +4,28 @@
 __include: fanstype.schema:/
 schema:
   schema_id: fanstype_nine
+  dependencies:
+    - fanstype_nine_short
 engine:
   __include: fanstype.schema:/engine
+  segmentors:
+    - matcher
+    - abc_segmentor
+    - punct_segmentor
+    - fallback_segmentor
   translators: # without the English dictionary: the English keys have all letters
     - punct_translator
     - script_translator
+    - script_translator@short
     - table_translator@custom_phrase
 speller:
   __include: rime_ice.schema:/speller
-  algebra: # without the corrections, as three times as many spellings already fit
+  algebra: # without the corrections, as many more spellings than on 26 keys already fit
     - erase/^[A-Z].*$/ # the T of T恤 would be taken for a key
     - erase/^hm$/
     - erase/^m$/
     - erase/^n$/
     - erase/^ng$/
-    - abbrev/^([a-z]).+$/$1/
-    - abbrev/^([zcs]h).+$/$1/
     - derive/^(.+)$/\U$1/
     - xlit/BCEFHIKLNOQRSUVXYZ/AADDGGJJMMPPPTTWWW/
 translator:
@@ -31,3 +37,12 @@ translator:
   always_show_comments: true
   comment_format: []
   preedit_format: []
+# WW for 微信, the first letters of wei xin. Only while there are few keys: for a sentence it finds nothing more, but takes
+# a hundred times as long.
+recognizer:
+  patterns:
+    short: "^[A-Z]{2,6}$"
+short:
+  __include: fanstype_nine.schema:/translator
+  prism: fanstype_nine_short
+  tag: short

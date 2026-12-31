@@ -233,6 +233,8 @@ int main(int, char* argv[]) {
     Expect("English word", offers("hello", "hello"), "offered");
     for (char key : std::string(";")) session->Process(key);
     Expect("a semicolon on its own", Split(session->Output(1)).at(0), "；");
+    Expect("behind a word", Type(*session, scheme[1] + ";").at(0), "你好；");
+    Expect("behind a syllable of the user's own", Type(*session, scheme[3] + "'" + scheme[3] + ";").at(0).substr(0, 3), "双");
   }
   session.reset();
   session.reset(Session::Open(argv[1], argv[2], "fanstype_flypy", 1));
@@ -296,6 +298,17 @@ int main(int, char* argv[]) {
   session->Process(kBackSpace);
   session->Process(kBackSpace);
   Expect("the delimiter goes with the letter before it", Split(session->Output(1)).at(1), "n");
+  session->Clear();
+  out = Type(*session, "WW");
+  Expect("the first letters of a word", std::find(out.begin() + 2, out.end(), "微信") != out.end() ? "offered" : "missing", "offered");
+  session->Select(static_cast<int>(std::find(out.begin() + 2, out.end(), "微信") - out.begin() - 2));
+  session->Output(0);
+  session->Flush();
+  Expect("which are learned as well", Type(*session, "WW").at(2), "微信");
+  session->Forget(0);
+  Expect("and forgotten", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  Expect("whole syllables before them", Type(*session, "WGMMG").at(1).find(' ') == std::string::npos ? "one" : "two", "one");
   session->Clear();
   Expect("a syllable that is not complete", Type(*session, "MGGA").at(1), "ni ha");
   session->Clear();
