@@ -240,10 +240,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val connection = currentInputConnection ?: return null
         val (start, end) = selectionIn(connection) ?: return null
         controller.dropSuggestions() // they are for the old place
-        return CursorSlide(connection, start, end)::move
+        return CursorSlide(connection, minOf(start, end), maxOf(start, end))::move
     }
 
-    /** Where the selection starts and ends, at the same place when there is only a cursor. Null when the app does not say. */
+    /** Where the user began to select, and where the selection went from there: maybe to the left. Null when the app does not say. */
     private fun selectionIn(connection: InputConnection): Pair<Int, Int>? {
         var start = selectionStart
         var end = selectionEnd
@@ -254,7 +254,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 end = it.offset + it.selectionEnd
             }
         }
-        return if (start < 0 || end < 0) null else minOf(start, end) to maxOf(start, end)
+        return if (start < 0 || end < 0) null else start to end
     }
 
     /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
@@ -460,9 +460,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             EditAction.LINE_START -> arrows.press(KeyEvent.KEYCODE_MOVE_HOME)
             EditAction.LINE_END -> arrows.press(KeyEvent.KEYCODE_MOVE_END)
             // There is no key for these that every app knows
-            EditAction.TEXT_START -> selectionIn(connection)?.let { (_, end) -> connection.setSelection(0, if (selects) end else 0) }
+            EditAction.TEXT_START -> selectionIn(connection)?.let { (start, _) -> connection.setSelection(0, if (selects) start else 0) } // some want the lower one first
             EditAction.TEXT_END -> selectionIn(connection)?.let { (start, end) ->
-                val last = end + (connection.getTextAfterCursor(LONGEST_TEXT, 0)?.length ?: 0)
+                val last = maxOf(start, end) + (connection.getTextAfterCursor(LONGEST_TEXT, 0)?.length ?: 0)
                 connection.setSelection(if (selects) start else last, last)
             }
             EditAction.SELECT -> Unit // the panel's own business
