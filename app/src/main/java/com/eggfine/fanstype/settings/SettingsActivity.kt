@@ -1,6 +1,7 @@
 package com.eggfine.fanstype.settings
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -40,20 +41,25 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before the first frame, which would otherwise have a bar of its own colour below
+        drawBehindBars(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
         val preferences = Preferences(this)
         if (savedInstanceState == null) wanted = pageOf(intent)
         setContent {
             val isDark = isSystemInDarkTheme()
-            LaunchedEffect(isDark) {
-                val bars = if (isDark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
-                enableEdgeToEdge(bars, bars)
-            }
+            LaunchedEffect(isDark) { drawBehindBars(isDark) }
             MiuixTheme(remember { ThemeController(ColorSchemeMode.System) }) {
                 Pages(rememberSettings(preferences), setup, wanted, onShown = { wanted = null })
             }
         }
         // While the user is still reading, so that Chinese works from the first word on
         if (savedInstanceState == null) thread { runCatching { RimeEngine.prepare(applicationContext) } }
+    }
+
+    /** The pages reach to the edges of the screen, below the gesture line as well. The usual style would lay a veil over them there. */
+    private fun drawBehindBars(isDark: Boolean) {
+        val bars = if (isDark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+        enableEdgeToEdge(bars, bars)
     }
 
     override fun onNewIntent(intent: Intent) {

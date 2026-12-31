@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -34,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -83,7 +86,7 @@ internal fun SettingsPage(
     pinned: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = if (onBack == null) MiuixScrollBehavior() else null
     Scaffold(
         Modifier.imePadding(),
         topBar = {
@@ -107,21 +110,25 @@ internal fun SettingsPage(
         val page = @Composable { modifier: Modifier ->
             Column(
                 modifier
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    // Only together with a title that shrinks: it takes every drag for itself until a title says how far it can
+                    .then(if (scrollBehavior != null) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp),
             ) {
                 content()
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(24.dp + padding.calculateBottomPadding()))
             }
         }
+        // The bar below is left to the page, which scrolls behind it
+        val direction = LocalLayoutDirection.current
+        val sides = Modifier.padding(padding.calculateStartPadding(direction), padding.calculateTopPadding(), padding.calculateEndPadding(direction))
         if (pinned != null && isWide) {
-            Row(Modifier.padding(padding)) {
+            Row(sides) {
                 Box(Modifier.weight(1f).padding(start = 12.dp)) { pinned() }
                 page(Modifier.weight(1f))
             }
         } else {
-            Column(Modifier.padding(padding)) {
+            Column(sides) {
                 if (pinned != null) Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp)) { pinned() }
                 page(Modifier)
             }
