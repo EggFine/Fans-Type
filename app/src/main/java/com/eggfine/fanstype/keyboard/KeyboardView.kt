@@ -71,7 +71,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         var selected = 0
     }
 
-    private var layout = look.letters
+    private val letters = look.layoutOf(Board.LETTERS)
+    private var layout = letters
 
     /** The pad of a field that takes only digits. From the letters, the way to the symbols then leads back to it. */
     private var pad: KeyboardLayout? = null
@@ -195,16 +196,16 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     }
 
     /** @param pad the large digits, for a field that takes nothing else */
-    fun reset(pad: KeyboardLayout?) {
+    fun reset(pad: Board?) {
         cancelTouches()
         setShift(Shift.OFF)
         declined = false
-        this.pad = pad
-        show(pad ?: look.letters)
+        this.pad = pad?.let(look::layoutOf)
+        show(this.pad ?: letters)
     }
 
     /** For the page on which the user arranges the keys. */
-    fun showPage(symbols: Boolean) = show(if (symbols) look.symbols else look.letters)
+    fun showPage(board: Board) = show(look.layoutOf(board))
 
     /** Turns Shift on where the text needs a capital, and off again behind it, unless the user has decided otherwise. */
     fun suggestShift(on: Boolean) {
@@ -532,8 +533,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 declined = suggested && !isDoubleTap
                 setShift(if (isDoubleTap) Shift.LOCKED else if (shift == Shift.OFF) Shift.ONCE else Shift.OFF)
             }
-            KeyAction.SYMBOLS -> show(pad?.takeIf { layout === look.letters } ?: look.symbols)
-            KeyAction.LETTERS -> show(look.letters)
+            KeyAction.SYMBOLS -> show(pad?.takeIf { layout === letters } ?: look.layoutOf(Board.SYMBOLS))
+            KeyAction.LETTERS -> show(letters)
             else -> {
                 val text = textOf(key)
                 // Before the key is typed, as the text behind it may need a capital again

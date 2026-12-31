@@ -3,7 +3,7 @@ package com.eggfine.fanstype.ime
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.eggfine.fanstype.R
-import com.eggfine.fanstype.keyboard.KeyboardLayout
+import com.eggfine.fanstype.keyboard.Board
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,9 +27,9 @@ class FieldTest {
 
     @Test
     fun fieldsForDigitsGetLargeDigits() {
-        assertSame(KeyboardLayout.Number, padFor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL))
-        assertSame(KeyboardLayout.Phone, padFor(InputType.TYPE_CLASS_PHONE))
-        assertSame(KeyboardLayout.DateTime, padFor(InputType.TYPE_CLASS_DATETIME))
+        assertSame(Board.NUMBER, padFor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL))
+        assertSame(Board.PHONE, padFor(InputType.TYPE_CLASS_PHONE))
+        assertSame(Board.DATE_TIME, padFor(InputType.TYPE_CLASS_DATETIME))
         assertNull(padFor(InputType.TYPE_CLASS_TEXT))
         assertNull(padFor(InputType.TYPE_NULL))
     }

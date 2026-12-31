@@ -3,7 +3,7 @@ package com.eggfine.fanstype.ime
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.eggfine.fanstype.R
-import com.eggfine.fanstype.keyboard.KeyboardLayout
+import com.eggfine.fanstype.keyboard.Board
 
 // What the keyboard makes of the kind of field that the app describes with its inputType and imeOptions.
 
@@ -29,9 +29,9 @@ internal fun isPassword(inputType: Int) = when (inputType and InputType.TYPE_MAS
 
 /** Large digits for a field that takes nothing else. Null for the letters. */
 internal fun padFor(inputType: Int) = when (inputType and InputType.TYPE_MASK_CLASS) {
-    InputType.TYPE_CLASS_NUMBER -> KeyboardLayout.Number
-    InputType.TYPE_CLASS_PHONE -> KeyboardLayout.Phone
-    InputType.TYPE_CLASS_DATETIME -> KeyboardLayout.DateTime
+    InputType.TYPE_CLASS_NUMBER -> Board.NUMBER
+    InputType.TYPE_CLASS_PHONE -> Board.PHONE
+    InputType.TYPE_CLASS_DATETIME -> Board.DATE_TIME
     else -> null
 }
 

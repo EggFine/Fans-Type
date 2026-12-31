@@ -93,7 +93,7 @@ internal fun ColorsPage(settings: SettingsState, onBack: () -> Unit) {
         pinned = { KeyboardPreview(settings, isDark = isDark) },
     ) {
         Group {
-            Tabs(stringResource(R.string.light), stringResource(R.string.dark), isDark) { isDark = it }
+            Tabs(listOf(stringResource(R.string.light), stringResource(R.string.dark)), if (isDark) 1 else 0) { isDark = it == 1 }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
                 for (theme in Theme.entries) {
                     ThemeDot(theme, isDark, design.light == theme.light && design.dark == theme.dark) { settings.change(design.with(theme)) }

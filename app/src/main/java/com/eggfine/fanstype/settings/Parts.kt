@@ -45,6 +45,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Amount
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
 import kotlin.math.roundToInt
@@ -145,10 +146,10 @@ internal fun PageButton(
     Icon(painterResource(icon), description, Modifier.rotate(rotation), tint = if (enabled) color else color.copy(alpha = 0.25f))
 }
 
-/** A choice between two sides of a page. On a card, or its frame would have the colour of the page. */
+/** A choice between the sides of a page. On a card, or its frame would have the colour of the page. */
 @Composable
-internal fun Tabs(first: String, second: String, isSecond: Boolean, onSelect: (isSecond: Boolean) -> Unit) = TabRowWithContour(
-    listOf(first, second), if (isSecond) 1 else 0, { onSelect(it == 1) }, Modifier.fillMaxWidth().padding(12.dp), maxWidth = 600.dp,
+internal fun Tabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) = TabRowWithContour(
+    titles, selected, onSelect, Modifier.fillMaxWidth().padding(12.dp), minWidth = 48.dp, maxWidth = 600.dp,
 )
 
 /** Two buttons side by side, the second one being the usual choice. */
@@ -191,17 +192,22 @@ internal fun TextDialog(title: String, summary: String?, text: String, onDismiss
 }
 
 @Composable
-internal fun ConfirmDialog(title: String, summary: String, onDismiss: () -> Unit, onConfirm: () -> Unit, content: @Composable () -> Unit = {}) =
+internal fun ConfirmDialog(
+    title: String, summary: String, onDismiss: () -> Unit, onConfirm: () -> Unit,
+    no: String = stringResource(R.string.cancel), yes: String = stringResource(R.string.ok), onNo: () -> Unit = onDismiss,
+    content: @Composable () -> Unit = {},
+) =
     OverlayDialog(true, title = title, summary = summary, onDismissRequest = onDismiss) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             content()
-            Buttons(stringResource(R.string.cancel), stringResource(R.string.ok), onDismiss, onConfirm)
+            Buttons(no, yes, onNo, onConfirm)
         }
     }
 
 /**
  * The keyboard itself, as the design makes it.
  * @param isDark which colours to show, or null for those in use now
+ * @param board which page of keys to show
  * @param words candidates to show; without them the bar has room for the tools
  * @param share how much of the height of the screen it may take: a high keyboard is shown smaller then
  * @param onPick called with the position of the touched key. Without it the keys can be pressed, but type nothing.
@@ -212,8 +218,8 @@ internal fun KeyboardPreview(
     modifier: Modifier = Modifier,
     design: Design = settings.design,
     isDark: Boolean? = null,
-    words: List<String> = SAMPLE,
-    symbols: Boolean = false,
+    board: Board = Board.LETTERS,
+    words: List<String> = if (board.isPad) emptyList() else SAMPLE,
     picked: Int = -1,
     share: Float = 0.5f,
     onPick: ((Int) -> Unit)? = null,
@@ -225,7 +231,7 @@ internal fun KeyboardPreview(
             ::PreviewFrame, Modifier.clip(RoundedCornerShape(16.dp)),
             update = {
                 it.highest = highest
-                it.show(settings.preferences, design, isDark, words, symbols, picked, onPick, Configuration(configuration))
+                it.show(settings.preferences, design, isDark, words, board, picked, onPick, Configuration(configuration))
             },
         )
     }
@@ -244,10 +250,10 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
         }
 
     fun show(
-        preferences: Preferences, design: Design, isDark: Boolean?, words: List<String>, symbols: Boolean, picked: Int,
+        preferences: Preferences, design: Design, isDark: Boolean?, words: List<String>, board: Board, picked: Int,
         onPick: ((Int) -> Unit)?, configuration: Configuration,
     ) {
-        val wanted = listOf(design, isDark, words, symbols, configuration)
+        val wanted = listOf(design, isDark, words, board, configuration)
         if (wanted != shown) {
             shown = wanted
             val look = if (isDark == null) Look(context, design) else Look(context, design, isDark)
@@ -255,8 +261,8 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
                 context, look, onSelect = {}, onMore = { _, _ -> emptyList() }, isLearned = { false }, onForget = {}, onBackspace = {},
                 onOneHanded = {}, onTool = {}, Feedback(context, preferences, design),
             )
-            input.keyboard.chinese = true
-            input.keyboard.showPage(symbols)
+            input.keyboard.chinese = !board.isPad
+            input.keyboard.showPage(board)
             input.showCandidates(words)
             removeAllViews()
             addView(input, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)

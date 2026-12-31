@@ -72,8 +72,12 @@
     <string name="feel_summary">震动强度、声音大小、长按时间</string>
     <string name="share">我的方案</string>
     <string name="export">导出方案</string>
-    <string name="export_summary">可以备份或发给别人，不包含字体文件</string>
-    <string name="export_name">键盘方案.json</string>
+    <string name="export_summary">可以备份或发给别人</string>
+    <string name="export_name">键盘方案.zip</string>
+    <string name="export_font">把字体也放进去？</string>
+    <string name="export_font_warning">文件会变大。要发给别人的话，请先确认这个字体允许分享。</string>
+    <string name="with_font">带上字体</string>
+    <string name="without_font">不带字体</string>
     <string name="import_">导入方案</string>
     <string name="import_question">使用这份方案？</string>
     <string name="import_warning">会替换现在的配色、大小、按键和按钮。想保留现在的，请先导出。</string>
@@ -140,6 +144,11 @@
     <string name="as_system">跟随系统</string>
     <string name="hold_delay">长按多久出符号</string>
     <string name="slide_step">滑动多远移动一格光标</string>
+    <string name="numbers">数字</string>
+    <string name="phone">电话</string>
+    <string name="date">日期</string>
+    <string name="pad_hint">输入框只收数字、电话或日期时，会自动换成对应的这一页。</string>
+    <string name="held">长按</string>
     <string name="pick_hint">点上面的任意一个键来修改它。</string>
     <string name="digit_row">顶部数字行</string>
     <string name="add_row">在底部加一行</string>

@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.design
 
+import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.nameOf
@@ -21,8 +22,7 @@ internal fun Design.toJson(): JSONObject = JSONObject().apply {
     put("amounts", JSONObject().also { all -> Amount.entries.filter(::isSet).forEach { all.put(it.name, get(it)) } })
     putOpt("picture", picture)
     putOpt("font", font)
-    putOpt("letters", letters?.toJson())
-    putOpt("symbols", symbols?.toJson())
+    for (board in Board.entries) if (rows(board) != board.usual.rows) put(board.id, rows(board).toJson())
     put("tools", JSONArray(tools.map(Key::toJson)))
 }
 
@@ -36,14 +36,23 @@ internal fun designOf(json: JSONObject): Design {
         mode = Mode.entries.find { it.name == json.optString("mode") } ?: default.mode,
         picture = fileName(json.optString("picture")),
         font = fileName(json.optString("font")),
-        letters = rowsOf(json.optJSONArray("letters")),
-        symbols = rowsOf(json.optJSONArray("symbols")),
         tools = keysOf(json.optJSONArray("tools"), Design.MAX_TOOLS).filter { it.action == KeyAction.TEXT || nameOf(it.action) != null },
     )
+    for (board in Board.entries) rowsOf(json.optJSONArray(board.id))?.let { design = design.with(board, it) }
     val amounts = json.optJSONObject("amounts") ?: JSONObject()
     for (amount in Amount.entries) if (amounts.optInt(amount.name, -1) >= 0) design = design.with(amount, amounts.getInt(amount.name))
     return design
 }
+
+/** What the rows of a page are stored under. */
+private val Board.id
+    get() = when (this) {
+        Board.LETTERS -> "letters"
+        Board.SYMBOLS -> "symbols"
+        Board.NUMBER -> "number"
+        Board.PHONE -> "phone"
+        Board.DATE_TIME -> "dateTime"
+    }
 
 /** A name without a path, or a file could point anywhere. */
 private fun fileName(name: String) = name.takeIf { it.matches(Regex("[A-Za-z0-9-]+(\\.[a-z]+)?")) }
