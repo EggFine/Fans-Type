@@ -119,13 +119,18 @@ swipe_to_clear() {
   sleep 1; shot "$1"
   adb shell input motionevent UP "$to" "$y"
 }
-# navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
-navigation_bar_is() {
-  local width height y keys bar shade raw=$out/screen.raw
+raw=$out/screen.raw
+# Sets width and height, for pixel <x> <y>
+screen() {
   adb exec-out screencap > "$raw"
   [ "$(stat -c %s "$raw")" -gt 1000 ] || { echo "no screenshot yet" >&2; return 1; }
   read -r width height < <(od -An -tu4 -N 8 "$raw")
-  pixel() { od -An -tu1 -j $((16 + 4 * ($2 * width + $1))) -N 3 "$raw"; }
+}
+pixel() { od -An -tu1 -j $((16 + 4 * ($2 * width + $1))) -N 3 "$raw"; }
+# navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
+navigation_bar_is() {
+  local y keys bar shade
+  screen || return 1
   y=$(key_at TEXT q | cut -d' ' -f2)
   keys=$(pixel 1 "$y") bar=$(pixel 1 $((height - 3)))
   rm "$raw"
@@ -527,6 +532,27 @@ press TEXT 5; letters nihao; press SPACE
 expect "5你好"
 sleep 1; shot diy
 wait_for "a navigation bar in the new colour" navigation_bar_is dark
+
+# Whether the last row is above the bar with the navigation buttons. That has none where the first key would be.
+last_row_is_free() {
+  local x y empty=1
+  screen || return 1
+  x=$(($(key_at SYMBOLS | cut -d' ' -f1) / 3)) y=$((height - 24 * $(adb shell wm density | grep -o '[0-9]*' | tail -1) / 160))
+  [ "$(pixel 1 "$y")" = "$(pixel "$x" "$y")" ] || empty=0
+  rm "$raw"; [ $empty = 1 ]
+}
+# Also when it comes up for the first time in a new process, which once went wrong now and then
+if [[ $(adb root) != *cannot* ]]; then
+  adb wait-for-device
+  for i in 1 2 3 4 5 6; do
+    adb shell "kill -9 \$(pidof com.eggfine.fanstype)"; sleep 1
+    adb logcat -c
+    adb shell am start -W -n "$activity" > /dev/null
+    wait_for "the keyboard of a new process" open_keyboard
+    last_row_is_free || { shot covered; fail "the last row is behind the navigation bar, at start $i"; }
+  done
+  echo "ok after ${SECONDS}s: the last row is above the navigation bar"
+fi
 
 # With gestures there are buttons beside the line below the keys, ours or the system's own, but never both
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural > /dev/null
