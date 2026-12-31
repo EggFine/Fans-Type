@@ -178,7 +178,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         @Synchronized
         fun exportWords(context: Context, choices: () -> EngineChoices): ByteArray {
             // Never closes an engine, as the keyboard may be using it
-            val engine = opened ?: open(context, choices)
+            val engine = opened ?: open(context, choices = choices)
             return RimeNative.words(engine.handle).also { if (it.isEmpty()) throw IOException("cannot read the learned words") }
         }
 
@@ -216,7 +216,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
          */
         @Synchronized
         fun takeImports(context: Context, choices: () -> EngineChoices) {
-            if (opened == null || hasImports) open(context, choices)
+            if (opened == null || hasImports) open(context, choices = choices)
         }
 
         /** session.cc looks here as well. */
