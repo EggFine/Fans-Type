@@ -136,6 +136,7 @@ class FansTypeService : InputMethodService(), Editor {
 
     private fun showMode() {
         val message = engineMessage
+        inputView?.keyboard?.spelling = preferences.spelling
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         inputView?.showMessage(if (controller.usesEngine && message != null) getString(message) else "")
     }

@@ -20,7 +20,9 @@ enum class FuzzyPinyin(val id: String, val label: String) {
 }
 
 /** What the user has chosen that the engine takes only at its start. */
-data class EngineChoices(val fuzzy: Set<FuzzyPinyin> = emptySet(), val phrases: List<Phrase> = emptyList())
+data class EngineChoices(
+    val spelling: Spelling = Spelling.FULL, val fuzzy: Set<FuzzyPinyin> = emptySet(), val phrases: List<Phrase> = emptyList(),
+)
 
 /** Pinyin by librime with the rime-ice dictionary. */
 class RimeEngine private constructor(private val handle: Long, private val choices: EngineChoices) : InputEngine {
@@ -106,7 +108,9 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             val userDir = File(root, "user").apply { mkdirs() }
             val data = installData(context, root)
             writePhrases(userDir, chosen.phrases)
-            val handle = RimeNative.open(data.path, userDir.path, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) })
+            val handle = RimeNative.open(
+                data.path, userDir.path, chosen.spelling.schema, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
+            )
             if (handle == 0L) {
                 data.deleteRecursively() // copied again at the next start, in case it is damaged
                 throw IOException("librime cannot load the dictionary")

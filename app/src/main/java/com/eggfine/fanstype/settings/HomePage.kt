@@ -2,6 +2,7 @@ package com.eggfine.fanstype.settings
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.engine.FuzzyPinyin
+import com.eggfine.fanstype.engine.Spelling
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -60,7 +62,7 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
     // Half of a second keyboard above the real one would only confuse
     if (!isKeyboardOpen()) {
         Spacer(Modifier.height(12.dp))
-        KeyboardPreview(settings, onPick = { onOpen(Page.COLORS) })
+        KeyboardPreview(settings, spelling = settings.current.spelling, onPick = { onOpen(Page.COLORS) })
     }
 
     Group(stringResource(R.string.diy)) {
@@ -74,6 +76,10 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
 
     Group(stringResource(R.string.typing)) {
         val preferences = settings.current
+        OverlayDropdownPreference(
+            Spelling.entries.map { stringResource(it.title) }, preferences.spelling.ordinal, stringResource(R.string.spelling),
+            onSelectedIndexChange = { preferences.spelling = Spelling.entries[it] },
+        )
         OverlayDropdownPreference(
             listOf(stringResource(R.string.one_handed_off), stringResource(R.string.one_handed_left), stringResource(R.string.one_handed_right)),
             preferences.oneHanded.ordinal, stringResource(R.string.one_handed),
@@ -97,6 +103,18 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
         ArrowPreference(stringResource(R.string.licenses), onClick = { onOpen(Page.LICENSES) })
     }
 }
+
+private val Spelling.title
+    @StringRes get() = when (this) {
+        Spelling.FULL -> R.string.spelling_full
+        Spelling.FLYPY -> R.string.spelling_flypy
+        Spelling.ZIRANMA -> R.string.spelling_ziranma
+        Spelling.MSPY -> R.string.spelling_mspy
+        Spelling.SOGOU -> R.string.spelling_sogou
+        Spelling.ABC -> R.string.spelling_abc
+        Spelling.ZIGUANG -> R.string.spelling_ziguang
+        Spelling.JIAJIA -> R.string.spelling_jiajia
+    }
 
 @Composable
 private fun isKeyboardOpen(): Boolean {

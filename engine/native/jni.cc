@@ -15,17 +15,19 @@ jbyteArray Bytes(JNIEnv* env, const std::string& text) {
   return array;
 }
 
-jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir, jint fuzzy) {
+jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir, jstring schema_id, jint fuzzy) {
   const char* shared = env->GetStringUTFChars(shared_dir, nullptr);
   const char* user = env->GetStringUTFChars(user_dir, nullptr);
+  const char* schema = env->GetStringUTFChars(schema_id, nullptr);
   Session* session = nullptr;
   try {
-    session = Session::Open(shared, user, static_cast<unsigned>(fuzzy));
+    session = Session::Open(shared, user, schema, static_cast<unsigned>(fuzzy));
   } catch (...) {
     // Nothing may be thrown into Java. A damaged dictionary counts as one that cannot be loaded, and is copied again
   }
   env->ReleaseStringUTFChars(shared_dir, shared);
   env->ReleaseStringUTFChars(user_dir, user);
+  env->ReleaseStringUTFChars(schema_id, schema);
   return reinterpret_cast<jlong>(session);
 }
 jboolean Process(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)->Process(key); }
@@ -43,7 +45,7 @@ jbyteArray Candidates(JNIEnv* env, jclass, jlong handle, jint from, jint count) 
 }
 
 const JNINativeMethod kMethods[] = {
-    {"open", "(Ljava/lang/String;Ljava/lang/String;I)J", reinterpret_cast<void*>(Open)},
+    {"open", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)J", reinterpret_cast<void*>(Open)},
     {"close", "(J)V", reinterpret_cast<void*>(Close)},
     {"process", "(JI)Z", reinterpret_cast<void*>(Process)},
     {"select", "(JI)V", reinterpret_cast<void*>(Select)},

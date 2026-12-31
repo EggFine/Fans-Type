@@ -8,6 +8,7 @@ import com.eggfine.fanstype.design.toJson
 import com.eggfine.fanstype.engine.EngineChoices
 import com.eggfine.fanstype.engine.FuzzyPinyin
 import com.eggfine.fanstype.engine.Phrase
+import com.eggfine.fanstype.engine.Spelling
 import org.json.JSONObject
 
 /** Where the keys go when one hand has to reach them all. */
@@ -41,6 +42,10 @@ class Preferences(context: Context) {
         get() = store.getString(DESIGN, null)?.let { runCatching { designOf(JSONObject(it)) }.getOrNull() } ?: Design()
         set(design) = store.edit().putString(DESIGN, design.toJson().toString()).apply()
 
+    var spelling: Spelling
+        get() = store.getString(SPELLING, null).let { id -> Spelling.entries.find { it.id == id } } ?: Spelling.FULL
+        set(spelling) = store.edit().putString(SPELLING, spelling.id).apply()
+
     val fuzzy: Set<FuzzyPinyin> get() = FuzzyPinyin.entries.filterTo(mutableSetOf(), ::isFuzzy)
 
     fun isFuzzy(sound: FuzzyPinyin) = store.getBoolean(FUZZY + sound.id, false)
@@ -52,7 +57,7 @@ class Preferences(context: Context) {
         get() = phrasesOf(store.getString(PHRASES, null))
         set(phrases) = store.edit().putString(PHRASES, phrases.toJson()).apply()
 
-    val engineChoices get() = EngineChoices(fuzzy, phrases)
+    val engineChoices get() = EngineChoices(spelling, fuzzy, phrases)
 
     /**
      * Calls back on the main thread after every change.
@@ -62,7 +67,7 @@ class Preferences(context: Context) {
         val listener = OnSharedPreferenceChangeListener { _, key ->
             onChange(
                 when {
-                    key == null || key.startsWith(FUZZY) || key == PHRASES -> Setting.ENGINE
+                    key == null || key.startsWith(FUZZY) || key == PHRASES || key == SPELLING -> Setting.ENGINE
                     key == DESIGN -> Setting.DESIGN
                     else -> Setting.OTHER
                 },
@@ -77,5 +82,6 @@ class Preferences(context: Context) {
         const val FUZZY = "fuzzy_"
         const val DESIGN = "design"
         const val PHRASES = "phrases"
+        const val SPELLING = "spelling"
     }
 }

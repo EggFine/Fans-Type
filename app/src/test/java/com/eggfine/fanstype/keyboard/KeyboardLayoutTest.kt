@@ -82,4 +82,15 @@ class KeyboardLayoutTest {
         assertEquals(1000f, keys[0].last().right, 0.01f)
         assertEquals("the other rows keep their size", 100f, keys[1].first().let { it.right - it.left }, 0.01f)
     }
+
+    @Test
+    fun theSemicolonOfDoublePinyinFollowsTheLOnce() {
+        val rows = KeyboardLayout.Letters.withSemicolon().rows
+        assertEquals("asdfghjkl;", rows[1].joinToString("") { it.label })
+        assertEquals(KeyboardLayout.Letters.rows - listOf(KeyboardLayout.Letters.rows[1]), rows - listOf(rows[1]))
+        val own = KeyboardLayout(0, KeyboardLayout.Letters.rows + listOf(rows[1].takeLast(1)))
+        assertEquals("the user has one already", own, own.withSemicolon())
+        val withoutL = KeyboardLayout(0, listOf(KeyboardLayout.DIGITS))
+        assertEquals("1234567890;", withoutL.withSemicolon().rows.single().joinToString("") { it.label })
+    }
 }

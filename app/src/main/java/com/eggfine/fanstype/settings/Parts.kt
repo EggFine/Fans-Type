@@ -45,6 +45,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Amount
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
@@ -210,6 +211,7 @@ internal fun ConfirmDialog(
  * @param board which page of keys to show
  * @param words candidates to show; without them the bar has room for the tools
  * @param share how much of the height of the screen it may take: a high keyboard is shown smaller then
+ * @param spelling not for a page that picks a key: it may add one
  * @param onPick called with the position of the touched key. Without it the keys can be pressed, but type nothing.
  */
 @Composable
@@ -222,6 +224,7 @@ internal fun KeyboardPreview(
     words: List<String> = if (board.isPad) emptyList() else SAMPLE,
     picked: Int = -1,
     share: Float = 0.5f,
+    spelling: Spelling = Spelling.FULL,
     onPick: ((Int) -> Unit)? = null,
 ) {
     val configuration = LocalConfiguration.current // its colours and sizes depend on it
@@ -231,7 +234,7 @@ internal fun KeyboardPreview(
             ::PreviewFrame, Modifier.clip(RoundedCornerShape(16.dp)),
             update = {
                 it.highest = highest
-                it.show(settings.preferences, design, isDark, words, board, picked, onPick, Configuration(configuration))
+                it.show(settings.preferences, design, isDark, words, board, picked, spelling, onPick, Configuration(configuration))
             },
         )
     }
@@ -251,7 +254,7 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
 
     fun show(
         preferences: Preferences, design: Design, isDark: Boolean?, words: List<String>, board: Board, picked: Int,
-        onPick: ((Int) -> Unit)?, configuration: Configuration,
+        spelling: Spelling, onPick: ((Int) -> Unit)?, configuration: Configuration,
     ) {
         val wanted = listOf(design, isDark, words, board, configuration)
         if (wanted != shown) {
@@ -269,6 +272,7 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
         }
         val keyboard = (getChildAt(0) as InputView).keyboard
         keyboard.picked = picked
+        keyboard.spelling = spelling
         keyboard.onPick = onPick
     }
 

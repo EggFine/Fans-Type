@@ -1,0 +1,9 @@
+# One scheme of double Pinyin, where each syllable is two keys. build.sh fills in the names.
+__include: fanstype.schema:/
+schema:
+  schema_id: fanstype_@scheme@
+speller:
+  __include: @file@:/speller
+translator:
+  __include: @file@:/translator # also shows what is being composed in full Pinyin
+  max_sentences: 2
