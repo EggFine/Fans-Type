@@ -39,6 +39,8 @@
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
     <string name="suggestions">联想</string>
     <string name="suggestions_summary">提示接下来的词、英文单词、刚复制的内容，打「今天」提示日期，打「12*3=」提示结果</string>
+    <string name="space_out">中英文之间加空格</string>
+    <string name="space_out_summary">中文和英文、数字挨着时自动加，例如：我用 Android 手机，买了 3 本书</string>
     <string name="drop_suggestions">收起联想</string>
     <string name="phrases">短语缩写</string>
     <string name="phrases_summary">打几个字母就出整句，如邮箱、地址</string>

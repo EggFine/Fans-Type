@@ -98,6 +98,9 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
         SwitchPreference(
             preferences.suggests, { preferences.suggests = it }, stringResource(R.string.suggestions), summary = stringResource(R.string.suggestions_summary),
         )
+        SwitchPreference(
+            preferences.spacesOut, { preferences.spacesOut = it }, stringResource(R.string.space_out), summary = stringResource(R.string.space_out_summary),
+        )
         val phrases = preferences.phrases.size
         ArrowPreference(
             stringResource(R.string.phrases), summary = stringResource(R.string.phrases_summary),

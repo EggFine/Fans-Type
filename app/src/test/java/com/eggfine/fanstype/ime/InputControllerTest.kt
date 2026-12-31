@@ -23,7 +23,7 @@ class InputControllerTest {
         var suggestions = emptyList<String>()
         override fun showSuggestions(suggestions: List<String>) { this.suggestions = suggestions }
         override fun replaceBefore(length: Int, text: String) { this.text = this.text.dropLast(length) + text }
-        override fun textBefore(length: Int) = text.takeLast(length)
+        override fun textBefore(length: Int) = (text + composing).takeLast(length)
         var after = ""
         override fun textAfter(length: Int) = after.take(length)
         override fun showReadings(readings: List<String>) { this.readings = readings }
@@ -260,6 +260,50 @@ class InputControllerTest {
         controller.type("ni")
         assertEquals("ni", editor.text)
         assertEquals("", engine.typed)
+    }
+
+    @Test
+    fun aSpaceGoesBetweenChineseAndLetters() {
+        val controller = InputController(FakePinyin(), editor)
+        fun type(letters: String, last: EngineKey) = controller.type(letters).also { controller.onKey(last) }
+        type("ni", EngineKey.Space)
+        type("ok", EngineKey.Enter)
+        assertEquals("not unless the user wants it", "你ok", editor.text)
+        controller.spacesOut = true
+        type("ni", EngineKey.Space)
+        controller.onKey(EngineKey.Symbol("3"))
+        controller.onKey(EngineKey.Symbol("0"))
+        controller.type("ni")
+        controller.selectCandidate(0)
+        assertEquals("你ok 你 30 你", editor.text)
+        controller.onKey(EngineKey.Symbol("，"))
+        controller.chinese = false
+        controller.type("hi")
+        assertEquals("你ok 你 30 你，hi", editor.text)
+        controller.onKey(EngineKey.Space)
+        controller.chinese = true
+        type("ni", EngineKey.Space)
+        assertEquals("there is one already", "你ok 你 30 你，hi 你", editor.text)
+    }
+
+    @Test
+    fun aSpaceThatWasDeletedStaysAway() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.spacesOut = true
+        editor.text = "你 "
+        controller.onKey(EngineKey.Backspace)
+        controller.onKey(EngineKey.Symbol("A"))
+        assertEquals("你A", editor.text)
+        controller.onKey(EngineKey.Backspace)
+        controller.onKey(EngineKey.Symbol("B"))
+        assertEquals("only right after that", "你 B", editor.text)
+        editor.text = "𠮷"
+        controller.onKey(EngineKey.Symbol("1"))
+        assertEquals("a rare character counts as well", "𠮷 1", editor.text)
+        controller.start(bypassEngine = true)
+        editor.text = "你"
+        controller.onKey(EngineKey.Symbol("a"))
+        assertEquals("not in an address or a password", "你a", editor.text)
     }
 
     @Test

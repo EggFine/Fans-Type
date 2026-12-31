@@ -92,6 +92,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 Setting.OTHER -> {
                     showTraditional()
                     changeSuggester()
+                    controller.spacesOut = preferences.spacesOut
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
                 }
@@ -99,6 +100,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         }
         clipboard.addPrimaryClipChangedListener(onCopy)
         showTraditional()
+        controller.spacesOut = preferences.spacesOut
         startEngine()
     }
 
