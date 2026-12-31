@@ -61,9 +61,16 @@ class FooterBar(
             }
             // Only the first finger, also when another one stays longer
             MotionEvent.ACTION_MOVE -> event.findPointerIndex(finger).let { if (footer.slides && it >= 0) slide(event.getX(it)) }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> moveCursor = null
+            // The next finger may get the same number
+            MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == finger) letGo()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> letGo()
         }
         return true
+    }
+
+    private fun letGo() {
+        finger = MotionEvent.INVALID_POINTER_ID
+        moveCursor = null
     }
 
     private fun slide(x: Float) {
@@ -83,7 +90,7 @@ class FooterBar(
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility != VISIBLE) moveCursor = null
+        if (visibility != VISIBLE) letGo()
     }
 
     companion object {

@@ -2,6 +2,7 @@ package com.eggfine.fanstype.keyboard
 
 import com.eggfine.fanstype.engine.Spelling
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +51,15 @@ class KeyboardLayoutTest {
         }
         val own = KeyboardLayout(0, listOf(listOf(Key(KeyAction.SWITCH_IME, ""), Key(KeyAction.TEXT, "a"))))
         assertEquals("no key could take its room", own.rows, own.withoutGlobe().rows)
+    }
+
+    @Test
+    fun everyPageCountsAsUsualUntilItsKeysAreChanged() {
+        for (board in Board.entries) {
+            val rows = board.usual.rows
+            assertTrue("$board", board.isUsual(rows) && board.isUsual(listOf(KeyboardLayout.DIGITS) + rows))
+            assertFalse("$board", board.isUsual(rows.drop(1)) || board.isUsual(rows + listOf(KeyboardLayout.DIGITS)))
+        }
     }
 
     @Test
