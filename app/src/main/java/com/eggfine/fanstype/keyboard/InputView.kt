@@ -246,9 +246,12 @@ class InputView(
      * landscape.
      */
     override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
+        val before = systemInsets
         systemInsets = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         hasGestureLine = hasFreeGestureLine(context, windowInsets)
         applyInsets()
+        // Android 14 says so only after it has decided how high the window is, and keeps to that until something else changes
+        if (systemInsets != before) post(keyboard::requestLayout)
         return windowInsets
     }
 
