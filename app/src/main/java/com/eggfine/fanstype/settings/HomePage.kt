@@ -5,13 +5,16 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -53,8 +57,11 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
         rememberTextFieldState(), Modifier.fillMaxWidth().padding(top = 12.dp).testTag("try_it"),
         label = stringResource(R.string.try_it), useLabelAsPlaceholder = true,
     )
-    Spacer(Modifier.height(12.dp))
-    KeyboardPreview(settings, onPick = { onOpen(Page.COLORS) })
+    // Half of a second keyboard above the real one would only confuse
+    if (!isKeyboardOpen()) {
+        Spacer(Modifier.height(12.dp))
+        KeyboardPreview(settings, onPick = { onOpen(Page.COLORS) })
+    }
 
     Group(stringResource(R.string.diy)) {
         ArrowPreference(stringResource(R.string.colors), summary = stringResource(R.string.colors_summary), onClick = { onOpen(Page.COLORS) })
@@ -83,6 +90,14 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
     Group {
         ArrowPreference(stringResource(R.string.licenses), onClick = { onOpen(Page.LICENSES) })
     }
+}
+
+@Composable
+private fun isKeyboardOpen(): Boolean {
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    val isOpen by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    return isOpen
 }
 
 @Composable
