@@ -138,6 +138,17 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
     }
 }
 
+/** The pages of keys, each of which the user can arrange. The last three belong to fields that take nothing but digits and signs. */
+enum class Board(val usual: KeyboardLayout) {
+    LETTERS(KeyboardLayout.Letters),
+    SYMBOLS(KeyboardLayout.Symbols),
+    NUMBER(KeyboardLayout.Number),
+    PHONE(KeyboardLayout.Phone),
+    DATE_TIME(KeyboardLayout.DateTime);
+
+    val isPad get() = this != LETTERS && this != SYMBOLS
+}
+
 /** The key under a touch. Gaps and the edges beside a short row belong to the nearest key, so no touch is lost. */
 fun List<PlacedKey>.keyAt(x: Float, y: Float): PlacedKey? {
     val rowTop = map { it.top }.distinct().let { tops -> tops.lastOrNull { it <= y } ?: tops.firstOrNull() }

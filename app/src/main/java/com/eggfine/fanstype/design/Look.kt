@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.KeyboardLayout
 import kotlin.math.roundToInt
 
@@ -49,16 +50,18 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     val hintSize = scaled(context, R.dimen.keyboard_hint_size, Amount.HINT_SIZE)
     val candidateSize = scaled(context, R.dimen.candidate_text_size, Amount.CANDIDATE_SIZE)
 
-    val letters = design.letters?.let { KeyboardLayout(KeyboardLayout.Letters.firstId, it) } ?: KeyboardLayout.Letters
-    val symbols = design.symbols?.let { KeyboardLayout(KeyboardLayout.Symbols.firstId, it) } ?: KeyboardLayout.Symbols
+    private val layouts = Board.entries.associateWith { KeyboardLayout(it.usual.firstId, design.rows(it)) }
 
     /** Seven high rows would push the last ones off the screen, and the text with them. */
     private val pages = PageHeights(
         rowHeight = px(if (isLandscape) Amount.ROW_HEIGHT_LANDSCAPE else Amount.ROW_HEIGHT),
-        letterRows = letters.rowCount,
+        letterRows = design.rows(Board.LETTERS).size,
         room = (context.resources.configuration.screenHeightDp * density * if (isLandscape) MOST_LANDSCAPE else MOST).toInt() - barHeight - bottom,
         least = (LEAST_ROW * density).roundToInt(),
     )
+
+    /** The same object every time. */
+    fun layoutOf(board: Board) = layouts.getValue(board)
 
     fun heightOf(page: KeyboardLayout) = pages.of(page.rowCount)
 

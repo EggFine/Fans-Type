@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.design
 
+import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardLayout
@@ -25,12 +26,31 @@ class DesignTest {
             mode = Mode.DARK,
             picture = "picture-1.jpg",
             font = "font-1.ttf",
-            letters = listOf(KeyboardLayout.DIGITS) + KeyboardLayout.Letters.rows,
-            symbols = listOf(listOf(phrase)),
             tools = listOf(Key(KeyAction.PASTE, ""), phrase),
-        ).with(Amount.RADIUS, 20).with(Amount.HOLD_DELAY, Amount.HOLD_DELAY.default)
+        ).with(Board.LETTERS, listOf(KeyboardLayout.DIGITS) + KeyboardLayout.Letters.rows).with(Board.SYMBOLS, listOf(listOf(phrase)))
+            .with(Board.PHONE, KeyboardLayout.Phone.rows.reversed()).with(Amount.RADIUS, 20).with(Amount.HOLD_DELAY, Amount.HOLD_DELAY.default)
         assertEquals(design, read(design.toJson().toString()))
         assertEquals(Design(), read(Design().toJson().toString()))
+    }
+
+    @Test
+    fun theUsualKeysAreNotStoredAndComeBackWithoutAny() {
+        for (board in Board.entries) {
+            val changed = Design().with(board, listOf(KeyboardLayout.DIGITS, emptyList()))
+            assertEquals(listOf(KeyboardLayout.DIGITS), changed.rows(board))
+            assertEquals("the other pages stay", Board.entries - board, Board.entries.filter { changed.rows(it) == it.usual.rows })
+            assertEquals(Design(), changed.with(board, board.usual.rows))
+            assertEquals(Design(), changed.with(board, listOf(emptyList())))
+        }
+    }
+
+    /** Files and settings from the version before the other pages could be changed. */
+    @Test
+    fun olderDesignsKeepTheirKeys() {
+        val design = read("""{"format":"fanstype-design","letters":[[{"action":"TEXT","label":"q"}]],"symbols":[[{"action":"SPACE"}]]}""")
+        assertEquals("q", design.rows(Board.LETTERS).single().single().label)
+        assertEquals(KeyAction.SPACE, design.rows(Board.SYMBOLS).single().single().action)
+        assertEquals(KeyboardLayout.Number.rows, design.rows(Board.NUMBER))
     }
 
     @Test
@@ -56,20 +76,21 @@ class DesignTest {
         assertEquals(Theme.PLAIN.dark, design.dark)
         assertNull(design.picture)
         assertEquals(listOf(KeyAction.COPY), design.tools.map { it.action })
-        val row = design.letters!!.single()
+        val row = design.rows(Board.LETTERS).single()
         assertEquals(listOf("1", "2"), row.first().held)
         assertEquals(listOf(Design.WIDTHS.start, Design.WIDTHS.endInclusive), row.map { it.weight })
-        assertNull("no key at all", design.symbols)
+        assertEquals("no key at all", KeyboardLayout.Symbols.rows, design.rows(Board.SYMBOLS))
     }
 
     @Test
     fun aFileCannotHaveMoreKeysThanAScreenReaderCanTellApart() {
         val row = List(30) { """{"action":"TEXT","label":"x"}""" }.joinToString(",", "[", "]")
-        val letters = read("""{"format":"fanstype-design","letters":${List(30) { row }}}""").letters!!
+        val letters = read("""{"format":"fanstype-design","letters":${List(30) { row }}}""").rows(Board.LETTERS)
         assertEquals(Design.MAX_ROWS, letters.size)
         assertTrue(letters.all { it.size == Design.MAX_KEYS_IN_ROW })
-        assertTrue(Design.MAX_ROWS * Design.MAX_KEYS_IN_ROW <= KeyboardLayout.Symbols.firstId - KeyboardLayout.Letters.firstId)
-        assertTrue(Design.MAX_ROWS * Design.MAX_KEYS_IN_ROW <= KeyboardLayout.Number.firstId - KeyboardLayout.Symbols.firstId)
+        for ((board, next) in Board.entries.zipWithNext()) {
+            assertTrue(Design.MAX_ROWS * Design.MAX_KEYS_IN_ROW <= next.usual.firstId - board.usual.firstId)
+        }
     }
 
     @Test

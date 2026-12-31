@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.cut
+import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardLayout
@@ -42,6 +43,15 @@ private val KeyAction.title
         else -> nameOf(this)!!
     }
 
+private val Board.title
+    @StringRes get() = when (this) {
+        Board.LETTERS -> R.string.letters
+        Board.SYMBOLS -> R.string.symbols
+        Board.NUMBER -> R.string.numbers
+        Board.PHONE -> R.string.phone
+        Board.DATE_TIME -> R.string.date
+    }
+
 /** What the usual keys for these show; the others have a picture or a name. */
 private fun labelOf(action: KeyAction) = when (action) {
     KeyAction.SYMBOLS -> "?123"
@@ -54,34 +64,32 @@ private fun labelOf(action: KeyAction) = when (action) {
 @Composable
 internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
     val design = settings.design
-    var isSymbols by rememberSaveable { mutableStateOf(false) }
+    var board by rememberSaveable { mutableStateOf(Board.LETTERS) }
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
-    val rows = (if (isSymbols) design.symbols else design.letters) ?: (if (isSymbols) KeyboardLayout.Symbols else KeyboardLayout.Letters).rows
-    val usual = if (isSymbols) KeyboardLayout.Symbols.rows else KeyboardLayout.Letters.rows
+    val rows = design.rows(board)
 
-    /** Rows without keys are dropped; the usual keys are not stored, so that they can still get better with an update. */
     fun change(new: List<List<Key>>, pick: Int?) {
-        val kept = new.filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() && it != usual }
-        settings.change(if (isSymbols) design.copy(symbols = kept) else design.copy(letters = kept))
+        settings.change(design.with(board, new))
         picked = pick
     }
 
     val position = picked?.let { positionOf(rows, it) }
     SettingsPage(
         stringResource(R.string.layout), onBack,
-        onReset = { change(usual, null) },
-        pinned = { KeyboardPreview(settings, symbols = isSymbols, picked = picked ?: -1, onPick = { picked = it.takeUnless { it == picked } }) },
+        onReset = { change(board.usual.rows, null) },
+        pinned = { KeyboardPreview(settings, board = board, picked = picked ?: -1, onPick = { picked = it.takeUnless { it == picked } }) },
     ) {
         Group {
-            Tabs(stringResource(R.string.letters), stringResource(R.string.symbols), isSymbols) {
-                isSymbols = it
+            Tabs(Board.entries.map { stringResource(it.title) }, board.ordinal) {
+                board = Board.entries[it]
                 picked = null
             }
+            if (board.isPad) Note(stringResource(R.string.pad_hint))
         }
         if (position == null) {
             Group {
                 Note(stringResource(R.string.pick_hint))
-                if (!isSymbols) {
+                if (board == Board.LETTERS) {
                     val hasDigits = rows.first() == KeyboardLayout.DIGITS
                     SwitchPreference(
                         hasDigits, { change(if (it) listOf(KeyboardLayout.DIGITS) + rows else rows.drop(1), null) },
@@ -96,7 +104,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
         } else {
             val (row, column) = position
             KeyEditor(
-                rows[row][column],
+                rows[row][column], hasChinese = !board.isPad,
                 onChange = { change(rows.replacing(row) { keys -> keys.replacing(column) { _ -> it } }, picked) },
                 canGoLeft = column > 0 || row > 0,
                 canGoRight = column < rows[row].lastIndex || row < rows.lastIndex,
@@ -145,11 +153,11 @@ internal fun List<List<Key>>.moving(row: Int, column: Int, step: Int): Pair<List
 
 @Composable
 private fun KeyEditor(
-    key: Key, onChange: (Key) -> Unit, canGoLeft: Boolean, canGoRight: Boolean, canAdd: Boolean,
+    key: Key, hasChinese: Boolean, onChange: (Key) -> Unit, canGoLeft: Boolean, canGoRight: Boolean, canAdd: Boolean,
     onMove: (Int) -> Unit, onAdd: () -> Unit, onRemove: () -> Unit,
 ) {
     Group {
-        KeyRows(key, onChange)
+        KeyRows(key, hasChinese, onChange)
         val (least, most) = Design.WIDTHS.start to Design.WIDTHS.endInclusive
         // Steps of a tenth of a letter
         var width by remember(key) { mutableStateOf(key.weight) }
@@ -171,9 +179,12 @@ private fun KeyEditor(
     }
 }
 
-/** What a key types and offers when held. */
+/**
+ * What a key types and offers when held.
+ * @param hasChinese whether the key is on a page that is also there while the user types Chinese
+ */
 @Composable
-private fun KeyRows(key: Key, onChange: (Key) -> Unit) {
+private fun KeyRows(key: Key, hasChinese: Boolean, onChange: (Key) -> Unit) {
     var asks by rememberSaveable { mutableStateOf<KeyText?>(null) }
     val actions = KeyAction.entries
     OverlayDropdownPreference(
@@ -186,18 +197,18 @@ private fun KeyRows(key: Key, onChange: (Key) -> Unit) {
     )
     if (key.action == KeyAction.TEXT) {
         ArrowPreference(stringResource(R.string.key_text), summary = key.label, onClick = { asks = KeyText.TAP })
-        ArrowPreference(
+        if (hasChinese) ArrowPreference(
             stringResource(R.string.held_chinese), summary = key.heldInChinese.joinToString(" ").ifEmpty { stringResource(R.string.nothing) },
             onClick = { asks = KeyText.HELD_IN_CHINESE },
         )
         ArrowPreference(
-            stringResource(R.string.held_english), summary = key.held.joinToString(" ").ifEmpty { stringResource(R.string.nothing) },
+            stringResource(if (hasChinese) R.string.held_english else R.string.held), summary = key.held.joinToString(" ").ifEmpty { stringResource(R.string.nothing) },
             onClick = { asks = KeyText.HELD },
         )
     }
     val asked = asks ?: return
     TextDialog(
-        stringResource(asked.title),
+        stringResource(if (asked == KeyText.HELD && !hasChinese) R.string.held else asked.title),
         stringResource(if (asked == KeyText.TAP) R.string.key_text_hint else R.string.held_hint),
         when (asked) {
             KeyText.TAP -> key.label
@@ -212,7 +223,7 @@ private fun KeyRows(key: Key, onChange: (Key) -> Unit) {
         onChange(
             when (asked) {
                 KeyText.TAP -> key.copy(label = text.cut())
-                KeyText.HELD -> key.copy(held = held)
+                KeyText.HELD -> key.copy(held = held, heldInChinese = if (hasChinese) key.heldInChinese else held)
                 KeyText.HELD_IN_CHINESE -> key.copy(heldInChinese = held)
             },
         )

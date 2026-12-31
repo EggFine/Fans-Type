@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.design
 
+import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 
 /** A part of the keyboard that has a colour of its own. */
@@ -59,7 +60,7 @@ enum class Mode { SYSTEM, LIGHT, DARK }
  * @property amounts only what differs from the default
  * @property picture the file behind the keys, in the folder of [DesignFiles]
  * @property font likewise
- * @property letters the rows of keys; null for the usual ones
+ * @property boards the rows of keys on the pages that the user has changed
  * @property tools the buttons above the keys while there are no candidates
  */
 data class Design(
@@ -69,8 +70,7 @@ data class Design(
     private val amounts: Map<Amount, Int> = emptyMap(),
     val picture: String? = null,
     val font: String? = null,
-    val letters: List<List<Key>>? = null,
-    val symbols: List<List<Key>>? = null,
+    private val boards: Map<Board, List<List<Key>>> = emptyMap(),
     val tools: List<Key> = emptyList(),
 ) {
     operator fun get(amount: Amount) = amounts[amount] ?: amount.default
@@ -80,6 +80,16 @@ data class Design(
     /** @param value null for the default */
     fun with(amount: Amount, value: Int?) =
         copy(amounts = if (value == null) amounts - amount else amounts + (amount to value.coerceIn(amount.range)))
+
+    fun rows(board: Board) = boards[board] ?: board.usual.rows
+
+    /**
+     * Without any key the usual ones come back. Those are not stored, so that they can still get better with an update.
+     */
+    fun with(board: Board, rows: List<List<Key>>): Design {
+        val kept = rows.filter { it.isNotEmpty() }
+        return copy(boards = if (kept.isEmpty() || kept == board.usual.rows) boards - board else boards + (board to kept))
+    }
 
     /** The colours of [theme], and the outline that one of them needs to tell the keys from the background. A thin outline goes with that theme. */
     fun with(theme: Theme): Design {

@@ -109,11 +109,23 @@ private fun Value(text: String) = Text(
 @Composable
 private fun ShareRows(settings: SettingsState) {
     var asksToReset by rememberSaveable { mutableStateOf(false) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(settings::write) }
+    var asksForFont by rememberSaveable { mutableStateOf(false) }
+    var withFont by rememberSaveable { mutableStateOf(false) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { settings.write(it, withFont) }
+    }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(settings::read) }
     val fileName = stringResource(R.string.export_name)
-    ArrowPreference(stringResource(R.string.export), summary = stringResource(R.string.export_summary), onClick = { export.launch(fileName) })
-    // Some file managers do not know what JSON is and give it another type
+    fun export(font: Boolean) {
+        asksForFont = false
+        withFont = font
+        export.launch(fileName)
+    }
+    ArrowPreference(
+        stringResource(R.string.export), summary = stringResource(R.string.export_summary),
+        onClick = { if (settings.design.font == null) export(font = false) else asksForFont = true },
+    )
+    // Some file managers give it another type
     ArrowPreference(stringResource(R.string.import_), onClick = { import.launch(arrayOf("*/*")) })
     ArrowPreference(
         stringResource(R.string.reset_all), titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
@@ -126,8 +138,15 @@ private fun ShareRows(settings: SettingsState) {
             onDismiss = settings::dropImported, onConfirm = settings::takeImported,
         ) {
             // Low enough to leave room for the buttons
-            KeyboardPreview(settings, Modifier.padding(bottom = 16.dp), design, share = 0.35f, onPick = {})
+            KeyboardPreview(settings, Modifier.padding(bottom = 16.dp), settings.withOwnFont(design), share = 0.35f, onPick = {})
         }
+    }
+    if (asksForFont) {
+        ConfirmDialog(
+            stringResource(R.string.export_font), stringResource(R.string.export_font_warning),
+            onDismiss = { asksForFont = false }, onConfirm = { export(font = true) },
+            no = stringResource(R.string.without_font), yes = stringResource(R.string.with_font), onNo = { export(font = false) },
+        )
     }
     if (asksToReset) {
         ConfirmDialog(

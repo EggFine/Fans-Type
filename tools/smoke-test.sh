@@ -290,6 +290,9 @@ adb shell input keyevent 4; sleep 1
 wait_for "the row for the keys" tap_on 'text="Keys"'
 wait_for "the switch for digits" tap_on 'text="Digits above the letters"'
 sleep 1; shot keys
+wait_for "the page for digits" tap_on 'text="Digits"'
+wait_for "what it is for" on_screen 'text="Fields that take only numbers, a phone number or a date bring up this page by themselves."'
+shot pads
 adb shell input keyevent 4; sleep 1
 wait_for "the keyboard with its new keys" back_to_field
 wait_for "a row of digits" key_known TEXT 5

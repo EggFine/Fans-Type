@@ -70,11 +70,13 @@ internal class SettingsState(private val context: Context, val preferences: Pref
         imported = it
     }
 
-    /** The font stays, as the file has none. */
+    /** Not every file has a font: the one in use stays then. */
+    fun withOwnFont(design: Design) = design.copy(font = design.font ?: this.design.font)
+
     fun takeImported() {
         val design = imported ?: return
         imported = null
-        keepFiles(design.copy(font = preferences.design.font))
+        keepFiles(withOwnFont(design))
     }
 
     fun dropImported() {
@@ -83,11 +85,10 @@ internal class SettingsState(private val context: Context, val preferences: Pref
         worker.execute { files.clean(design, preferences.design) }
     }
 
-    fun write(uri: Uri) {
+    fun write(uri: Uri, withFont: Boolean) {
         val design = design
         work(R.string.not_exported, {
-            val text = files.export(design)
-            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } ?: throw IOException("cannot write")
+            context.contentResolver.openOutputStream(uri, "wt")?.use { files.export(design, withFont, it) } ?: throw IOException("cannot write")
         }) { say(R.string.exported) }
     }
 
