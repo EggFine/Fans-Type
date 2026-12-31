@@ -1,6 +1,7 @@
 package com.eggfine.fanstype.ime
 
-import android.content.res.Configuration
+import android.content.Intent
+import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.util.Log
@@ -10,6 +11,7 @@ import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.DirectEngine
 import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.RimeEngine
@@ -18,7 +20,10 @@ import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardView
+import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Preferences
+import com.eggfine.fanstype.settings.Setting
+import com.eggfine.fanstype.settings.SettingsActivity
 import java.util.concurrent.Executors
 
 class FansTypeService : InputMethodService(), Editor {
@@ -44,8 +49,12 @@ class FansTypeService : InputMethodService(), Editor {
     override fun onCreate() {
         super.onCreate()
         preferences = Preferences(this)
-        stopObserving = preferences.observe { isFuzzy ->
-            if (isFuzzy) startEngine() else inputView?.oneHanded = preferences.oneHanded
+        stopObserving = preferences.observe { setting ->
+            when (setting) {
+                Setting.FUZZY -> startEngine()
+                Setting.DESIGN -> redesign()
+                Setting.OTHER -> inputView?.oneHanded = preferences.oneHanded
+            }
         }
         startEngine()
     }
@@ -79,15 +88,19 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun onCreateInputView(): View {
         shownInputType = null
+        val design = preferences.design
+        val look = Look(this, design)
         val view = InputView(
             this,
+            look,
             onSelect = controller::selectCandidate,
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
             onForget = controller::forgetCandidate,
             onBackspace = { controller.onKey(EngineKey.Backspace) },
             onOneHanded = { preferences.oneHanded = it },
-            feedback = Feedback(this, preferences),
+            onTool = { onKey(it, it.label) },
+            feedback = Feedback(this, preferences, design),
         )
         view.oneHanded = preferences.oneHanded
         view.keyboard.onKey = ::onKey
@@ -97,21 +110,28 @@ class FansTypeService : InputMethodService(), Editor {
         }
         view.keyboard.onSlide = ::slideCursor
         inputView = view
-        blendNavigationBar()
+        blendNavigationBar(look)
         showMode()
         return view
     }
 
     /** By default the system lays a grey veil over the navigation bar below the keys, or gives it a colour of its own. */
-    private fun blendNavigationBar() {
+    private fun blendNavigationBar(look: Look) {
         val window = window.window ?: return
         window.isNavigationBarContrastEnforced = false
         @Suppress("DEPRECATION") // from Android 15 on it is always transparent
-        window.navigationBarColor = getColor(R.color.keyboard_background)
-        val isDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        window.navigationBarColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) Color.TRANSPARENT else look.background
         window.insetsController?.setSystemBarsAppearance(
-            if (isDark) 0 else APPEARANCE_LIGHT_NAVIGATION_BARS, APPEARANCE_LIGHT_NAVIGATION_BARS,
+            if (look.isBackgroundLight) APPEARANCE_LIGHT_NAVIGATION_BARS else 0, APPEARANCE_LIGHT_NAVIGATION_BARS,
         )
+    }
+
+    /** The keyboard may be open while the user changes it, as the settings have a field to try it. */
+    private fun redesign() {
+        if (inputView == null) return
+        controller.finish()
+        setInputView(onCreateInputView())
+        if (isInputViewShown) currentInputEditorInfo?.let { onStartInputView(it, false) }
     }
 
     private fun showMode() {
@@ -141,7 +161,7 @@ class FansTypeService : InputMethodService(), Editor {
             return suggestShift()
         }
         shownInputType = info.inputType
-        inputView?.keyboard?.reset(layoutFor(info.inputType))
+        inputView?.keyboard?.reset(padFor(info.inputType))
         suggestShift()
     }
 
@@ -206,8 +226,33 @@ class FansTypeService : InputMethodService(), Editor {
             KeyAction.SWITCH_IME -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             KeyAction.SWITCH_LANGUAGE -> switchLanguage()
             KeyAction.SHIFT, KeyAction.SYMBOLS, KeyAction.LETTERS -> Unit // KeyboardView's own business
+            KeyAction.LEFT -> moveCursor(-1)
+            KeyAction.RIGHT -> moveCursor(1)
+            KeyAction.SELECT_ALL -> edit(android.R.id.selectAll)
+            KeyAction.COPY -> edit(android.R.id.copy)
+            KeyAction.CUT -> edit(android.R.id.cut)
+            KeyAction.PASTE -> edit(android.R.id.paste)
+            KeyAction.UNDO -> edit(android.R.id.undo)
+            KeyAction.HIDE -> requestHideSelf(0)
+            KeyAction.ONE_HANDED ->
+                preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
+            KeyAction.SETTINGS -> {
+                requestHideSelf(0)
+                startActivity(Intent(this, SettingsActivity::class.java).addFlags(OPEN_ONCE))
+            }
         }
         suggestShift()
+    }
+
+    private fun moveCursor(steps: Int) {
+        controller.finish()
+        slideCursor()?.invoke(steps)
+    }
+
+    /** What the menu of the text field does as well. A word that is being composed stays as it is. */
+    private fun edit(menuItem: Int) {
+        controller.finish()
+        currentInputConnection?.performContextMenuAction(menuItem)
     }
 
     /** In a field that takes no Chinese the choice would only show in the next one, as a surprise. */
@@ -242,5 +287,10 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun performEnter() {
         if (!sendDefaultEditorAction(true)) sendKeyChar('\n')
+    }
+
+    private companion object {
+        /** The settings may be open already. */
+        const val OPEN_ONCE = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
     }
 }

@@ -1,117 +1,92 @@
 package com.eggfine.fanstype.settings
 
-import android.app.Activity
-import android.app.AlertDialog
-import android.content.ComponentName
-import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
-import android.view.WindowInsets
-import android.view.inputmethod.InputMethodManager
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.RadioGroup
-import android.widget.ScrollView
-import android.widget.Switch
-import com.eggfine.fanstype.R
-import com.eggfine.fanstype.engine.FuzzyPinyin
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import com.eggfine.fanstype.engine.RimeEngine
 import kotlin.concurrent.thread
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
 
-/** Walks the user through the two steps Android requires before a new keyboard can be used. */
-class SettingsActivity : Activity() {
-    private var stopObserving = {}
+/** The app itself: how to turn the keyboard on, and everything that can be made different about it. */
+class SettingsActivity : ComponentActivity() {
+    private val setup by lazy { Setup(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_settings)
-        findViewById<Button>(R.id.enable).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        val preferences = Preferences(this)
+        setContent {
+            val isDark = isSystemInDarkTheme()
+            LaunchedEffect(isDark) {
+                val bars = if (isDark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+                enableEdgeToEdge(bars, bars)
+            }
+            MiuixTheme(remember { ThemeController(ColorSchemeMode.System) }) {
+                Pages(rememberSettings(preferences), setup)
+            }
         }
-        findViewById<Button>(R.id.select).setOnClickListener {
-            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-        }
-        findViewById<Button>(R.id.licenses).setOnClickListener { showLicenses() }
-        keepCursorInView()
-        showChoices()
         // While the user is still reading, so that Chinese works from the first word on
         if (savedInstanceState == null) thread { runCatching { RimeEngine.prepare(applicationContext) } }
-    }
-
-    /** The keyboard may cover the line being typed, for one when the screen is turned. */
-    private fun keepCursorInView() {
-        val page = findViewById<ScrollView>(R.id.page)
-        val field = findViewById<EditText>(R.id.try_it)
-        page.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            val isTyping = field.hasFocus() && page.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-            if (isTyping && bottom - top != oldBottom - oldTop) page.post { field.bringPointIntoView(field.selectionEnd) }
-        }
-    }
-
-    private fun showChoices() {
-        val preferences = Preferences(this)
-        val keys = findViewById<LinearLayout>(R.id.keys)
-        addSwitch(keys, getString(R.string.vibrate), preferences.vibrate) { preferences.vibrate = it }
-        addSwitch(keys, getString(R.string.sound), preferences.sound) { preferences.sound = it }
-        addSwitch(keys, getString(R.string.enlarge), preferences.enlarge) { preferences.enlarge = it }
-
-        val sides = findViewById<RadioGroup>(R.id.one_handed)
-        val buttons = mapOf(R.id.one_handed_off to OneHanded.OFF, R.id.one_handed_left to OneHanded.LEFT, R.id.one_handed_right to OneHanded.RIGHT)
-        fun showSide() {
-            sides.setOnCheckedChangeListener(null) // only what the user taps is a choice
-            sides.check(buttons.entries.first { it.value == preferences.oneHanded }.key)
-            sides.setOnCheckedChangeListener { _, button -> buttons[button]?.let { preferences.oneHanded = it } }
-        }
-        showSide()
-        stopObserving = preferences.observe { isFuzzy -> if (!isFuzzy) showSide() } // the keyboard can change it as well
-
-        val fuzzy = findViewById<LinearLayout>(R.id.fuzzy)
-        for (sound in FuzzyPinyin.entries) {
-            addSwitch(fuzzy, sound.label, preferences.isFuzzy(sound)) { preferences.setFuzzy(sound, it) }
-        }
-    }
-
-    private fun addSwitch(rows: LinearLayout, label: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
-        val switch = layoutInflater.inflate(R.layout.setting_switch, rows, false) as Switch
-        switch.text = label
-        switch.isChecked = isOn
-        switch.setOnCheckedChangeListener { _, on -> onChange(on) }
-        rows.addView(switch)
-    }
-
-    override fun onDestroy() {
-        stopObserving()
-        super.onDestroy()
-    }
-
-    /** The files engine/native/build.sh collects from what it compiles. */
-    private fun showLicenses() {
-        val files = assets.list("licenses").orEmpty()
-        AlertDialog.Builder(this)
-            .setTitle(R.string.licenses_intro)
-            .setItems(files.map { it.removeSuffix(".txt") }.toTypedArray()) { _, which ->
-                val text = assets.open("licenses/${files[which]}").bufferedReader().use { it.readText() }
-                AlertDialog.Builder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).show()
-            }
-            .show()
     }
 
     /** The keyboard picker is a dialog: closing it returns the focus without resuming the activity. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) showProgress()
+        if (hasFocus) setup.check()
     }
+}
 
-    private fun showProgress() {
-        val enabled = getSystemService(InputMethodManager::class.java).enabledInputMethodList
-            .any { it.packageName == packageName }
-        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        val selected = enabled && current?.let(ComponentName::unflattenFromString)?.packageName == packageName
-        findViewById<Button>(R.id.enable).setText(if (enabled) R.string.enable_done else R.string.enable)
-        findViewById<Button>(R.id.select).apply {
-            isEnabled = enabled
-            setText(if (selected) R.string.select_done else R.string.select)
+enum class Page { HOME, COLORS, SIZES, KEYS, TOOLS, FEEL, FUZZY, LICENSES }
+
+/** The pages lie one level below the first one. */
+@Composable
+internal fun Pages(settings: SettingsState, setup: Setup) {
+    var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    val states = rememberSaveableStateHolder()
+    BackHandler(page != Page.HOME) { page = Page.HOME }
+    AnimatedContent(
+        page,
+        Modifier.semantics { testTagsAsResourceId = true }, // for tools/smoke-test.sh
+        transitionSpec = {
+            val forward = if (targetState == Page.HOME) -1 else 1
+            (slideInHorizontally { it / 4 * forward } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 * forward } + fadeOut())
+        },
+        label = "page",
+    ) { shown ->
+        states.SaveableStateProvider(shown) {
+            val back = { page = Page.HOME }
+            when (shown) {
+                Page.HOME -> HomePage(settings, setup, onOpen = { page = it })
+                Page.COLORS -> ColorsPage(settings, back)
+                Page.SIZES -> SizesPage(settings, back)
+                Page.KEYS -> KeysPage(settings, back)
+                Page.TOOLS -> ToolsPage(settings, back)
+                Page.FEEL -> FeelPage(settings, back)
+                Page.FUZZY -> FuzzyPage(settings, back)
+                Page.LICENSES -> LicensesPage(back)
+            }
         }
     }
 }

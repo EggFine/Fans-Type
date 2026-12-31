@@ -8,22 +8,24 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Look
 
 /** Covers the candidate bar to ask whether to forget a learned word. */
 @SuppressLint("ViewConstructor") // Created in code by InputView only
 class ForgetBar(
     context: Context,
+    look: Look,
     private val feedback: Feedback,
     /** The candidates are covered, or visible again. */
     private val onCover: (Boolean) -> Unit,
 ) : LinearLayout(context) {
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
-    private val question = label(R.color.keyboard_text)
-    private val forget = button(R.string.forget, R.color.candidate_first)
-    private val keep = button(R.string.keep, R.color.keyboard_text)
+    private val question = label(look.text)
+    private val forget = button(R.string.forget, look.first)
+    private val keep = button(R.string.keep, look.text)
 
     init {
-        setBackgroundColor(context.getColor(R.color.keyboard_background))
+        setBackgroundColor(look.background)
         isClickable = true // touches must not reach the candidates behind
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         question.ellipsize = TextUtils.TruncateAt.MIDDLE
@@ -54,7 +56,7 @@ class ForgetBar(
         gravity = Gravity.CENTER_VERTICAL
         isSingleLine = true
         setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.keyboard_label_size))
-        setTextColor(context.getColor(color))
+        setTextColor(color)
         setPadding(this@ForgetBar.padding, 0, this@ForgetBar.padding, 0)
     }
 

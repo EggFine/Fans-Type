@@ -27,11 +27,12 @@ internal fun isPassword(inputType: Int) = when (inputType and InputType.TYPE_MAS
     else -> false
 }
 
-internal fun layoutFor(inputType: Int) = when (inputType and InputType.TYPE_MASK_CLASS) {
+/** Large digits for a field that takes nothing else. Null for the letters. */
+internal fun padFor(inputType: Int) = when (inputType and InputType.TYPE_MASK_CLASS) {
     InputType.TYPE_CLASS_NUMBER -> KeyboardLayout.Number
     InputType.TYPE_CLASS_PHONE -> KeyboardLayout.Phone
     InputType.TYPE_CLASS_DATETIME -> KeyboardLayout.DateTime
-    else -> KeyboardLayout.Letters
+    else -> null
 }
 
 /** Whether the field wants capitals somewhere, such as at the start of a sentence. The same bits mean something else for numbers. */

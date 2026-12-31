@@ -70,7 +70,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        include:
+          - { api: 34, build: debug }
+          - { api: 36, build: release }
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +86,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew assembleDebug
+      - run: ./gradlew "assemble${{ matrix.build }}" -PdebugSigned
       - name: Make room for the emulator's 7 GB data partition
         run: |
           sudo rm -rf "$ANDROID_HOME/ndk" /usr/share/dotnet
@@ -105,7 +107,7 @@ jobs:
           emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: timeout 480 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
+          script: timeout 600 tools/smoke-test.sh app/build/outputs/apk/${{ matrix.build }}/app-${{ matrix.build }}.apk smoke-test
       - uses: actions/upload-artifact@v7
         id: upload
         if: always()
@@ -115,10 +117,10 @@ jobs:
           path: smoke-test
           retention-days: 14
       # Restore one with: base64 -d
-      - name: Print the screenshots when they could not be uploaded
+      - name: Print the screenshots and the log when they could not be uploaded
         if: always() && steps.upload.outcome == 'failure'
         run: |
-          for file in smoke-test/*.png; do
+          for file in smoke-test/*; do
             echo "::group::$file"
             base64 "$file"
             echo "::endgroup::"

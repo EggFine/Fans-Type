@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.keyboard
 
+import android.graphics.Matrix
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.MotionEvent
@@ -36,6 +37,7 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
             stateDescription = view.describeState(placed.key)
             isTextEntryKey = true // lets the user type by lifting the finger, without a double tap
             isEnabled = true
+            isSelected = id - view.firstKeyId == view.picked
             isClickable = true
             isVisibleToUser = view.isShown
             isAccessibilityFocused = id == focused
@@ -48,11 +50,17 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
                 if (id == focused) AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS
                 else AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS,
             )
-            val origin = IntArray(2).also(view::getLocationOnScreen)
-            val bounds = Rect(placed.left.toInt(), placed.top.toInt(), placed.right.toInt(), placed.bottom.toInt())
-            bounds.offset(origin[0], origin[1])
-            setBoundsInScreen(bounds)
+            setBoundsInScreen(boundsOnScreen(placed))
         }
+    }
+
+    /** The settings may show the keyboard smaller than it is. */
+    private fun boundsOnScreen(key: PlacedKey): Rect {
+        val (x, y) = IntArray(2).also(view::getLocationOnScreen)
+        val corners = floatArrayOf(key.left, key.top, key.right, key.bottom)
+        Matrix().also(view::transformMatrixToGlobal).mapVectors(corners)
+        val (left, top, right, bottom) = corners.map(Float::toInt)
+        return Rect(x + left, y + top, x + right, y + bottom)
     }
 
     override fun performAction(id: Int, action: Int, arguments: Bundle?): Boolean {

@@ -2,8 +2,10 @@ package com.eggfine.fanstype.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Insets
+import android.inputmethodservice.InputMethodService
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -12,12 +14,14 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.OneHanded
 
 /** Everything the service shows: the candidate bar above the keys, and the panel with all candidates, which covers both. */
 @SuppressLint("ViewConstructor") // Created in code by the service only
 class InputView(
     context: Context,
+    private val look: Look,
     /** The user chose the candidate at this position. */
     onSelect: (Int) -> Unit,
     /** Asked for candidates beyond those shown: from which position on, and how many. */
@@ -28,9 +32,11 @@ class InputView(
     onBackspace: () -> Unit,
     /** The user moved the keys to the other side, or back to the full width. */
     onOneHanded: (OneHanded) -> Unit,
+    /** The user pressed one of the [com.eggfine.fanstype.design.Design.tools]. */
+    onTool: (Key) -> Unit,
     feedback: Feedback,
 ) : FrameLayout(context) {
-    val keyboard = KeyboardView(context, feedback)
+    val keyboard = KeyboardView(context, look, feedback)
 
     /** Keeps the keys near one thumb. Only upright: sideways, a phone takes two hands. */
     var oneHanded = OneHanded.OFF
@@ -39,30 +45,32 @@ class InputView(
             applyInsets()
         }
 
-    private val bar = CandidateBar(context, onSelect, ::askToForget, onMore, feedback)
-    private val panel = CandidatePanel(context, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::collapse, feedback)
-    private val forgetBar = ForgetBar(context, feedback) { covered ->
+    private val bar = CandidateBar(context, look, onSelect, ::askToForget, onMore, feedback)
+    private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::collapse, feedback)
+    private val forgetBar = ForgetBar(context, look, feedback) { covered ->
         val importance = if (covered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
         for (view in listOf(barRow, panel)) view.importantForAccessibility = importance
     }
+    private val tools = ToolBar(context, look, onTool, feedback)
     private val expand =
-        panelButton(context, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
+        panelButton(context, look, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
 
     /** Beside the keys while they are at one side. */
     private val strip = LinearLayout(context)
-    private val otherSide = panelButton(context, R.drawable.ic_other_side, R.string.other_side, feedback) {
+    private val otherSide = panelButton(context, look, R.drawable.ic_other_side, R.string.other_side, feedback) {
         onOneHanded(if (oneHanded == OneHanded.LEFT) OneHanded.RIGHT else OneHanded.LEFT)
     }
     private val bothHands =
-        panelButton(context, R.drawable.ic_full_width, R.string.full_width, feedback) { onOneHanded(OneHanded.OFF) }
+        panelButton(context, look, R.drawable.ic_full_width, R.string.full_width, feedback) { onOneHanded(OneHanded.OFF) }
     private var systemInsets = Insets.NONE
     private val barRow = LinearLayout(context)
     private val main = LinearLayout(context)
     private var candidates = emptyList<String>()
 
     init {
-        val barHeight = resources.getDimensionPixelSize(R.dimen.candidate_bar_height)
-        barRow.setBackgroundColor(context.getColor(R.color.keyboard_background))
+        val barHeight = look.barHeight
+        background = KeyboardBackground(look)
+        barRow.addView(tools, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(bar, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(expand, barHeight, barHeight)
         main.orientation = LinearLayout.VERTICAL
@@ -80,17 +88,27 @@ class InputView(
         addView(strip)
         collapse()
         showCandidates(emptyList())
+        applyInsets()
     }
 
     /** @param message shown while there are no candidates */
     fun showMessage(message: String) {
         bar.message = message
+        showTools()
+    }
+
+    /** In the place of the candidates while there are none. */
+    private fun showTools() {
+        val shows = candidates.isEmpty() && bar.message.isEmpty() && tools.childCount > 0
+        tools.visibility = if (shows) VISIBLE else GONE
+        bar.visibility = if (shows) GONE else VISIBLE
     }
 
     fun showCandidates(candidates: List<String>) {
         this.candidates = candidates
         forgetBar.hide() // the positions have changed
         bar.show(candidates)
+        showTools()
         expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
         when {
             candidates.isEmpty() -> collapse()
@@ -107,12 +125,12 @@ class InputView(
     private fun showPanel() {
         panel.show(candidates)
         panel.visibility = VISIBLE
-        main.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS // it is covered
+        main.visibility = INVISIBLE // it keeps its size, which the panel takes
     }
 
     fun collapse() {
         panel.visibility = GONE
-        main.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        main.visibility = VISIBLE
     }
 
     /** The panel takes the size of what it covers. */
@@ -161,7 +179,7 @@ class InputView(
         val left = systemInsets.left + if (side == OneHanded.RIGHT) stripWidth else 0
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
         barRow.setPadding(left, 0, right, 0)
-        panel.setPadding(left, 0, right, systemInsets.bottom)
+        panel.setPadding(left, 0, right, systemInsets.bottom + look.bottom)
         forgetBar.setPadding(left, 0, right, 0)
         keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
         strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
@@ -177,9 +195,10 @@ class InputView(
 }
 
 internal fun panelButton(
-    context: Context, icon: Int, description: Int, feedback: Feedback, action: KeyAction = KeyAction.TEXT, onClick: () -> Unit,
+    context: Context, look: Look, icon: Int, description: Int, feedback: Feedback, action: KeyAction = KeyAction.TEXT, onClick: () -> Unit,
 ) = ImageButton(context).apply {
     setImageResource(icon)
+    imageTintList = ColorStateList.valueOf(look.text)
     contentDescription = context.getString(description)
     background = context.selectableBackground()
     setOnClickListener {
@@ -196,7 +215,7 @@ internal fun Context.selectableBackground() =
  * `setprop log.tag.FansType DEBUG`.
  */
 internal fun View.logAsKey(name: String, x: Int = width / 2, y: Int = height / 2) {
-    if (!Log.isLoggable(KeyboardView.TAG, Log.DEBUG)) return
+    if (context !is InputMethodService || !Log.isLoggable(KeyboardView.TAG, Log.DEBUG)) return // not the pictures in the settings
     val origin = IntArray(2).also(::getLocationOnScreen)
     Log.d(KeyboardView.TAG, "key $name ${origin[0] + x} ${origin[1] + y}")
 }

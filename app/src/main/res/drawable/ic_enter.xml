@@ -2,8 +2,7 @@
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
-    android:viewportHeight="24"
-    android:tint="@color/keyboard_text">
+    android:viewportHeight="24">
     <path
         android:pathData="M19.5,6 V13 H5 M9.5,8.5 L5,13 L9.5,17.5"
         android:strokeWidth="1.8"

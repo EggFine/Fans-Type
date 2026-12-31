@@ -2,10 +2,17 @@ package com.eggfine.fanstype.settings
 
 import android.content.Context
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import com.eggfine.fanstype.design.Design
+import com.eggfine.fanstype.design.designOf
+import com.eggfine.fanstype.design.toJson
 import com.eggfine.fanstype.engine.FuzzyPinyin
+import org.json.JSONObject
 
 /** Where the keys go when one hand has to reach them all. */
 enum class OneHanded { OFF, LEFT, RIGHT }
+
+/** What a changed setting is about. */
+enum class Setting { FUZZY, DESIGN, OTHER }
 
 /** What the user has chosen on the settings page. The page and the keyboard run in the same process. */
 class Preferences(context: Context) {
@@ -27,6 +34,11 @@ class Preferences(context: Context) {
         get() = store.getString("one_handed", null).let { name -> OneHanded.entries.find { it.name == name } } ?: OneHanded.OFF
         set(side) = store.edit().putString("one_handed", side.name).apply()
 
+    /** How the user has made the keyboard their own. */
+    var design: Design
+        get() = store.getString(DESIGN, null)?.let { runCatching { designOf(JSONObject(it)) }.getOrNull() } ?: Design()
+        set(design) = store.edit().putString(DESIGN, design.toJson().toString()).apply()
+
     val fuzzy: Set<FuzzyPinyin> get() = FuzzyPinyin.entries.filterTo(mutableSetOf(), ::isFuzzy)
 
     fun isFuzzy(sound: FuzzyPinyin) = store.getBoolean(FUZZY + sound.id, false)
@@ -34,11 +46,13 @@ class Preferences(context: Context) {
     fun setFuzzy(sound: FuzzyPinyin, on: Boolean) = store.edit().putBoolean(FUZZY + sound.id, on).apply()
 
     /**
-     * Calls back on the main thread after every change, and says whether it is about the fuzzy sounds.
+     * Calls back on the main thread after every change.
      * Stops when the returned function is called.
      */
-    fun observe(onChange: (isFuzzy: Boolean) -> Unit): () -> Unit {
-        val listener = OnSharedPreferenceChangeListener { _, key -> onChange(key == null || key.startsWith(FUZZY)) }
+    fun observe(onChange: (Setting) -> Unit): () -> Unit {
+        val listener = OnSharedPreferenceChangeListener { _, key ->
+            onChange(if (key == null || key.startsWith(FUZZY)) Setting.FUZZY else if (key == DESIGN) Setting.DESIGN else Setting.OTHER)
+        }
         store.registerOnSharedPreferenceChangeListener(listener)
         // This function also keeps the listener alive, to which the store has only a weak reference
         return { store.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -46,5 +60,6 @@ class Preferences(context: Context) {
 
     private companion object {
         const val FUZZY = "fuzzy_"
+        const val DESIGN = "design"
     }
 }

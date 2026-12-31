@@ -1,0 +1,125 @@
+package com.eggfine.fanstype.design
+
+import com.eggfine.fanstype.keyboard.Key
+import com.eggfine.fanstype.keyboard.KeyAction
+import com.eggfine.fanstype.keyboard.KeyboardLayout
+import org.json.JSONException
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.pow
+
+class DesignTest {
+    private fun read(json: String) = designOf(JSONObject(json))
+
+    @Test
+    fun everythingComesBackAsItWasStored() {
+        val phrase = Key(KeyAction.TEXT, "你好，\"世界\"", 2.5f, listOf("a", "，"), listOf("b"))
+        val design = Design(
+            light = Theme.SAKURA.light.with(Shade.KEY, 0x123456),
+            dark = Theme.GRAPHITE.dark,
+            mode = Mode.DARK,
+            picture = "picture-1.jpg",
+            font = "font-1.ttf",
+            letters = listOf(KeyboardLayout.DIGITS) + KeyboardLayout.Letters.rows,
+            symbols = listOf(listOf(phrase)),
+            tools = listOf(Key(KeyAction.PASTE, ""), phrase),
+        ).with(Amount.RADIUS, 20).with(Amount.HOLD_DELAY, Amount.HOLD_DELAY.default)
+        assertEquals(design, read(design.toJson().toString()))
+        assertEquals(Design(), read(Design().toJson().toString()))
+    }
+
+    @Test
+    fun amountsStayInTheirRangeAndGoBackToTheDefault() {
+        assertEquals(27, Design().with(Amount.RADIUS, 1000)[Amount.RADIUS])
+        assertEquals(40, read("""{"format":"fanstype-design","amounts":{"ROW_HEIGHT":1,"RADIUS":-5}}""")[Amount.ROW_HEIGHT])
+        val changed = Design().with(Amount.VIBRATION, 90)
+        assertTrue(changed.isSet(Amount.VIBRATION))
+        assertEquals(Design(), changed.with(Amount.VIBRATION, null))
+        assertTrue(Amount.entries.all { it.default in it.range })
+    }
+
+    @Test
+    fun aFileFromElsewhereCannotBreakTheKeyboard() {
+        assertThrows(JSONException::class.java) { read("""{"letters":[]}""") }
+        val design = read(
+            """{"format":"fanstype-design","mode":"PINK","light":{"KEY":"red","TEXT":"#010203"},"dark":7,"picture":"../../secret",
+            "tools":[{"action":"FLY"},{"action":"TEXT","label":""},{"action":"COPY"},null,3],
+            "letters":[[],[{"action":"TEXT","label":"q","width":-3,"held":["1","1","",2]},{"action":"SPACE","width":1e99}],5],"symbols":[[]]}""",
+        )
+        assertEquals(Mode.SYSTEM, design.mode)
+        assertEquals(Theme.PLAIN.light.with(Shade.TEXT, 0x010203), design.light)
+        assertEquals(Theme.PLAIN.dark, design.dark)
+        assertNull(design.picture)
+        assertEquals(listOf(KeyAction.COPY), design.tools.map { it.action })
+        val row = design.letters!!.single()
+        assertEquals(listOf("1", "2"), row.first().held)
+        assertEquals(listOf(Design.WIDTHS.start, Design.WIDTHS.endInclusive), row.map { it.weight })
+        assertNull("no key at all", design.symbols)
+    }
+
+    @Test
+    fun aFileCannotHaveMoreKeysThanAScreenReaderCanTellApart() {
+        val row = List(30) { """{"action":"TEXT","label":"x"}""" }.joinToString(",", "[", "]")
+        val letters = read("""{"format":"fanstype-design","letters":${List(30) { row }}}""").letters!!
+        assertEquals(Design.MAX_ROWS, letters.size)
+        assertTrue(letters.all { it.size == Design.MAX_KEYS_IN_ROW })
+        assertTrue(Design.MAX_ROWS * Design.MAX_KEYS_IN_ROW <= KeyboardLayout.Symbols.firstId - KeyboardLayout.Letters.firstId)
+        assertTrue(Design.MAX_ROWS * Design.MAX_KEYS_IN_ROW <= KeyboardLayout.Number.firstId - KeyboardLayout.Symbols.firstId)
+    }
+
+    @Test
+    fun aLongPhraseIsCutButNeverInTheMiddleOfAnEmoji() {
+        val phrase = "x".repeat(Design.MAX_TEXT - 1) + "👋👋"
+        val key = read("""{"format":"fanstype-design","tools":[{"action":"TEXT","label":"$phrase"}]}""").tools.single()
+        assertFalse(key.label.last().isHighSurrogate())
+    }
+
+    @Test
+    fun theOutlineOfAThemeGoesWithIt() {
+        val contrast = Design().with(Theme.CONTRAST)
+        assertEquals(1, contrast[Amount.OUTLINE])
+        assertEquals(Design(), contrast.with(Theme.PLAIN))
+        assertEquals("also after another colour", Design(), contrast.copy(light = contrast.light.with(Shade.KEY, 0xEEEEEE)).with(Theme.PLAIN))
+        val own = Design().with(Amount.OUTLINE, 2)
+        assertEquals("what the user has chosen stays", own, own.with(Theme.CONTRAST).with(Theme.PLAIN))
+    }
+
+    @Test
+    fun allRowsFitOnTheScreenAndCanBeHit() {
+        assertEquals("as wanted", listOf(216, 216), PageHeights(rowHeight = 54, letterRows = 4, room = 370, least = 36).run { listOf(of(4), of(5)) })
+        assertEquals("not beyond the screen", 270, PageHeights(rowHeight = 80, letterRows = 7, room = 270, least = 36).of(7))
+        val oneRow = PageHeights(rowHeight = 54, letterRows = 1, room = 370, least = 36)
+        assertEquals("the digits of a PIN need more than a single row of letters", listOf(54, 144), listOf(oneRow.of(1), oneRow.of(4)))
+        assertTrue("some height even in a tiny window", PageHeights(rowHeight = 54, letterRows = 4, room = -20, least = 36).of(4) > 0)
+    }
+
+    @Test
+    fun everyThemeCanBeRead() {
+        for (theme in Theme.entries) for ((name, palette) in listOf("light" to theme.light, "dark" to theme.dark)) {
+            // Pressed only for a moment, so that may be harder to read
+            for ((key, least) in listOf(Shade.KEY to 4.5, Shade.SPECIAL to 4.5, Shade.PRESSED to 4.0)) {
+                val contrast = contrast(palette[Shade.TEXT], palette[key])
+                assertTrue("$theme $name: text on $key $contrast", contrast >= least)
+            }
+            assertTrue("$theme $name: hint ${contrast(palette[Shade.HINT], palette[Shade.KEY])}", contrast(palette[Shade.HINT], palette[Shade.KEY]) >= 4.5)
+            for (shade in listOf(Shade.FIRST, Shade.TEXT)) {
+                assertTrue("$theme $name: $shade", contrast(palette[shade], palette[Shade.BACKGROUND]) >= 4.5)
+            }
+        }
+    }
+
+    /** As the guidelines for accessible web pages define it. */
+    private fun contrast(a: Int, b: Int): Double {
+        fun light(color: Int) = listOf(16 to 0.2126, 8 to 0.7152, 0 to 0.0722).sumOf { (shift, share) ->
+            val part = (color shr shift and 0xff) / 255.0
+            share * if (part <= 0.04045) part / 12.92 else ((part + 0.055) / 1.055).pow(2.4)
+        }
+        val (dark, bright) = listOf(light(a), light(b)).sorted()
+        return (bright + 0.05) / (dark + 0.05)
+    }
+}

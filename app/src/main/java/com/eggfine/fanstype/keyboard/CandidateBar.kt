@@ -7,12 +7,14 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.InputEngine
 
 /** The row above the keys: candidates that scroll sideways, or a message while there are none. */
 @SuppressLint("ViewConstructor") // Created in code by InputView only
 class CandidateBar(
     context: Context,
+    private val look: Look,
     private val onSelect: (Int) -> Unit,
     /** The user holds a candidate. Returns whether that means something; if not, it is a slow tap. */
     private val onHold: (Int, String) -> Boolean,
@@ -31,18 +33,13 @@ class CandidateBar(
     private var count = 0
     private var complete = true
 
-    private val textColor = context.getColor(R.color.keyboard_text)
-    private val firstColor = context.getColor(R.color.candidate_first)
-    private val barHeight = resources.getDimensionPixelSize(R.dimen.candidate_bar_height)
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
-    private val textSize = resources.getDimension(R.dimen.candidate_text_size)
     private val messageSize = resources.getDimension(R.dimen.keyboard_label_size)
 
     init {
-        setBackgroundColor(context.getColor(R.color.keyboard_background))
         isHorizontalScrollBarEnabled = false
         isFillViewport = true
-        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, barHeight))
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, look.barHeight))
     }
 
     fun show(candidates: List<String>) {
@@ -53,7 +50,7 @@ class CandidateBar(
             cell(0).apply {
                 text = message
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, messageSize)
-                setTextColor(textColor)
+                setTextColor(look.text)
                 isEnabled = false
                 visibility = VISIBLE
             }
@@ -65,8 +62,8 @@ class CandidateBar(
         for (candidate in candidates) {
             cell(count).apply {
                 text = candidate
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, this@CandidateBar.textSize)
-                setTextColor(if (count == 0) firstColor else textColor)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, look.candidateSize)
+                setTextColor(if (count == 0) look.first else look.text)
                 isEnabled = true
                 visibility = VISIBLE
             }
@@ -80,7 +77,8 @@ class CandidateBar(
         row.getChildAt(index) as TextView? ?: TextView(context).also { cell ->
             cell.gravity = Gravity.CENTER
             cell.isSingleLine = true
-            cell.minWidth = barHeight
+            cell.minWidth = look.barHeight
+            cell.typeface = look.font
             cell.setPadding(padding, 0, padding, 0)
             cell.background = context.selectableBackground()
             cell.setOnClickListener {

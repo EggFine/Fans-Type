@@ -27,11 +27,11 @@ class FieldTest {
 
     @Test
     fun fieldsForDigitsGetLargeDigits() {
-        assertSame(KeyboardLayout.Number, layoutFor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL))
-        assertSame(KeyboardLayout.Phone, layoutFor(InputType.TYPE_CLASS_PHONE))
-        assertSame(KeyboardLayout.DateTime, layoutFor(InputType.TYPE_CLASS_DATETIME))
-        assertSame(KeyboardLayout.Letters, layoutFor(InputType.TYPE_CLASS_TEXT))
-        assertSame(KeyboardLayout.Letters, layoutFor(InputType.TYPE_NULL))
+        assertSame(KeyboardLayout.Number, padFor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL))
+        assertSame(KeyboardLayout.Phone, padFor(InputType.TYPE_CLASS_PHONE))
+        assertSame(KeyboardLayout.DateTime, padFor(InputType.TYPE_CLASS_DATETIME))
+        assertNull(padFor(InputType.TYPE_CLASS_TEXT))
+        assertNull(padFor(InputType.TYPE_NULL))
     }
 
     @Test
