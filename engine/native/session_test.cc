@@ -277,7 +277,7 @@ int main(int, char* argv[]) {
   Expect("nine keys", out.at(2), "你好");
   Expect("shown in Pinyin", out.at(1), "ni hao");
   Expect("also the second time", Split(session->Output(1)).at(1), "ni hao");
-  Expect("the most likely reading first", readings().substr(0, 6), "ni mi ");
+  Expect("the most likely reading first", readings(), "ni mi");
   pick("mi");
   out = Split(session->Output(60));
   Expect("picked", out.at(1).substr(0, 3), "mi'");
@@ -357,15 +357,24 @@ int main(int, char* argv[]) {
   out = Split(session->Output(60));
   Expect("and another", std::find(out.begin() + 2, out.end(), "微信") != out.end() ? "offered" : "missing", "offered");
   session->Clear();
-  // Whatever is offered must lead to a candidate for all keys
-  for (const char* keys : {"M", "WW", "JJ", "MGGAM", "WGMMG", "WGMM", "MGWGAMWAG", "GGAMWAGWAG", "PGWGTP", "WWPJ", "WWPJW", "WW'PJ"}) {
+  // Whatever is offered must lead to a candidate for all keys, if there was one before. Keys left over are in upper case.
+  const auto covers = [](const std::vector<std::string>& shown) {
+    return shown.size() > 2 && std::none_of(shown[1].begin(), shown[1].end(), [](char c) { return c >= 'A' && c <= 'Z'; });
+  };
+  for (const char* keys : {"M", "WW", "JJ", "MGGAM", "WGMMG", "WGMM", "MGWGAMWAG", "GGAMWAGWAG", "PGWGTP", "WWPJ", "WWPJW", "WW'PJ",
+                           "W''W", "AGATJ", "AGGAT", "DWPJG", "AGATJAGATJ", "MG'GAMWA"}) {
+    const bool is_covered = covers(Type(*session, keys));
+    session->Clear();
     for (size_t i = 0;; i++) {
       Type(*session, keys);
       const auto all = session->Readings();
+      if (all.empty()) Expect(std::string(keys) + " to pick from", "nothing", "something");
       if (i >= all.size()) break;
       session->PickReading(static_cast<int>(i));
       const auto shown = Split(session->Output(1));
-      if (shown.size() < 3) Expect(std::string(keys) + " as " + all[i], "no candidate", "a candidate");
+      if (shown.size() < 3 || (is_covered && !covers(shown))) {
+        Expect(std::string(keys) + " as " + all[i], shown.at(1), "a candidate for all keys");
+      }
       session->Clear();
     }
     session->Clear();

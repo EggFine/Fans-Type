@@ -49,6 +49,7 @@ class Session {
  private:
   Session(RimeApi* api, RimeSessionId id) : api_(api), id_(id) {}
   void ShowPinyin();
+  size_t Reach(size_t from);
   std::string TakeCommit();
   RimeApi* api_;
   RimeSessionId id_;

@@ -73,6 +73,7 @@ constexpr const char* kNineKeys = "fanstype_nine";
 constexpr int kBackSpace = 0xff08;
 constexpr int kLikely = 30;  // candidates, to look at their Pinyin
 constexpr size_t kMostReadings = 24;
+constexpr size_t kLongestSyllable = 6;
 constexpr size_t kMostShort = 4;  // syllables of which some are only first letters, as in the schema
 
 bool IsKey(char c) { return c >= 'A' && c <= 'Z'; }
@@ -287,6 +288,23 @@ bool Session::IsLearned(int index) {
 
 void Session::Forget(int index) { api_->delete_candidate(id_, index); }
 
+// The end of what librime can spell from there on, found in the same way as its Syllabifier does: with whole syllables as
+// far as they go, and then the beginning of one if that takes all the rest
+size_t Session::Reach(size_t from) {
+  const auto& input = ContextOf(id_)->input();
+  std::set<size_t> ends{from};
+  for (auto end = ends.begin(); end != ends.end(); ++end) {
+    for (size_t count = 1; count <= kLongestSyllable && *end + count <= input.size(); count++) {
+      if (!syllables_.count(input.substr(*end, count))) continue;
+      ends.insert(std::min(input.find_first_not_of('\'', *end + count), input.size()));
+    }
+  }
+  const auto rest = input.substr(*ends.rbegin());
+  const auto longer = syllables_.lower_bound(rest);
+  const bool is_beginning = longer != syllables_.end() && longer->first.compare(0, rest.size(), rest) == 0;
+  return is_beginning ? input.size() : *ends.rbegin();
+}
+
 std::vector<std::string> Session::Readings() {
   std::vector<std::string> readings;
   rime::Context* context = syllables_.empty() ? nullptr : ContextOf(id_);
@@ -298,20 +316,30 @@ std::vector<std::string> Session::Readings() {
   const auto keys = input.substr(at, length);
   auto& segment = context->composition().back();
   const size_t picked = SplitAtDelimiters(input.substr(segment.start, at - segment.start)).size();
-  auto has = [&](const std::map<std::string, std::vector<std::string>>& all, size_t from, const std::string& reading) {
-    const auto found = all.find(keys.substr(from, reading.size()));
-    return found != all.end() && std::find(found->second.begin(), found->second.end(), reading) != found->second.end();
+  // How far the input can be spelled behind a reading of that many letters
+  std::map<size_t, size_t> reached;
+  auto reach = [&](size_t letters) {
+    const auto known = reached.find(letters);
+    if (known != reached.end()) return known->second;
+    const size_t from = input.find_first_not_of('\'', at + letters);
+    const bool is_short = picked + 1 + std::count_if(input.begin() + at + letters, input.end(), IsKey) <= kMostShort;
+    return reached[letters] = from == std::string::npos || is_short ? input.size() : Reach(from);
   };
-  // Whether the keys behind a first letter spell something. First letters again do only in a short word.
-  auto spells = [&](size_t from) {
-    if (from == keys.size() || picked + 1 + std::count_if(input.begin() + at + from, input.end(), IsKey) <= kMostShort) return true;
-    for (size_t count = 1; count <= keys.size() - from; count++) {
-      if (syllables_.count(keys.substr(from, count))) return true;
+  // Nothing is offered that would leave over more keys than the best of the whole syllables, or of the first letters if
+  // no syllable fits
+  size_t wanted = 0;
+  for (const auto* all : {&syllables_, &initials_}) {
+    for (size_t count = 1; wanted < input.size() && count <= keys.size(); count++) {
+      if (all->count(keys.substr(0, count))) wanted = std::max(wanted, reach(count));
     }
-    return false;
-  };
+    if (wanted > 0) break;
+  }
   auto add = [&](const std::string& reading) {
-    if (!has(syllables_, 0, reading) && !(has(initials_, 0, reading) && spells(reading.size()))) return;
+    const auto is_in = [&](const std::map<std::string, std::vector<std::string>>& all) {
+      const auto found = all.find(keys.substr(0, reading.size()));
+      return found != all.end() && std::find(found->second.begin(), found->second.end(), reading) != found->second.end();
+    };
+    if ((!is_in(syllables_) && !is_in(initials_)) || reach(reading.size()) < wanted) return;
     if (readings.size() < kMostReadings && std::find(readings.begin(), readings.end(), reading) == readings.end()) {
       readings.push_back(reading);
     }
