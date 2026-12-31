@@ -61,7 +61,7 @@ class InputView(
     /** What has covered the keys so far, and what does so now. */
     private val covers = arrayListOf<View>(panel)
     private var cover: View? = null
-    private val forgetBar = ForgetBar(context, look, feedback) { covered ->
+    private val askBar = AskBar(context, look, feedback) { covered ->
         val importance = if (covered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
         for (view in listOf(barRow, panel)) view.importantForAccessibility = importance
     }
@@ -83,6 +83,7 @@ class InputView(
     private val barRow = LinearLayout(context)
     private val main = LinearLayout(context)
     private var candidates = emptyList<String>()
+    private var suggestions = emptyList<String>()
 
     init {
         val barHeight = look.barHeight
@@ -98,7 +99,7 @@ class InputView(
         addView(main, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(panel)
         panel.visibility = GONE
-        addView(forgetBar, LayoutParams.MATCH_PARENT, barHeight)
+        addView(askBar, LayoutParams.MATCH_PARENT, barHeight)
         strip.orientation = LinearLayout.VERTICAL
         strip.gravity = Gravity.CENTER
         strip.isClickable = true // or the nearest key would take the touch
@@ -111,24 +112,16 @@ class InputView(
 
     /** @param message shown while there are no candidates */
     fun showMessage(message: String) {
+        if (message.isNotEmpty()) suggestions = emptyList()
         bar.message = message
-        showTools()
-    }
-
-    /** In the place of the candidates while there are none. */
-    private fun showTools() {
-        val shows = candidates.isEmpty() && bar.message.isEmpty() && tools.childCount > 0
-        tools.visibility = if (shows) VISIBLE else GONE
-        bar.visibility = if (shows) GONE else VISIBLE
+        showBar()
     }
 
     fun showCandidates(candidates: List<String>) {
         this.candidates = candidates
-        forgetBar.hide() // the positions have changed
-        bar.show(candidates)
-        showTools()
-        expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
-        dropSuggestions.visibility = GONE
+        if (candidates.isNotEmpty()) suggestions = emptyList()
+        askBar.hide() // the positions have changed
+        showBar()
         when {
             cover != panel -> Unit
             candidates.isEmpty() -> showKeys()
@@ -136,21 +129,34 @@ class InputView(
         }
     }
 
-    /** In the row of the candidates, but Space does not choose one. */
+    /** In the row of the candidates while there are none, but Space does not choose one. */
     fun showSuggestions(suggestions: List<String>) {
-        showCandidates(emptyList())
-        if (suggestions.isEmpty()) return
-        bar.show(suggestions, hasFirst = false)
-        tools.visibility = GONE
-        bar.visibility = VISIBLE
-        dropSuggestions.visibility = VISIBLE
+        if (suggestions == this.suggestions) return
+        this.suggestions = suggestions
+        showBar()
+    }
+
+    /** The candidates, or else the suggestions, or else the message or the buttons. */
+    private fun showBar() {
+        val suggests = candidates.isEmpty() && suggestions.isNotEmpty()
+        bar.show(if (suggests) suggestions else candidates, hasFirst = !suggests)
+        val showsTools = candidates.isEmpty() && !suggests && bar.message.isEmpty() && tools.childCount > 0
+        tools.visibility = if (showsTools) VISIBLE else GONE
+        bar.visibility = if (showsTools) GONE else VISIBLE
+        expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
+        dropSuggestions.visibility = if (suggests) VISIBLE else GONE
     }
 
     private fun askToForget(index: Int, word: String): Boolean {
         if (!isLearned(index)) return false
-        forgetBar.ask(word) { onForget(index) }
+        askBar.askToForget(word) { onForget(index) }
         return true
     }
+
+    /** Offers to undo that [count] characters were cleared, until the next candidates or [hideOffer]. */
+    fun offerBack(count: Int, onAnswer: (Boolean) -> Unit) = askBar.offerBack(count, onAnswer)
+
+    fun hideOffer() = askBar.hide()
 
     private fun showPanel() {
         panel.show(candidates)
@@ -194,7 +200,7 @@ class InputView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         measureChild(main, widthMeasureSpec, heightMeasureSpec)
         setMeasuredDimension(main.measuredWidth, main.measuredHeight)
-        measureChild(forgetBar, widthMeasureSpec, heightMeasureSpec)
+        measureChild(askBar, widthMeasureSpec, heightMeasureSpec)
         for (view in covers) {
             view.measure(
                 MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
@@ -240,7 +246,7 @@ class InputView(
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
         barRow.setPadding(left, 0, right, 0)
         for (view in covers) view.setPadding(left, 0, right, systemInsets.bottom + look.bottom)
-        forgetBar.setPadding(left, 0, right, 0)
+        askBar.setPadding(left, 0, right, 0)
         keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
         strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
         val gravity = if (side == OneHanded.RIGHT) Gravity.LEFT else Gravity.RIGHT

@@ -55,6 +55,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             // What is being composed was meant as letters, or the user would have chosen a candidate
             if (!value && composing) apply(engine.process(EngineKey.Enter))
             field = value
+            dropSuggestions()
         }
 
     /** Whether keys currently go to the engine. */
@@ -192,7 +193,9 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     /** Something to type with one tap that has nothing to do with what is in the field, such as a text that was just copied. */
     fun offer(text: String) {
-        if (!composing) suggest(listOf(text))
+        if (composing) return
+        word = ""
+        suggest(listOf(text))
     }
 
     /** Writes the word in full, unless the cursor has moved away from it. */
@@ -204,7 +207,8 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     }
 
     private fun suggestAfter(typed: String) {
-        lately = if (typed.isEmpty()) "" else (lately + typed).takeLast(LONGEST_CONTEXT)
+        // The next word may be on its way
+        if (!composing || typed.isNotEmpty()) lately = if (typed.isEmpty()) "" else (lately + typed).takeLast(LONGEST_CONTEXT)
         val suggester = suggester
         suggest(
             when {
@@ -252,7 +256,6 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     private companion object {
         const val LONGEST_CONTEXT = 12
-        const val LONGEST_SUM = 100
         const val LONGEST_WORD = 30
     }
 }
