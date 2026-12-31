@@ -19,8 +19,11 @@ enum class FuzzyPinyin(val id: String, val label: String) {
     IN_ING("in_ing", "in = ing"),
 }
 
+/** What the user has chosen that the engine takes only at its start. */
+data class EngineChoices(val fuzzy: Set<FuzzyPinyin> = emptySet(), val phrases: List<Phrase> = emptyList())
+
 /** Pinyin by librime with the rime-ice dictionary. */
-class RimeEngine private constructor(private val handle: Long, private val fuzzy: Set<FuzzyPinyin>) : InputEngine {
+class RimeEngine private constructor(private val handle: Long, private val choices: EngineChoices) : InputEngine {
     private var composition = ""
 
     override fun process(key: EngineKey): EngineOutput {
@@ -87,27 +90,28 @@ class RimeEngine private constructor(private val handle: Long, private val fuzzy
         /**
          * The engine of this process. Slow the first time, and slower after an update, when the dictionary is copied out
          * of the app: librime maps it into memory from a file. Not for the main thread.
-         * Asking for other [fuzzySounds] than before closes the previous engine, which must not be used any more.
+         * Asking for other [choices] than before closes the previous engine, which must not be used any more.
          * They are asked for only when it is this call's turn, so that a delayed one cannot bring back an old choice.
          * @throws IOException when the dictionary cannot be copied or read
          */
         @Synchronized
-        fun open(context: Context, fuzzySounds: () -> Set<FuzzyPinyin>): RimeEngine {
-            val fuzzy = fuzzySounds()
+        fun open(context: Context, choices: () -> EngineChoices): RimeEngine {
+            val chosen = choices()
             opened?.let {
-                if (it.fuzzy == fuzzy) return it
+                if (it.choices == chosen) return it
                 opened = null
                 RimeNative.close(it.handle)
             }
             val root = File(context.filesDir, "rime")
             val userDir = File(root, "user").apply { mkdirs() }
             val data = installData(context, root)
-            val handle = RimeNative.open(data.path, userDir.path, fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) })
+            writePhrases(userDir, chosen.phrases)
+            val handle = RimeNative.open(data.path, userDir.path, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) })
             if (handle == 0L) {
                 data.deleteRecursively() // copied again at the next start, in case it is damaged
                 throw IOException("librime cannot load the dictionary")
             }
-            return RimeEngine(handle, fuzzy).also { opened = it }
+            return RimeEngine(handle, chosen).also { opened = it }
         }
 
         /**
@@ -117,6 +121,18 @@ class RimeEngine private constructor(private val handle: Long, private val fuzzy
         @Synchronized
         fun prepare(context: Context) {
             installData(context, File(context.filesDir, "rime"))
+        }
+
+        /** librime reads them when it starts. Without room for a new file those of the last start stay, and all else works. */
+        private fun writePhrases(userDir: File, phrases: List<Phrase>) {
+            val file = File(userDir, "custom_phrase.txt")
+            if (phrases.isEmpty()) {
+                file.delete()
+                return
+            }
+            val new = File(userDir, "custom_phrase.new")
+            val isWritten = runCatching { new.writeText(phraseTable(phrases)) }.isSuccess && new.renameTo(file)
+            if (!isWritten) new.delete()
         }
 
         private fun installData(context: Context, root: File): File {

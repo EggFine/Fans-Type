@@ -28,6 +28,10 @@ android {
     }
 }
 
+dependencies {
+    testImplementation(libs.junit)
+}
+
 val nativeVersion = layout.projectDirectory.file("native/out/assets/rime/version.txt").asFile
 val checkNative = tasks.register("checkNative") {
     val file = nativeVersion

@@ -1,0 +1,17 @@
+package com.eggfine.fanstype.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PhraseTest {
+    @Test
+    fun theFirstOfTheListHasTheMostWeight() {
+        val phrases = listOf(Phrase("yx", "me@example.com"), Phrase("yx", "#1 第二句"), Phrase("dz", "👋"))
+        assertEquals("# no comment\nme@example.com\tyx\t3\n#1 第二句\tyx\t2\n👋\tdz\t1\n", phraseTable(phrases))
+    }
+
+    @Test
+    fun noTextCanAddALineOrAColumn() {
+        assertEquals("# no comment\na b c d\tx\t1\n", phraseTable(listOf(Phrase("x", "a\tb\nc\u0000d"))))
+    }
+}

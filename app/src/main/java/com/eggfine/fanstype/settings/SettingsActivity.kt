@@ -58,7 +58,7 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-enum class Page { HOME, COLORS, SIZES, KEYS, TOOLS, FEEL, FUZZY, LICENSES }
+enum class Page { HOME, COLORS, SIZES, KEYS, TOOLS, FEEL, FUZZY, PHRASES, LICENSES }
 
 /** The pages lie one level below the first one. */
 @Composable
@@ -85,6 +85,7 @@ internal fun Pages(settings: SettingsState, setup: Setup) {
                 Page.TOOLS -> ToolsPage(settings, back)
                 Page.FEEL -> FeelPage(settings, back)
                 Page.FUZZY -> FuzzyPage(settings, back)
+                Page.PHRASES -> PhrasesPage(settings, back)
                 Page.LICENSES -> LicensesPage(back)
             }
         }

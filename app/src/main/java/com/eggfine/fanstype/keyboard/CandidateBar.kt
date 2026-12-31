@@ -2,6 +2,7 @@ package com.eggfine.fanstype.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.text.TextUtils
 import android.view.Gravity
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -34,6 +35,8 @@ class CandidateBar(
     private var complete = true
 
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
+    /** A phrase can be a hundred characters long. The end of it is left out, so that the next candidate stays in view. */
+    private val longest = resources.displayMetrics.widthPixels * 2 / 3
     private val messageSize = resources.getDimension(R.dimen.keyboard_label_size)
 
     init {
@@ -51,6 +54,7 @@ class CandidateBar(
                 text = message
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, messageSize)
                 setTextColor(look.text)
+                maxWidth = Int.MAX_VALUE
                 isEnabled = false
                 visibility = VISIBLE
             }
@@ -64,6 +68,7 @@ class CandidateBar(
                 text = candidate
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, look.candidateSize)
                 setTextColor(if (count == 0) look.first else look.text)
+                maxWidth = longest
                 isEnabled = true
                 visibility = VISIBLE
             }
@@ -78,6 +83,7 @@ class CandidateBar(
             cell.gravity = Gravity.CENTER
             cell.isSingleLine = true
             cell.minWidth = look.barHeight
+            cell.ellipsize = TextUtils.TruncateAt.END
             cell.typeface = look.font
             cell.setPadding(padding, 0, padding, 0)
             cell.background = context.selectableBackground()

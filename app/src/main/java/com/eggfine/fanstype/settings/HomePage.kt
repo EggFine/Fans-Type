@@ -85,6 +85,12 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
             endActions = { Value(if (count == 0) stringResource(R.string.off) else pluralStringResource(R.plurals.sounds_on, count, count)) },
             onClick = { onOpen(Page.FUZZY) },
         )
+        val phrases = preferences.phrases.size
+        ArrowPreference(
+            stringResource(R.string.phrases), summary = stringResource(R.string.phrases_summary),
+            endActions = { if (phrases > 0) Value(pluralStringResource(R.plurals.phrases_count, phrases, phrases)) },
+            onClick = { onOpen(Page.PHRASES) },
+        )
         Note(stringResource(R.string.slide_hint))
     }
     Group {

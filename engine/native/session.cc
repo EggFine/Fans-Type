@@ -120,6 +120,7 @@ bool Session::IsLearned(int index) {
   auto candidate = context->composition().back().GetCandidateAt(index);
   auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
   if (!phrase || phrase->text() != candidate->text()) return false;  // an emoji stands for a word, but is not learned
+  if (phrase->type() == "user_table") return false;  // a phrase from custom_phrase.txt, which is only read
   // A word learned as a part of a sentence has no count of its own yet. A completion may be from either dictionary.
   return phrase->type() == "user_phrase" || phrase->entry().commit_count > 0;
 }

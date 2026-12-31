@@ -169,12 +169,45 @@ turn_on_fuzzy() { on_screen 'checked="true"' || { tap_on 'text="z c s = zh ch sh
 wait_for "the switch for fuzzy sounds" turn_on_fuzzy
 shot fuzzy
 adb shell input keyevent 4; sleep 1 # to the first page
+# A phrase of the user's own, for a few letters. %s stands for a space.
+wait_for "the row for phrases" tap_on 'text="Phrase shortcuts"'
+phrase_dialog() { on_screen 'resource-id="phrase_text"' || { tap_on 'text="Add a phrase"'; return 1; }; }
+wait_for "the dialog for a phrase" phrase_dialog
+# fill <field> <text>: types it unless it is there already
+fill() {
+  if on_screen "text=\"${2//%s/ }\"[^>]*resource-id=\"$1\""; then return; fi
+  find_field "resource-id=\"$1\"" || return 1
+  tap_field; sleep 1; clear_field; adb shell input text "$2"; sleep 1
+  return 1
+}
+wait_for "the phrase" fill phrase_text on%smy%sway
+wait_for "its letters" fill phrase_shortcut omw
+shot phrase
+phrase_kept() {
+  local xml; xml=$(dump) || return 1
+  if ! grep -q 'resource-id="phrase_text"' <<< "$xml"; then grep -q 'text="omw"' <<< "$xml"; return; fi
+  find_field 'text="OK"' && tap_field
+  sleep 1; return 1
+}
+wait_for "the phrase in the list" phrase_kept
+# The keyboard may still be open, and is closed first
+leave_phrases() {
+  local xml; xml=$(dump) || return 1
+  if grep -q 'text="Add a phrase"' <<< "$xml"; then adb shell input keyevent 4; sleep 1; return 1; fi
+  grep -q 'text="Phrase shortcuts"' <<< "$xml"
+}
+wait_for "the first page" leave_phrases
 back_to_field() { swipe_page 500 1100; find_field && open_keyboard; }
 wait_for "the keyboard after the settings" back_to_field
 # The engine starts again when the switch changes; until then letters are typed as they are
 fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
 wait_for "zongguo to become 中国" fuzzy_works
 echo "ok after ${SECONDS}s: fuzzy sounds"
+clear_field
+letters omw; press SPACE
+expect "on my way"
+letters nihao; press SPACE
+expect "on my way你好"
 clear_field
 
 # One-handed: the keys move to one side, and the button beside them brings the full width back

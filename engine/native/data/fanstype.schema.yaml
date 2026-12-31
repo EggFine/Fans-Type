@@ -24,6 +24,7 @@ engine:
     - punct_translator
     - script_translator
     - table_translator@melt_eng
+    - table_translator@custom_phrase
   filters:
     - simplifier@emoji
     - uniquifier
@@ -35,6 +36,8 @@ translator:
   max_sentences: 2 # when the best guess at a sentence is wrong, the next one often is right
 melt_eng:
   __include: rime_ice.schema:/melt_eng
+custom_phrase: # from custom_phrase.txt in the user directory, written by RimeEngine.kt
+  __include: rime_ice.schema:/custom_phrase
 emoji:
   __include: rime_ice.schema:/emoji
 editor:
