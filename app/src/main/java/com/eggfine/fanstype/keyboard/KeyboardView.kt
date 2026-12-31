@@ -722,8 +722,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     companion object {
         const val TAG = "FansType"
-        private const val REPEAT_DELAY_MS = 400L
-        private const val REPEAT_INTERVAL_MS = 50L
+        internal const val REPEAT_DELAY_MS = 400L
+        internal const val REPEAT_INTERVAL_MS = 50L
 
         /** A quick tap would otherwise be over before the enlarged key is seen. */
         private const val SHRINK_DELAY_MS = 70L
@@ -774,5 +774,7 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.SETTINGS -> R.string.key_settings
     KeyAction.EMOJI -> R.string.key_emoji
     KeyAction.CLIPBOARD -> R.string.key_clipboard
+    KeyAction.SIGNS -> R.string.key_signs
+    KeyAction.EDITING -> R.string.key_editing
     else -> null
 }

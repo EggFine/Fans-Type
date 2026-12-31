@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -24,17 +23,15 @@ import com.eggfine.fanstype.settings.Preferences
 import com.eggfine.fanstype.settings.fresh
 import kotlin.math.roundToInt
 
-/** What the user has copied, in place of the bar and the keys. Until they want that, it asks them. */
-@SuppressLint("ViewConstructor") // Created in code by InputView only
+/** What the user has copied. Until they want that, it asks them. */
+@SuppressLint("ViewConstructor") // Created in code by Panels only
 class ClipPanel(
     context: Context,
     private val look: Look,
     private val preferences: Preferences,
     private val onClip: (String) -> Unit,
-    onBackspace: () -> Unit,
-    onCollapse: () -> Unit,
     private val feedback: Feedback,
-) : LinearLayout(context) {
+) : FrameLayout(context) {
     private var clips = emptyList<Clip>()
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
     private val message = label(look.text)
@@ -60,16 +57,13 @@ class ClipPanel(
         list.selector = context.getDrawable(android.R.color.transparent) // the rows show the touch
         list.adapter = Rows()
         val instead = LinearLayout(context)
-        instead.orientation = VERTICAL
+        instead.orientation = LinearLayout.VERTICAL
         instead.gravity = Gravity.CENTER
         instead.setPadding(padding, 0, padding, 0)
         instead.addView(message)
         instead.addView(turnOn, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        val content = FrameLayout(context)
-        content.addView(list)
-        content.addView(instead)
-        addView(content, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(sideButtons(context, look, feedback, onBackspace, onCollapse), look.barHeight, LayoutParams.MATCH_PARENT)
+        addView(list)
+        addView(instead)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -122,11 +116,7 @@ class ClipPanel(
             setPadding(look.gapX.roundToInt(), look.gapY.roundToInt(), look.gapX.roundToInt(), look.gapY.roundToInt())
             val key = LinearLayout(context)
             key.gravity = Gravity.CENTER_VERTICAL
-            key.background = GradientDrawable().apply {
-                cornerRadius = look.radius
-                setColor(look.key)
-                if (look.outlineWidth > 0) setStroke(look.outlineWidth.roundToInt(), look.outline)
-            }
+            key.background = look.keyShape()
             text.maxLines = 2
             text.ellipsize = TextUtils.TruncateAt.END
             text.gravity = Gravity.CENTER_VERTICAL
@@ -134,7 +124,7 @@ class ClipPanel(
             text.setPadding(padding, 0, padding, 0)
             text.background = context.selectableBackground()
             text.isHapticFeedbackEnabled = false // left to Feedback
-            key.addView(text, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            key.addView(text, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             key.addView(pin, look.barHeight, look.barHeight)
             key.addView(remove, look.barHeight, look.barHeight)
             addView(key, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)

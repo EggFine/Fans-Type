@@ -14,4 +14,8 @@
     <dimen name="candidate_panel_padding">8dp</dimen>
     <dimen name="emoji_column_width">40dp</dimen>
     <dimen name="emoji_size">25dp</dimen>
+    <dimen name="sign_column_width">40dp</dimen>
+    <dimen name="sign_size">20dp</dimen>
+    <dimen name="kaomoji_column_width">104dp</dimen>
+    <dimen name="tab_padding">7dp</dimen>
 </resources>

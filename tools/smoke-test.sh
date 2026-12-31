@@ -153,17 +153,43 @@ clear_field
 press TOOL 0
 wait_for "the emoji" key_known EMOJI 3
 sleep 1; shot emoji
-press EMOJI 0; press EMOJI 1; press KEYS; sleep 1
+press EMOJI 0; press EMOJI 1
+# The same button leads to the faces made of letters
+press PAGE KAOMOJI
+wait_for "the faces" key_known FACE 3
+sleep 1; shot kaomoji
+press FACE 0; press KEYS; sleep 1
 letters nihao; press SPACE
-expect "😀😃你好"
+expect "😀😃(^_^)你好"
+clear_field
+
+# Signs that are not on the keys. The cursor ends up between those of a pair, and they stay on screen for the next one.
+press TOOL 1
+wait_for "the signs" key_known SIGN 13
+sleep 1; shot signs
+press SIGN 13; press SIGN 0; press KEYS; sleep 1
+letters nihao; press SPACE
+expect "（，你好）"
+clear_field
+press SYMBOLS; sleep 1; press SIGNS; sleep 1; press KEYS; press LETTERS; sleep 1
+
+# The cursor and the clipboard without touching the text: the first word goes to the end
+letters nihao; press SPACE; letters shijie; press SPACE
+press TOOL 3
+wait_for "the arrows" key_known EDIT CUT
+sleep 1; shot editing
+press EDIT LEFT; press EDIT LEFT; press EDIT SELECT; press EDIT LEFT; press EDIT LEFT; press EDIT CUT
+expect "世界"
+press EDIT TEXT_END; press EDIT PASTE; press KEYS
+expect "世界你好"
 clear_field
 
 # What is copied is kept once the user has turned that on, and can be pasted again
-press TOOL 1; sleep 1; shot clips-off
+press TOOL 2; sleep 1; shot clips-off
 press CLIPS_ON; press KEYS; sleep 1
 letters shijie; press SPACE
 adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
-sleep 1; press TOOL 1
+sleep 1; press TOOL 2
 wait_for "the copied text" key_known CLIP 0
 sleep 1; shot clips
 press CLIP 0

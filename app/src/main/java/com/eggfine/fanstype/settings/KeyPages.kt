@@ -46,6 +46,8 @@ private val KeyAction.title
         KeyAction.SEPARATOR -> R.string.action_separator
         KeyAction.CLEAR -> R.string.action_clear
         KeyAction.DIGITS -> R.string.numbers
+        KeyAction.SIGNS -> R.string.all_signs
+        KeyAction.EDITING -> R.string.editing
         else -> nameOf(this)!!
     }
 
@@ -293,6 +295,6 @@ internal fun ToolsPage(settings: SettingsState, onBack: () -> Unit) {
 private fun <T> List<T>.swapping(a: Int, b: Int) = toMutableList().also { it[a] = this[b]; it[b] = this[a] }
 
 private val TOOLS = listOf(
-    KeyAction.EMOJI, KeyAction.CLIPBOARD, KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.ONE_HANDED,
+    KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.CLIPBOARD, KeyAction.EDITING, KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.ONE_HANDED,
     KeyAction.SETTINGS, KeyAction.HIDE,
 )

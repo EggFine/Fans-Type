@@ -10,6 +10,8 @@ import com.eggfine.fanstype.engine.FuzzyPinyin
 import com.eggfine.fanstype.engine.Phrase
 import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 import org.json.JSONObject
 
 /** Where the keys go when one hand has to reach them all. */
@@ -43,6 +45,16 @@ class Preferences(context: Context) {
     var recentEmoji: List<String>
         get() = store.getString("recent_emoji", null)?.split(' ').orEmpty()
         set(emoji) = store.edit().putString("recent_emoji", emoji.take(RECENT_EMOJI).joinToString(" ")).apply()
+
+    var recentKaomoji by recent("recent_kaomoji")
+    var recentSigns by recent("recent_signs")
+
+    /** One in each line, as there may be spaces in them. The latest first. */
+    private fun recent(key: String) = object : ReadWriteProperty<Preferences, List<String>> {
+        override fun getValue(thisRef: Preferences, property: KProperty<*>) = store.getString(key, null)?.split('\n').orEmpty()
+        override fun setValue(thisRef: Preferences, property: KProperty<*>, value: List<String>) =
+            store.edit().putString(key, value.take(RECENT_EMOJI).joinToString("\n")).apply()
+    }
 
     /** Whether to keep what the user copies. Off until they ask for it, as that can be anything. Turning it off deletes the [clips]. */
     var keepsClips: Boolean
