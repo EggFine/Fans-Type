@@ -242,8 +242,8 @@ class InputView(
     }
 
     /**
-     * Apps targeting Android 15 and later draw behind the navigation bar, so the keys have to stay above it, and beside
-     * a cutout in landscape.
+     * The keyboard is drawn behind the navigation bar as well, so the keys have to stay above it, and beside a cutout in
+     * landscape.
      */
     override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
         systemInsets = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
