@@ -53,6 +53,13 @@ class FansTypeService : InputMethodService(), Editor {
     private var selectionStart = -1
     private var selectionEnd = -1
 
+    /** Since Backspace went down, unless a word was being composed then or the field keeps its text secret. */
+    private var clearing: Clearing? = null
+    private var wasComposing = false
+
+    /** What the user has just cleared and can bring back, until they go on with something else. */
+    private var cleared: String? = null
+
     override fun onCreate() {
         super.onCreate()
         preferences = Preferences(this)
@@ -122,6 +129,8 @@ class FansTypeService : InputMethodService(), Editor {
         view.keyboard.onSymbol = ::typeSymbol
         view.keyboard.onSlide = ::slideCursor
         view.keyboard.onReading = controller::pickReading
+        view.keyboard.onBackspaceDown = ::prepareToClear
+        view.keyboard.onClear = ::clearText
         inputView = view
         blendNavigationBar(look)
         showMode()
@@ -142,6 +151,7 @@ class FansTypeService : InputMethodService(), Editor {
     /** The keyboard may be open while the user changes it, as the settings have a field to try it. */
     private fun redesign() {
         if (inputView == null) return
+        dropCleared()
         controller.finish()
         setInputView(onCreateInputView())
         if (isInputViewShown) currentInputEditorInfo?.let { onStartInputView(it, false) }
@@ -174,8 +184,10 @@ class FansTypeService : InputMethodService(), Editor {
         // The text may be another, though: some empty the field that way after sending a message.
         if (restarting && info.inputType == shownInputType) {
             inputView?.keyboard?.suggestShift(false) // what the user made of the last suggestion belongs to the old text
+            if (cleared != null && selectionEnd <= 0) offerBack() else dropCleared() // the app may do so because of the empty field
             return suggestShift()
         }
+        dropCleared()
         shownInputType = info.inputType
         inputView?.showKeys()
         inputView?.keyboard?.reset(padFor(info.inputType))
@@ -207,6 +219,8 @@ class FansTypeService : InputMethodService(), Editor {
 
     /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
     override fun onFinishInputView(finishingInput: Boolean) {
+        dropCleared()
+        clearing = null
         controller.finish()
         inputView?.showKeys()
         dropOldClips()
@@ -225,6 +239,7 @@ class FansTypeService : InputMethodService(), Editor {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selectionStart = newSelStart
         selectionEnd = newSelEnd
+        if (oldSelStart == 0 && newSelStart > 0) dropCleared() // it would come back in another place
         suggestShift()
         if (!controller.composing) return
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
@@ -237,6 +252,7 @@ class FansTypeService : InputMethodService(), Editor {
     override fun onEvaluateFullscreenMode() = false
 
     private fun onKey(key: Key, text: String) {
+        dropCleared()
         when (key.action) {
             KeyAction.TEXT -> controller.onKey(EngineKey.Character(text))
             KeyAction.SPACE -> controller.onKey(EngineKey.Space)
@@ -276,6 +292,7 @@ class FansTypeService : InputMethodService(), Editor {
     }
 
     private fun typeSymbol(text: String) {
+        dropCleared()
         controller.onKey(EngineKey.Symbol(text))
         suggestShift()
     }
@@ -283,6 +300,48 @@ class FansTypeService : InputMethodService(), Editor {
     private fun typeEmoji(emoji: String) {
         typeSymbol(emoji)
         if (!controller.isPrivate) preferences.recentEmoji = listOf(emoji) + (preferences.recentEmoji - emoji)
+    }
+
+    /** Before Backspace deletes something, as that belongs to what may be cleared. */
+    private fun prepareToClear() {
+        wasComposing = controller.composing
+        clearing = null
+        val connection = currentInputConnection ?: return
+        if (wasComposing || isSecret()) return
+        clearing = Clearing(connection, if (selectionStart != selectionEnd) connection.getSelectedText(0) else null)
+    }
+
+    /** A word that is being composed goes first, alone. */
+    private fun clearText() {
+        if (wasComposing) return controller.clear()
+        if (isSecret()) {
+            currentInputConnection?.deleteSurroundingText(Clearing.MOST, 0)
+            return
+        }
+        val text = clearing?.clear().orEmpty()
+        clearing = null
+        if (text.isNotEmpty()) {
+            cleared = text
+            offerBack()
+        }
+        suggestShift()
+    }
+
+    private fun isSecret() = currentInputEditorInfo?.let { isPassword(it.inputType) } != false
+
+    private fun offerBack() {
+        val text = cleared ?: return
+        inputView?.offerBack(countCharacters(text)) { isWanted ->
+            cleared = null
+            if (isWanted) commitText(text)
+            suggestShift()
+        }
+    }
+
+    private fun dropCleared() {
+        if (cleared == null) return
+        cleared = null
+        inputView?.hideOffer()
     }
 
     private fun pasteClip(text: String) {

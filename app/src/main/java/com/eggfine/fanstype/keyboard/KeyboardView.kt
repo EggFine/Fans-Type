@@ -36,6 +36,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
      */
     var onSlide: () -> ((Int) -> Unit)? = { null }
 
+    /** A finger is on Backspace, which acts right after this and may go on for as long as it is held. */
+    var onBackspaceDown: () -> Unit = {}
+
+    /** That finger has slid to the left and lifted there: the text is to be cleared. */
+    var onClear: () -> Unit = {}
+
     /** The user has chosen the one of the [readings] at this position. */
     var onReading: (Int) -> Unit = {}
 
@@ -158,6 +164,17 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private var slideX = 0f
     private var slideY = 0f
     private var mayScroll = false
+
+    /** Where the finger went down, and whether it is still on that key and may go up to the sign in its corner. */
+    private var startX = 0f
+    private var startY = 0f
+    private var maySwipeUp = false
+
+    /** What the finger has gone up to, or null. Lifted there, it types that instead of the key. */
+    private var swipedTo: String? = null
+
+    /** Whether the finger has gone far enough to the left of Backspace to clear the text. */
+    private var isClearing = false
     private var hasMovedReadings = false
     private var hasMovedCursor = false
 
@@ -174,6 +191,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private val popupRadius = minOf(radius, popupHeight / 3)
     private val popupCellWidth = resources.getDimension(R.dimen.keyboard_popup_cell_width)
     private val slideStep = look.slideStep
+    private val density = resources.displayMetrics.density
     private val holdDelay =
         if (look.design.isSet(Amount.HOLD_DELAY)) look.design[Amount.HOLD_DELAY] else ViewConfiguration.getLongPressTimeout()
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -374,13 +392,16 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private fun cornerOf(key: Key): String? {
         val position = readingOf(key)
         return when {
-            position == null -> heldOf(key).firstOrNull()?.takeIf { it.length <= 2 }
+            position == null -> signOf(key)
             // There are more in this direction
             key === readingKeys.first() && firstReading > 0 -> "▴"
             key === readingKeys.last() && position < readings.lastIndex -> "▾"
             else -> null
         }
     }
+
+    /** What a finger types that goes up from the key: the first of what it offers when held. */
+    private fun signOf(key: Key) = heldOf(key).firstOrNull()?.takeIf { it.length <= 2 }
 
     /** The position of the reading that the key offers at the moment. */
     private fun readingOf(key: Key): Int? {
@@ -525,6 +546,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                isClearing = false // too much to lose by a slip of two thumbs
                 // Fast typists press the next key before lifting the last: type in the order of pressing.
                 releaseAll()
                 slideY = event.getY(index)
@@ -546,9 +568,13 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private fun press(pointer: Int, x: Float, y: Float) {
         val key = keys.keyAt(x, y) ?: return
         pressed[pointer] = key
+        startX = x
+        startY = y
+        maySwipeUp = feedback.swipesUp
         hold(pointer, x)
         feedback.press(this, key.key.action)
         if (key.key.action == KeyAction.BACKSPACE) {
+            if (feedback.swipesToClear) onBackspaceDown()
             send(key.key)
             postDelayed(repeatBackspace, REPEAT_DELAY_MS)
         }
@@ -582,10 +608,15 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             return
         }
         val from = pressed[pointer] ?: return
+        if (from.key.action == KeyAction.BACKSPACE) {
+            if (pointer == holding) slideToClear(x)
+            return
+        }
         if (from.key.action == KeyAction.SPACE && pointer == holding && slideCursor(x)) return
         if (from.key.action == KeyAction.READING && pointer == holding && mayScroll && slideReadings(from, y - newRows)) return
+        if (pointer == holding && maySwipeUp && slideUp(from, x, y)) return
         val to = keys.keyAt(x, y) ?: return
-        if (from.key.action == KeyAction.BACKSPACE || to.key.action == KeyAction.BACKSPACE) return
+        if (to.key.action == KeyAction.BACKSPACE) return
         pressed[pointer] = to
         if (pointer != holding) return
         if (to === from) {
@@ -593,7 +624,39 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             return
         }
         mayScroll = false // it is on its way to the right key
+        maySwipeUp = false
         hold(pointer, x)
+    }
+
+    /** Returns whether the finger stays on its key, as it does while it goes up to the sign in the corner. */
+    private fun slideUp(key: PlacedKey, x: Float, y: Float): Boolean {
+        val sign = signOf(key.key) ?: return false
+        val right = x - startX
+        val up = startY - y
+        val isUp = isSwipeUp(right, up, swipeUpDistance(key.bottom - key.top, density), wasUp = swipedTo != null)
+        if (isUp && swipedTo == null) {
+            swipedTo = sign
+            removeCallbacks(openPopup)
+            removeCallbacks(shrink)
+            enlarged = key
+            enlargedLabel = sign
+            feedback.step(this)
+        } else if (!isUp && swipedTo != null) {
+            swipedTo = null
+            hold(holding, x)
+        }
+        if (!isUp && !isGoingUp(right, up)) return false
+        holdingX = x
+        return true
+    }
+
+    /** Backspace has already acted, so the finger never leaves it for another key. Sliding back changes the user's mind. */
+    private fun slideToClear(x: Float) {
+        val clears = feedback.swipesToClear && startX - x >= clearDistance((width - insets.left - insets.right).toFloat())
+        if (clears == isClearing) return
+        isClearing = clears
+        removeCallbacks(repeatBackspace) // for good: the finger is no longer on the key
+        feedback.step(this)
     }
 
     /** Returns whether the finger has begun to slide along the space bar. */
@@ -645,8 +708,14 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             val open = popup
             popup = null
             if (open != null) return onSymbol(open.options[open.selected])
+            val sign = swipedTo
+            swipedTo = null
+            if (sign != null) return onSymbol(sign)
         }
-        if (key.action == KeyAction.BACKSPACE) removeCallbacks(repeatBackspace) else send(key)
+        if (key.action != KeyAction.BACKSPACE) return send(key)
+        removeCallbacks(repeatBackspace)
+        if (isClearing) onClear()
+        isClearing = false
     }
 
     private fun releaseAll() = pressed.keys.toList().forEach(::release)
@@ -657,6 +726,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         enlarged = null
         moveCursor = null
         hasMovedReadings = false
+        swipedTo = null
+        isClearing = false
         shiftTappedAt = 0
         removeCallbacks(shrink)
         removeCallbacks(openPopup)
@@ -693,7 +764,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     private fun iconOf(key: Key) = when (key.action) {
         KeyAction.SHIFT -> shiftIcons[shift.ordinal]
-        KeyAction.BACKSPACE -> backspaceIcon
+        KeyAction.BACKSPACE -> if (isClearing) null else backspaceIcon
         KeyAction.ENTER -> if (enterLabel == null || composing) enterIcon else null
         KeyAction.SWITCH_IME -> globeIcon
         else -> null
@@ -702,6 +773,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private fun labelOf(key: Key) = when {
         key.action == KeyAction.ENTER -> enterLabel ?: key.label
         key.action == KeyAction.SPACE && moveCursor != null -> "←  →"
+        key.action == KeyAction.BACKSPACE && isClearing -> context.getString(R.string.clear_text)
         key.action == KeyAction.SWITCH_LANGUAGE -> if (chinese) "中" else "英"
         key.action == KeyAction.SYMBOLS && isVisitingDigits -> context.getString(R.string.back)
         key.action == KeyAction.CLEAR -> context.getString(R.string.key_clear)

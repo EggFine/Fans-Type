@@ -59,7 +59,7 @@ class InputView(
     /** What has covered the keys so far, and what does so now. */
     private val covers = arrayListOf<View>(panel)
     private var cover: View? = null
-    private val forgetBar = ForgetBar(context, look, feedback) { covered ->
+    private val askBar = AskBar(context, look, feedback) { covered ->
         val importance = if (covered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
         for (view in listOf(barRow, panel)) view.importantForAccessibility = importance
     }
@@ -92,7 +92,7 @@ class InputView(
         addView(main, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(panel)
         panel.visibility = GONE
-        addView(forgetBar, LayoutParams.MATCH_PARENT, barHeight)
+        addView(askBar, LayoutParams.MATCH_PARENT, barHeight)
         strip.orientation = LinearLayout.VERTICAL
         strip.gravity = Gravity.CENTER
         strip.isClickable = true // or the nearest key would take the touch
@@ -118,7 +118,7 @@ class InputView(
 
     fun showCandidates(candidates: List<String>) {
         this.candidates = candidates
-        forgetBar.hide() // the positions have changed
+        askBar.hide() // the positions have changed
         bar.show(candidates)
         showTools()
         expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
@@ -131,9 +131,14 @@ class InputView(
 
     private fun askToForget(index: Int, word: String): Boolean {
         if (!isLearned(index)) return false
-        forgetBar.ask(word) { onForget(index) }
+        askBar.askToForget(word) { onForget(index) }
         return true
     }
+
+    /** Offers to undo that [count] characters were cleared, until the next candidates or [hideOffer]. */
+    fun offerBack(count: Int, onAnswer: (Boolean) -> Unit) = askBar.offerBack(count, onAnswer)
+
+    fun hideOffer() = askBar.hide()
 
     private fun showPanel() {
         panel.show(candidates)
@@ -177,7 +182,7 @@ class InputView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         measureChild(main, widthMeasureSpec, heightMeasureSpec)
         setMeasuredDimension(main.measuredWidth, main.measuredHeight)
-        measureChild(forgetBar, widthMeasureSpec, heightMeasureSpec)
+        measureChild(askBar, widthMeasureSpec, heightMeasureSpec)
         for (view in covers) {
             view.measure(
                 MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
@@ -222,7 +227,7 @@ class InputView(
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
         barRow.setPadding(left, 0, right, 0)
         for (view in covers) view.setPadding(left, 0, right, systemInsets.bottom + look.bottom)
-        forgetBar.setPadding(left, 0, right, 0)
+        askBar.setPadding(left, 0, right, 0)
         keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
         strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
         val gravity = if (side == OneHanded.RIGHT) Gravity.LEFT else Gravity.RIGHT
