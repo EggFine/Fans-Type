@@ -19,7 +19,7 @@ import org.json.JSONObject
 class DesignFiles(private val context: Context) {
     private val folder = File(context.filesDir, "design")
 
-    /** @throws IOException when the file cannot be read, is no picture, or a larger one than any camera takes */
+    /** @throws IOException when the file cannot be read, is no picture, or has too many pixels */
     fun addPicture(uri: Uri): String = addPicture(ImageDecoder.createSource(context.contentResolver, uri), PHOTO_PIXELS)
 
     private fun addPicture(source: ImageDecoder.Source, mostPixels: Int): String {

@@ -174,9 +174,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     private val openPopup = Runnable {
         val key = pressed[holding] ?: return@Runnable
-        val centre = (key.left + key.right) / 2
         val options = heldOf(key.key)
-        val direction = if (centre < width / 2) 1 else -1
+        val direction = if (holdingX < width / 2) 1 else -1
         // The finger cannot leave the screen, so with many wide cells it goes on to the next one sooner
         val room = if (direction > 0) width - holdingX else holdingX
         val cellWidth = cellWidthFor(options)
@@ -247,12 +246,24 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
     }
 
+    /** The height of the keys when this view was last laid out. */
+    private var shownKeysHeight = 0
+
+    /**
+     * How much higher the page is that a key has just brought up. The view grows at the top, but until it is laid out
+     * again touches still count from the old one.
+     */
+    private val newRows get() = keysHeight - shownKeysHeight
+
     private val wantedHeight get() = keysHeight + look.bottom + insets.bottom
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(wantedHeight, heightMeasureSpec))
 
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = placeKeys()
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        shownKeysHeight = keysHeight
+        placeKeys()
+    }
 
     override fun onDraw(canvas: Canvas) {
         for (placed in keys) {
@@ -402,13 +413,11 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 // Fast typists press the next key before lifting the last: type in the order of pressing.
                 releaseAll()
-                // That may bring up a page of another height. Its keys are placed from the bottom, but this view still has the old top.
-                val shift = if (isLayoutRequested) wantedHeight - height else 0
-                press(event.getPointerId(index), event.getX(index), event.getY(index) + shift)
+                press(event.getPointerId(index), event.getX(index), event.getY(index) + newRows) // not before the last key is released
             }
 
             MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
-                slide(event.getPointerId(i), event.getX(i), event.getY(i))
+                slide(event.getPointerId(i), event.getX(i), event.getY(i) + newRows)
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> release(event.getPointerId(index))
