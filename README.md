@@ -52,8 +52,6 @@ engine/native/build.sh   # 结果在 engine/native/out，编完会自动试打�
 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test   # 需要已连接的设备或模拟器
 ```
 
-线上检查（编译、测试、两个模拟器试打）只在 PR 标为可以审查后运行，草稿不跑；合并后只在引擎或依赖有改动时重新编译，给后面的 PR 留缓存。要在草稿上跑，或者缓存太久没用被 GitHub 清掉了，就在 Actions 页手动运行 Build。
-
 ## 路线
 
 1. **骨架**（完成）：能启用、能打字，CI 自动编译并在模拟器里试打。
