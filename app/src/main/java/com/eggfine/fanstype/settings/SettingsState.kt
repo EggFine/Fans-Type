@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.DesignFiles
+import com.eggfine.fanstype.engine.RimeEngine
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -36,6 +37,10 @@ internal class SettingsState(private val context: Context, val preferences: Pref
 
     /** A design from a file, until the user has decided whether to take it. */
     var imported by mutableStateOf<Design?>(null)
+        private set
+
+    /** What the keyboard has learned on this or another phone, from a file, until the user has decided whether to add it. */
+    var learned by mutableStateOf<Learned?>(null)
         private set
 
     /** The preferences for a page to show: it is drawn again after a change. */
@@ -87,9 +92,35 @@ internal class SettingsState(private val context: Context, val preferences: Pref
 
     fun write(uri: Uri, withFont: Boolean) {
         val design = design
+        work(R.string.not_exported, { outputTo(uri).use { files.export(design, withFont, it) } }) { say(R.string.exported) }
+    }
+
+    fun writeLearned(uri: Uri) {
+        val phrases = preferences.phrases
         work(R.string.not_exported, {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { files.export(design, withFont, it) } ?: throw IOException("cannot write")
+            val learned = Learned(RimeEngine.exportWords(context) { preferences.engineChoices }, phrases)
+            outputTo(uri).use(learned::writeTo) // empties the file, so only now
         }) { say(R.string.exported) }
+    }
+
+    private fun outputTo(uri: Uri) = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("cannot write")
+
+    fun readLearned(uri: Uri) = work(R.string.no_learned, {
+        context.contentResolver.openInputStream(uri)?.use(::learnedFrom) ?: throw IOException("no such file")
+    }) { learned = it }
+
+    fun takeLearned() {
+        val learned = learned ?: return
+        dropLearned()
+        work(R.string.learned_not_added, { RimeEngine.importWords(context, learned.words) }) {
+            preferences.addImported(learned.phrases) // the keyboard lets go of its engine before this returns
+            // Without a keyboard in use nobody else would open the engine, which takes the words in
+            work(R.string.engine_failed, { RimeEngine.takeImports(context) { preferences.engineChoices } }) { say(R.string.learned_added) }
+        }
+    }
+
+    fun dropLearned() {
+        learned = null
     }
 
     /** Changes to a design with other files, and deletes those that belonged only to the old one. */

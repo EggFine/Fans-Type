@@ -3,15 +3,21 @@
 #include <rime_api.h>
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
+namespace rime {
+class LevelDb;
+}
+
 // One Pinyin session. Free of Android code, so that session_test.cc can run it on the computer that builds it.
-// Not thread-safe: the caller stays on one thread at a time.
+// Not thread-safe, except for Words: the caller stays on one thread at a time.
 class Session {
  public:
   // shared_dir holds the compiled dictionary and is only read; learned words go to user_dir.
   // The user's own phrases are read from custom_phrase.txt there: text, tab, letters, tab, weight.
+  // Snapshots from Words in user_dir/import are added to the learned words, and deleted.
   // schema is one of those in data/default.custom.yaml: how the keys spell a syllable.
   // fuzzy says which sounds count as the same: one bit for each pair in kFuzzy, in session.cc.
   // Returns null when the dictionary cannot be loaded.
@@ -39,6 +45,9 @@ class Session {
   void SetPrivate(bool is_private);
   // Writes the last choice to disk. librime otherwise keeps it in memory until the next key, to be able to undo it.
   void Flush();
+  // The learned words with how often and when each was chosen, as librime writes them to share them between computers.
+  // Empty when they cannot be read. May be called while another thread uses the session, but not while that is deleted.
+  std::string Words();
 
   // The text to commit, which is handed out once, then the text being composed, then up to count candidates.
   // Each is followed by a zero byte.
@@ -53,6 +62,7 @@ class Session {
   std::string TakeCommit();
   RimeApi* api_;
   RimeSessionId id_;
+  std::shared_ptr<rime::LevelDb> words_;
   // On nine keys: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
   std::map<std::string, std::vector<std::string>> syllables_, initials_;
   std::string committed_;  // and not handed out yet

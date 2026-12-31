@@ -38,6 +38,16 @@
     <plurals name="phrases_count">
         <item quantity="other">%d 条</item>
     </plurals>
+    <string name="export_learned">导出记住的词和短语</string>
+    <string name="export_learned_summary">换手机或重装时用。文件里有你打过的词，不要发给别人。</string>
+    <string name="learned_name">记住的词和短语.zip</string>
+    <string name="import_learned">导入记住的词和短语</string>
+    <string name="import_learned_summary">和现在的合并，不会替换或删除</string>
+    <string name="learned_question">合并进来？</string>
+    <string name="learned_contents">文件里有 %1$d 个词、%2$d 条短语。会加到现有的里面，不会替换或删除现在的。</string>
+    <string name="learned_added">已合并</string>
+    <string name="learned_not_added">没有导入，请清理一些存储空间再试</string>
+    <string name="no_learned">这个文件里没有记住的词</string>
     <string name="space">空格</string>
     <string name="enter">回车</string>
     <string name="shift">大写</string>

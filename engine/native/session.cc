@@ -1,11 +1,15 @@
 #include "session.h"
 
 #include <rime/algo/algebra.h>
+#include <rime/algo/dynamics.h>
 #include <rime/candidate.h>
 #include <rime/config.h>
 #include <rime/context.h>
+#include <rime/dict/level_db.h>
 #include <rime/dict/prism.h>
 #include <rime/dict/table.h>
+#include <rime/dict/user_db.h>
+#include <rime/dict/user_dictionary.h>
 #include <rime/gear/translator_commons.h>
 #include <rime/service.h>
 
@@ -14,12 +18,22 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace {
+// librime does not hand out the database behind the learned words. An explicit instantiation may name a private member.
+template <auto kMember>
+struct Reveal {
+  friend std::shared_ptr<rime::Db> DatabaseOf(const rime::UserDictionary& words) { return words.*kMember; }
+};
+template struct Reveal<&rime::UserDictionary::db_>;
+std::shared_ptr<rime::Db> DatabaseOf(const rime::UserDictionary& words);
+
 constexpr int kNoKey = 0xffffff;  // XK_VoidSymbol
 constexpr std::uintmax_t kPrismSpace = 4 << 20;  // far more than a prism takes
 
@@ -189,6 +203,77 @@ void Append(std::string* out, const char* text) {
   if (text) *out += text;
   *out += '\0';
 }
+
+constexpr const char* kLearned = "rime_ice";  // where every schema keeps the learned words
+constexpr char kMeta = '\x01';                // begins the keys in there that are no words
+constexpr const char* kTick = "/tick";
+constexpr rime::TickCount kMostChosen = 1000000000000;  // more than anyone could type, as in LearnedWords.kt
+
+// Adds the words of a snapshot from Session::Words, all of them or none. How much a word counts fades with every word
+// chosen after it, and the tick is the number of these. librime's UserDbMerger goes on from the higher one of the two:
+// after a year of typing on another phone, the words learned here would count as not used for a year, or not at all.
+// This moves the ticks of the words as well, so that all keep their age.
+void Merge(rime::LevelDb* db, std::istream& snapshot) {
+  std::map<std::string, rime::UserDbValue> words;
+  rime::TickCount here = 0, there = 0;
+  auto number = [](const std::string& text) { return std::strtoull(text.c_str(), nullptr, 10); };
+  for (std::string line; std::getline(snapshot, line);) {
+    const size_t end = line.rfind('\t');
+    if (end == std::string::npos) continue;
+    const auto key = line.substr(0, end), value = line.substr(end + 1);
+    if (key == std::string("#@") + kTick) there = number(value);
+    rime::UserDbValue word;
+    if (key.find(" \t") == std::string::npos || !word.Unpack(value) || word.tick < 1 || word.tick > there) continue;
+    words[key] = word;
+  }
+  if (words.empty() || there > kMostChosen) return;
+  std::string value;
+  if (db->MetaFetch(kTick, &value)) here = number(value);
+  const auto now = std::max(here, there);
+  // All at once: to look up a word during the transaction, librime goes through everything written in it so far
+  std::map<std::string, rime::UserDbValue> known;
+  const auto records = db->QueryAll();
+  for (std::string key; records && records->GetNextRecord(&key, &value);) known.emplace(key, value);
+  if (!records || records->failed() || !db->BeginTransaction()) return;
+  for (auto& [key, word] : known) {
+    if (now == here) break;
+    word.tick += now - here;
+    db->Update(key, word.Pack());
+  }
+  auto weight = [&](const rime::UserDbValue& word) { return rime::algo::formula_d(0, now, word.dee, word.tick); };
+  for (auto& [key, word] : words) {
+    word.tick += now - there;
+    if (const auto found = known.find(key); found != known.end()) {
+      const auto& old = found->second;
+      const bool adds = std::abs(word.commits) > std::abs(old.commits) || weight(word) > weight(old);
+      // Below zero for a word that was forgotten. Learned in one place and forgotten in the other, it stays as it is here.
+      if (!adds || (old.commits < 0) != (word.commits < 0)) continue;
+      if (std::abs(old.commits) > std::abs(word.commits)) word.commits = old.commits;
+      word.dee = std::max(weight(old), weight(word));
+      word.tick = now;
+    }
+    db->Update(key, word.Pack());
+  }
+  db->MetaUpdate(kTick, std::to_string(now));
+  db->CommitTransaction();
+}
+
+// The snapshots that the app has put into this directory. Only while no session has the words open.
+void MergeAll(const std::filesystem::path& directory) {
+  std::error_code ignored;
+  std::vector<std::filesystem::path> files;
+  for (const auto& entry : std::filesystem::directory_iterator(directory, ignored)) files.push_back(entry.path());
+  if (files.empty()) return;
+  const std::unique_ptr<rime::Db> db(rime::UserDb::Require("userdb")->Create(kLearned));
+  auto* words = dynamic_cast<rime::LevelDb*>(db.get());
+  if (!words || !words->Open()) return;
+  for (const auto& file : files) {
+    std::ifstream snapshot(file);
+    // It can still be read. If it could end the process, it must not do so at every start.
+    std::filesystem::remove(file, ignored);
+    Merge(words, snapshot);
+  }
+}
 }  // namespace
 
 Session* Session::Open(const char* shared_dir, const char* user_dir, const char* schema, unsigned fuzzy) {
@@ -218,9 +303,14 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   if (!is_set_up) api->setup(&traits);
   is_set_up = true;
   api->initialize(&traits);
+  MergeAll(std::filesystem::path(user_dir) / "import");
   RimeSessionId id = api->create_session();
   if (!id || !api->select_schema(id, schema)) return nullptr;
   Session* session = new Session(api, id);
+  if (auto* component = dynamic_cast<rime::UserDictionaryComponent*>(rime::UserDictionary::Require("user_dictionary"))) {
+    const std::unique_ptr<rime::UserDictionary> words(component->Create(kLearned, "userdb"));  // shares its database
+    session->words_ = std::dynamic_pointer_cast<rime::LevelDb>(DatabaseOf(*words));
+  }
   if (std::string(schema) == kNineKeys) {
     const auto syllables = SyllablesOf(std::filesystem::path(shared_dir) / "build");
     session->syllables_ = ByKeys(syllables);
@@ -237,6 +327,7 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
 }
 
 Session::~Session() {
+  words_.reset();
   api_->destroy_session(id_);
   api_->finalize();
 }
@@ -431,6 +522,18 @@ void Session::Clear() {
 void Session::SetPrivate(bool is_private) { api_->set_option(id_, "private_mode", is_private); }
 
 void Session::Flush() { Process(kNoKey); }
+
+std::string Session::Words() {
+  // From the database itself, which any thread may read. The cache in front of it is made for one.
+  const auto records = words_ && words_->loaded() ? words_->rime::LevelDb::Query("") : nullptr;
+  if (!records) return "";
+  std::string out = "# Rime user dictionary\n";
+  for (std::string key, value; records->GetNextRecord(&key, &value);) {
+    out += key[0] == kMeta ? "#@" + key.substr(1) : key;
+    out += '\t' + value + '\n';
+  }
+  return records->failed() ? "" : out;
+}
 
 std::string Session::Output(int count) {
   if (!syllables_.empty()) ShowPinyin();

@@ -19,6 +19,9 @@ internal object RimeNative {
     @JvmStatic external fun setPrivate(handle: Long, isPrivate: Boolean)
     @JvmStatic external fun flush(handle: Long)
 
+    /** The one function that may be called while another thread uses the handle. Empty when the words cannot be read. */
+    @JvmStatic external fun words(handle: Long): ByteArray
+
     /** Commit, composition and up to [count] candidates, each followed by a zero byte. */
     @JvmStatic external fun output(handle: Long, count: Int): ByteArray
     @JvmStatic external fun readings(handle: Long): ByteArray

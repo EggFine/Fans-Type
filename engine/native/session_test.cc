@@ -1,10 +1,12 @@
 // Types on the compiled dictionary. Usage: session_test <shared directory> <empty user directory>
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #include "session.h"
@@ -399,6 +401,86 @@ int main(int, char* argv[]) {
   Expect("fuzzy sounds on nine keys", offers("WMMGGTM", "中国"), "offered");
   session.reset();
   std::filesystem::remove(file);
+
+  // Learned words on another phone: a directory of its own stands for it
+  const auto here = std::filesystem::path(argv[2]), there = here / "there";
+  const auto open = [&](const std::filesystem::path& user, const char* schema = "fanstype") {
+    session.reset();  // before the next one opens the same words
+    std::filesystem::create_directories(user / "import");
+    session.reset(Session::Open(argv[1], user.c_str(), schema, 0));
+  };
+  const auto import = [&](const std::string& words, const char* name = "words") {
+    std::ofstream(there / "import" / name) << words;
+    open(there);
+  };
+  const auto choose = [&](const std::string& keys, const std::string& word) {
+    const auto out = Type(*session, keys);
+    const auto found = std::find(out.begin() + 2, out.end(), word);
+    if (found == out.end()) Expect("choosing " + word, "missing", "offered");
+    session->Select(static_cast<int>(found - out.begin()) - 2);
+    session->Output(0);
+    session->Flush();
+  };
+  const auto first = [&](const std::string& keys) {
+    const auto out = Type(*session, keys);
+    session->Clear();
+    return out.at(2);
+  };
+  const auto records = [](const std::string& words) { return std::count(words.begin(), words.end(), '\n'); };
+  open(here);
+  const auto usual = Type(*session, "shishi");
+  session->Clear();
+  for (int i = 0; i < 3; i++) choose("shishi", usual.at(6));
+  const auto snapshot = session->Words();
+  Expect("a snapshot has the name of the dictionary", snapshot.find("#@/db_name\trime_ice\n") != std::string::npos ? "yes" : "no", "yes");
+  Expect("and the word", snapshot.find("shi shi \t" + usual.at(6) + "\tc=3 ") != std::string::npos ? "yes" : "no", "yes");
+  open(there);
+  Expect("nothing learned on a new phone", first("shishi") == usual.at(6) ? "learned" : "not learned", "not learned");
+  const auto other = Type(*session, "yiyi");
+  session->Clear();
+  choose("yiyi", other.at(5));
+  import(snapshot);
+  Expect("the word from the snapshot", first("shishi"), usual.at(6));
+  Expect("and the one learned here", first("yiyi"), other.at(5));
+  Expect("the snapshot is gone", std::filesystem::is_empty(there / "import") ? "yes" : "no", "yes");
+  const auto once = session->Words();
+  import(snapshot);
+  Expect("the same again changes nothing", session->Words() == once ? "yes" : "no", "yes");
+  open(there, "fanstype_flypy");
+  Expect("in double Pinyin", first("uiui"), usual.at(6));
+  open(there, "fanstype_nine");
+  Expect("on nine keys", first("PGGPGG"), usual.at(6));
+  // Someone who has typed for years: what was learned here must not count as forgotten for as long
+  import("#@/tick\t3000000\nce shi \t测侍\tc=9 d=5 t=2999990\nold \t旧\tc=1 d=1 t=1\n", "years");
+  Expect("a word from a long time of typing", first("ceshi"), "测侍");
+  Expect("and still the one learned here", first("yiyi"), other.at(5));
+  choose("shijian", "时间");
+  Expect("which goes on learning", session->Words().find("\t时间\tc=1 d=1 t=3000001\n") != std::string::npos ? "yes" : "no", "yes");
+  // The settings page reads the words while the keyboard is in use
+  std::atomic<bool> is_typing = true;
+  size_t fewest = session->Words().size();
+  std::thread reader([&, words = session.get()] {
+    while (is_typing) fewest = std::min(fewest, words->Words().size());
+  });
+  for (int i = 0; i < 300; i++) choose("shijian", "时间");
+  is_typing = false;
+  reader.join();
+  Expect("reading while typing", fewest > snapshot.size() ? "complete" : "incomplete", "complete");
+  // Forgotten here, so it stays that way
+  Type(*session, "yiyi");
+  session->Forget(0);
+  session->Clear();
+  import(once);
+  Expect("a forgotten word", first("yiyi"), other.at(2));
+  const auto count = records(session->Words());
+  import("#@/tick\t9\nno word\nshi \t是\nshi \t是\tc=x d=1 t=1\nshi \t是\tc=1 d=1 t=10\n\t\t\t\n");
+  import(std::string("PK\x03\x04\0\xff\t \t\n", 11));
+  import(snapshot.substr(0, snapshot.find("#@/tick")));
+  import(snapshot + "#@/tick\t18446744073709551615\n");
+  Expect("what is no snapshot", std::to_string(records(session->Words())), std::to_string(count));
+  Expect("changes nothing", first("ceshi"), "测侍");
+  session.reset();
+  std::filesystem::remove_all(there);
 
   // The prism cannot be written
   session.reset();
