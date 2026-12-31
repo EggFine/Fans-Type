@@ -37,6 +37,11 @@ class Preferences(context: Context) {
         get() = store.getString("one_handed", null).let { name -> OneHanded.entries.find { it.name == name } } ?: OneHanded.OFF
         set(side) = store.edit().putString("one_handed", side.name).apply()
 
+    /** The latest first. */
+    var recentEmoji: List<String>
+        get() = store.getString("recent_emoji", null)?.split(' ').orEmpty()
+        set(emoji) = store.edit().putString("recent_emoji", emoji.take(RECENT_EMOJI).joinToString(" ")).apply()
+
     /** How the user has made the keyboard their own. */
     var design: Design
         get() = store.getString(DESIGN, null)?.let { runCatching { designOf(JSONObject(it)) }.getOrNull() } ?: Design()
@@ -79,6 +84,7 @@ class Preferences(context: Context) {
     }
 
     private companion object {
+        const val RECENT_EMOJI = 40
         const val FUZZY = "fuzzy_"
         const val DESIGN = "design"
         const val PHRASES = "phrases"

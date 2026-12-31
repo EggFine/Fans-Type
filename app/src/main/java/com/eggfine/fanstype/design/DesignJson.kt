@@ -16,7 +16,7 @@ private const val FORMAT = "fanstype-design"
 
 internal fun Design.toJson(): JSONObject = JSONObject().apply {
     put("format", FORMAT)
-    put("version", 1)
+    put("version", 2)
     put("mode", mode.name)
     put("light", light.toJson())
     put("dark", dark.toJson())
@@ -37,12 +37,18 @@ internal fun designOf(json: JSONObject): Design {
         mode = Mode.entries.find { it.name == json.optString("mode") } ?: default.mode,
         picture = fileName(json.optString("picture")),
         font = fileName(json.optString("font")),
-        tools = keysOf(json.optJSONArray("tools"), Design.MAX_TOOLS).filter { it.action == KeyAction.TEXT || nameOf(it.action) != null },
+        tools = toolsOf(json) ?: default.tools,
     )
     for (board in Board.entries) rowsOf(json.optJSONArray(board.id))?.let { design = design.with(board, it) }
     val amounts = json.optJSONObject("amounts") ?: JSONObject()
     for (amount in Amount.entries) if (amounts.optInt(amount.name, -1) >= 0) design = design.with(amount, amounts.getInt(amount.name))
     return design
+}
+
+/** In version 1 there were none until the user chose some, so an empty list is no choice there. */
+private fun toolsOf(json: JSONObject): List<Key>? {
+    val tools = keysOf(json.optJSONArray("tools") ?: return null, Design.MAX_TOOLS).filter { it.action == KeyAction.TEXT || nameOf(it.action) != null }
+    return tools.takeUnless { it.isEmpty() && json.optInt("version") < 2 }
 }
 
 /** What the rows of a page are stored under. */

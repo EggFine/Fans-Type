@@ -2,6 +2,7 @@ package com.eggfine.fanstype.design
 
 import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
+import com.eggfine.fanstype.keyboard.KeyAction
 
 /** A part of the keyboard that has a colour of its own. */
 enum class Shade { BACKGROUND, KEY, SPECIAL, PRESSED, TEXT, HINT, FIRST, OUTLINE }
@@ -71,7 +72,7 @@ data class Design(
     val picture: String? = null,
     val font: String? = null,
     private val boards: Map<Board, List<List<Key>>> = emptyMap(),
-    val tools: List<Key> = emptyList(),
+    val tools: List<Key> = listOf(Key(KeyAction.EMOJI, "")),
 ) {
     operator fun get(amount: Amount) = amounts[amount] ?: amount.default
 

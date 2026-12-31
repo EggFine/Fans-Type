@@ -57,15 +57,7 @@ class CandidatePanel(
 
     init {
         addView(list, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        val buttons = LinearLayout(context)
-        buttons.orientation = VERTICAL
-        val collapse = panelButton(context, look, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
-        collapse.rotation = 180f
-        buttons.addView(collapse, rowHeight, rowHeight)
-        val backspace =
-            panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback, KeyAction.BACKSPACE, onBackspace)
-        buttons.addView(backspace, rowHeight, rowHeight)
-        addView(buttons, rowHeight, LayoutParams.MATCH_PARENT)
+        addView(sideButtons(context, look, feedback, onBackspace, onCollapse), rowHeight, LayoutParams.MATCH_PARENT)
     }
 
     fun show(candidates: List<String>) {

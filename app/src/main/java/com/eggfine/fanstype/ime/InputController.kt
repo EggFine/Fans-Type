@@ -45,11 +45,14 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** Whether the field takes no Chinese, whatever the user wants. */
     var bypassEngine = false
         private set
-    private var isPrivate = false
+
+    /** Whether nothing that is typed may be remembered. */
+    var isPrivate = false
+        private set
 
     /**
      * @param bypassEngine true for passwords: what is typed there must never reach an engine that learns words.
-     * @param isPrivate true when the app asks not to learn, for example in a private browser tab.
+     * @param isPrivate true for passwords as well, and when the app asks not to learn, for example in a private browser tab.
      */
     fun start(bypassEngine: Boolean, isPrivate: Boolean = false) {
         finish()

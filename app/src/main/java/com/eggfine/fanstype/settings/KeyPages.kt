@@ -255,7 +255,7 @@ internal fun ToolsPage(settings: SettingsState, onBack: () -> Unit) {
     var asksForPhrase by rememberSaveable { mutableStateOf(false) }
     fun change(new: List<Key>) = settings.change(design.copy(tools = new))
     SettingsPage(
-        stringResource(R.string.tools), onBack, onReset = { change(emptyList()) },
+        stringResource(R.string.tools), onBack, onReset = { change(Design().tools) },
         pinned = { KeyboardPreview(settings, words = emptyList()) },
     ) {
         Group(stringResource(R.string.tools_shown)) {
@@ -293,6 +293,6 @@ internal fun ToolsPage(settings: SettingsState, onBack: () -> Unit) {
 private fun <T> List<T>.swapping(a: Int, b: Int) = toMutableList().also { it[a] = this[b]; it[b] = this[a] }
 
 private val TOOLS = listOf(
-    KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.ONE_HANDED,
+    KeyAction.EMOJI, KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.ONE_HANDED,
     KeyAction.SETTINGS, KeyAction.HIDE,
 )

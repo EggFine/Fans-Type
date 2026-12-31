@@ -12,4 +12,6 @@
     <dimen name="keyboard_icon_size">24dp</dimen>
     <dimen name="candidate_column_width">48dp</dimen>
     <dimen name="candidate_panel_padding">8dp</dimen>
+    <dimen name="emoji_column_width">40dp</dimen>
+    <dimen name="emoji_size">25dp</dimen>
 </resources>

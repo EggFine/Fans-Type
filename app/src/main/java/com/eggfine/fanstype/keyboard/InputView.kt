@@ -17,7 +17,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.OneHanded
 
-/** Everything the service shows: the candidate bar above the keys, and the panel with all candidates, which covers both. */
+/** Everything the service shows: the candidate bar above the keys, and the panels with all candidates or emoji, which cover both. */
 @SuppressLint("ViewConstructor") // Created in code by the service only
 class InputView(
     context: Context,
@@ -32,6 +32,9 @@ class InputView(
     onBackspace: () -> Unit,
     /** The user moved the keys to the other side, or back to the full width. */
     onOneHanded: (OneHanded) -> Unit,
+    /** The emoji chosen last, and the choice of one. */
+    recentEmoji: () -> List<String>,
+    onEmoji: (String) -> Unit,
     /** The user pressed one of the [com.eggfine.fanstype.design.Design.tools]. */
     onTool: (Key) -> Unit,
     feedback: Feedback,
@@ -41,12 +44,18 @@ class InputView(
     /** Keeps the keys near one thumb. Only upright: sideways, a phone takes two hands. */
     var oneHanded = OneHanded.OFF
         set(value) {
+            if (value == field) return
             field = value
             applyInsets()
         }
 
     private val bar = CandidateBar(context, look, onSelect, ::askToForget, onMore, feedback)
-    private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::collapse, feedback)
+    private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::showKeys, feedback)
+    private val emoji by lazy { EmojiPanel(context, look, recentEmoji, onEmoji, onBackspace, onCollapse = ::showKeys, feedback) }
+
+    /** What has covered the keys so far, and what does so now. */
+    private val covers = arrayListOf<View>(panel)
+    private var cover: View? = null
     private val forgetBar = ForgetBar(context, look, feedback) { covered ->
         val importance = if (covered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
         for (view in listOf(barRow, panel)) view.importantForAccessibility = importance
@@ -79,6 +88,7 @@ class InputView(
         main.addView(keyboard, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addView(main, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(panel)
+        panel.visibility = GONE
         addView(forgetBar, LayoutParams.MATCH_PARENT, barHeight)
         strip.orientation = LinearLayout.VERTICAL
         strip.gravity = Gravity.CENTER
@@ -86,7 +96,6 @@ class InputView(
         strip.addView(otherSide, barHeight, barHeight)
         strip.addView(bothHands, barHeight, barHeight)
         addView(strip)
-        collapse()
         showCandidates(emptyList())
         applyInsets()
     }
@@ -111,8 +120,9 @@ class InputView(
         showTools()
         expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
         when {
-            candidates.isEmpty() -> collapse()
-            panel.visibility == VISIBLE -> panel.show(candidates)
+            cover != panel -> Unit
+            candidates.isEmpty() -> showKeys()
+            else -> panel.show(candidates)
         }
     }
 
@@ -124,24 +134,43 @@ class InputView(
 
     private fun showPanel() {
         panel.show(candidates)
-        panel.visibility = VISIBLE
-        main.visibility = INVISIBLE // it keeps its size, which the panel takes
+        coverKeys(panel)
     }
 
-    fun collapse() {
-        panel.visibility = GONE
+    fun showEmoji() {
+        emoji.show()
+        coverKeys(emoji)
+    }
+
+    private fun coverKeys(view: View) {
+        showKeys()
+        if (view !in covers) {
+            covers += view
+            addView(view, indexOfChild(panel))
+            applyInsets()
+        }
+        cover = view
+        view.visibility = VISIBLE
+        main.visibility = INVISIBLE // it keeps its size, which the cover takes
+    }
+
+    fun showKeys() {
+        cover?.visibility = GONE
+        cover = null
         main.visibility = VISIBLE
     }
 
-    /** The panel takes the size of what it covers. */
+    /** A cover takes the size of what is below. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         measureChild(main, widthMeasureSpec, heightMeasureSpec)
         setMeasuredDimension(main.measuredWidth, main.measuredHeight)
         measureChild(forgetBar, widthMeasureSpec, heightMeasureSpec)
-        panel.measure(
-            MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY),
-        )
+        for (view in covers) {
+            view.measure(
+                MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY),
+            )
+        }
         strip.measure(
             MeasureSpec.makeMeasureSpec(stripWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(measuredHeight - systemInsets.bottom, MeasureSpec.EXACTLY),
@@ -179,7 +208,7 @@ class InputView(
         val left = systemInsets.left + if (side == OneHanded.RIGHT) stripWidth else 0
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
         barRow.setPadding(left, 0, right, 0)
-        panel.setPadding(left, 0, right, systemInsets.bottom + look.bottom)
+        for (view in covers) view.setPadding(left, 0, right, systemInsets.bottom + look.bottom)
         forgetBar.setPadding(left, 0, right, 0)
         keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
         strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
@@ -205,6 +234,17 @@ internal fun panelButton(
         feedback.press(it, action)
         onClick()
     }
+}
+
+/** At the right of what covers the keys: back to them, and Backspace. */
+internal fun sideButtons(context: Context, look: Look, feedback: Feedback, onBackspace: () -> Unit, onCollapse: () -> Unit) = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+    val collapse = panelButton(context, look, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
+    collapse.rotation = 180f
+    addView(collapse, look.barHeight, look.barHeight)
+    addView(panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback, KeyAction.BACKSPACE, onBackspace), look.barHeight, look.barHeight)
+    // Not from the button itself: it is turned round, and with it what it takes for its corner
+    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (isShown) logAsKey("KEYS", y = look.barHeight / 2) }
 }
 
 internal fun Context.selectableBackground() =

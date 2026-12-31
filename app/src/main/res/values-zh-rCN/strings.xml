@@ -10,7 +10,7 @@
     <string name="licenses">开源许可</string>
     <string name="licenses_intro">Fan\'s Type 按 GPL-3.0 开源，包含以下内容：</string>
     <string name="show_all_candidates">展开全部候选</string>
-    <string name="hide_all_candidates">收起候选</string>
+    <string name="hide_all_candidates">回到键盘</string>
     <string name="backspace">退格</string>
     <string name="forget_question">不再记住「%1$s」？</string>
     <string name="forget">忘掉</string>
@@ -75,6 +75,17 @@
     <string name="key_hide">收起</string>
     <string name="key_one_handed">单手</string>
     <string name="key_settings">设置</string>
+    <string name="key_emoji">表情</string>
+    <string name="emoji_recent">最近使用</string>
+    <string name="emoji_smileys">表情</string>
+    <string name="emoji_people">人物和手势</string>
+    <string name="emoji_animals">动物和自然</string>
+    <string name="emoji_food">食物</string>
+    <string name="emoji_travel">旅行和地点</string>
+    <string name="emoji_activities">活动</string>
+    <string name="emoji_objects">物品</string>
+    <string name="emoji_symbols">符号</string>
+    <string name="emoji_flags">旗帜</string>
     <string name="back">返回</string>
     <string name="reset">恢复默认</string>
     <string name="ok">确定</string>
@@ -88,7 +99,7 @@
     <string name="layout">按键布局</string>
     <string name="layout_summary">每个键都能改、移动、增加、删除</string>
     <string name="tools">候选栏按钮</string>
-    <string name="tools_summary">没有候选词时显示，如粘贴、移动光标、常用语</string>
+    <string name="tools_summary">没有候选词时显示，如表情、粘贴、移动光标、常用语</string>
     <string name="feel">震动与手感</string>
     <string name="feel_summary">震动强度、声音大小、长按时间</string>
     <string name="share">我的方案</string>
