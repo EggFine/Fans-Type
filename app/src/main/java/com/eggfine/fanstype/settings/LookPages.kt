@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,11 +88,7 @@ internal fun ColorsPage(settings: SettingsState, onBack: () -> Unit) {
     SettingsPage(
         stringResource(R.string.colors), onBack,
         onReset = {
-            val plain = Design()
-            settings.keepFiles(
-                design.copy(light = plain.light, dark = plain.dark, mode = plain.mode, picture = null)
-                    .with(Amount.OPACITY, null).with(Amount.VEIL, null),
-            )
+            settings.keepFiles(design.with(Theme.PLAIN).copy(mode = Mode.SYSTEM, picture = null).with(Amount.OPACITY, null).with(Amount.VEIL, null))
         },
         pinned = { KeyboardPreview(settings, isDark = isDark) },
     ) {
@@ -281,19 +276,18 @@ internal fun FeelPage(settings: SettingsState, onBack: () -> Unit) = SettingsPag
     },
     pinned = { KeyboardPreview(settings) },
 ) {
-    val preferences = settings.preferences
-    key(settings.changes) {
-        Group {
-            Note(stringResource(R.string.feel_hint))
-            SwitchPreference(preferences.vibrate, { preferences.vibrate = it }, stringResource(R.string.vibrate))
-            AmountRow(settings, Amount.VIBRATION, R.string.vibration, "%", R.string.as_system, preferences.vibrate)
-            SwitchPreference(preferences.sound, { preferences.sound = it }, stringResource(R.string.sound))
-            AmountRow(settings, Amount.VOLUME, R.string.volume, "%", R.string.as_system, preferences.sound)
-        }
-        Group {
-            SwitchPreference(preferences.enlarge, { preferences.enlarge = it }, stringResource(R.string.enlarge))
-            AmountRow(settings, Amount.HOLD_DELAY, R.string.hold_delay, " ms", R.string.as_system)
-            AmountRow(settings, Amount.SLIDE_STEP, R.string.slide_step, "")
-        }
+    Group {
+        val preferences = settings.current
+        Note(stringResource(R.string.feel_hint))
+        SwitchPreference(preferences.vibrate, { preferences.vibrate = it }, stringResource(R.string.vibrate))
+        AmountRow(settings, Amount.VIBRATION, R.string.vibration, "%", R.string.as_system, preferences.vibrate)
+        SwitchPreference(preferences.sound, { preferences.sound = it }, stringResource(R.string.sound))
+        AmountRow(settings, Amount.VOLUME, R.string.volume, "%", R.string.as_system, preferences.sound)
+    }
+    Group {
+        val preferences = settings.current
+        SwitchPreference(preferences.enlarge, { preferences.enlarge = it }, stringResource(R.string.enlarge))
+        AmountRow(settings, Amount.HOLD_DELAY, R.string.hold_delay, " ms", R.string.as_system)
+        AmountRow(settings, Amount.SLIDE_STEP, R.string.slide_step, "")
     }
 }

@@ -36,6 +36,7 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
             stateDescription = view.describeState(placed.key)
             isTextEntryKey = true // lets the user type by lifting the finger, without a double tap
             isEnabled = true
+            isSelected = id - view.firstKeyId == view.picked
             isClickable = true
             isVisibleToUser = view.isShown
             isAccessibilityFocused = id == focused

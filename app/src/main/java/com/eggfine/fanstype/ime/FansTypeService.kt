@@ -238,7 +238,7 @@ class FansTypeService : InputMethodService(), Editor {
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
             KeyAction.SETTINGS -> {
                 requestHideSelf(0)
-                startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                startActivity(Intent(this, SettingsActivity::class.java).addFlags(OPEN_ONCE))
             }
         }
         suggestShift()
@@ -287,5 +287,10 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun performEnter() {
         if (!sendDefaultEditorAction(true)) sendKeyChar('\n')
+    }
+
+    private companion object {
+        /** The settings may be open already. */
+        const val OPEN_ONCE = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
     }
 }

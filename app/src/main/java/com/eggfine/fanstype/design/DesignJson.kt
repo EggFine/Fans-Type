@@ -85,8 +85,8 @@ private fun keyOf(json: JSONObject): Key? {
     return Key(action, label, width.toFloat().coerceIn(Design.WIDTHS), held, heldOf(json.optJSONArray("heldInChinese")) ?: held)
 }
 
-/** Not in the middle of an emoji. */
-private fun String.cut() = if (length <= Design.MAX_TEXT) this else take(Design.MAX_TEXT).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }
+/** As long as a key can type at most, but never the half of an emoji. */
+internal fun String.cut() = if (length <= Design.MAX_TEXT) this else take(Design.MAX_TEXT).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }
 
 private fun heldOf(json: JSONArray?) = json?.objects { optString(it) }
     ?.filter { it.isNotEmpty() }?.map { it.cut() }?.distinct()?.take(Design.MAX_HELD)

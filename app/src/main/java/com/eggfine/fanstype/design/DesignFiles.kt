@@ -10,6 +10,7 @@ import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.util.UUID
 import org.json.JSONException
 import org.json.JSONObject
@@ -18,11 +19,15 @@ import org.json.JSONObject
 class DesignFiles(private val context: Context) {
     private val folder = File(context.filesDir, "design")
 
-    /** @throws IOException when the file cannot be read or is no picture */
-    fun addPicture(uri: Uri): String = addPicture(ImageDecoder.createSource(context.contentResolver, uri))
+    /** @throws IOException when the file cannot be read, is no picture, or a larger one than any camera takes */
+    fun addPicture(uri: Uri): String = addPicture(ImageDecoder.createSource(context.contentResolver, uri), PHOTO_PIXELS)
 
-    private fun addPicture(source: ImageDecoder.Source): String {
+    private fun addPicture(source: ImageDecoder.Source, mostPixels: Int): String {
         val picture = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            // Only a JPEG can be decoded in a smaller size. All others take four bytes for every pixel first, outside of
+            // what counts as the memory of the app, and a tiny file can claim to be huge.
+            val pixels = info.size.width.toLong() * info.size.height
+            if (pixels > if (info.mimeType == "image/jpeg") mostPixels * 4 else mostPixels) throw IOException("the picture is too large")
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.isMutableRequired = false
             // The keyboard is as wide as the screen; a photo is much larger
@@ -51,9 +56,16 @@ class DesignFiles(private val context: Context) {
         return name
     }
 
-    /** Deletes what no design needs any more. */
-    fun keepOnly(design: Design) {
-        folder.listFiles()?.filter { it.name != design.picture && it.name != design.font }?.forEach(File::delete)
+    /**
+     * Deletes the files of [old] that [design] does not use, and what a closed page has left behind some time ago.
+     * Any other file may belong to a change that is still on its way.
+     */
+    fun clean(old: Design, design: Design) {
+        val leftBehind = System.currentTimeMillis() - LEFT_BEHIND_MS
+        folder.listFiles()
+            ?.filter { it.name != design.picture && it.name != design.font }
+            ?.filter { it.name == old.picture || it.name == old.font || it.lastModified() < leftBehind }
+            ?.forEach(File::delete)
     }
 
     /**
@@ -72,16 +84,18 @@ class DesignFiles(private val context: Context) {
         val json = JSONObject(text.decodeToString())
         val design = designOf(json).copy(picture = null, font = null)
         val picture = json.optString("pictureData").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.DEFAULT) }
-        if (picture == null) design else design.copy(picture = addPicture(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(picture))))
+        if (picture == null) design else design.copy(picture = addPicture(ImageDecoder.createSource(ByteBuffer.wrap(picture)), EXPORTED_PIXELS))
     } catch (e: JSONException) {
         throw IOException(e)
     } catch (e: IllegalArgumentException) { // no Base64
         throw IOException(e)
     }
 
-    fun picture(design: Design): Bitmap? = design.picture?.let { name ->
-        shownPicture?.takeIf { it.first == name }?.second
-            ?: BitmapFactory.decodeFile(File(folder, name).path)?.also { shownPicture = name to it }
+    fun picture(design: Design): Bitmap? {
+        val name = design.picture
+        if (name != shownPicture?.first) shownPicture = null // it takes a lot of memory
+        if (name == null) return null
+        return shownPicture?.second ?: BitmapFactory.decodeFile(File(folder, name).path)?.also { shownPicture = name to it }
     }
 
     fun font(design: Design): Typeface? = design.font?.let { name ->
@@ -102,8 +116,11 @@ class DesignFiles(private val context: Context) {
 
     private companion object {
         const val PICTURE_SIZE = 1600
+        const val PHOTO_PIXELS = 64_000_000
+        const val EXPORTED_PIXELS = 4_000_000
         const val FONT_BYTES = 40 shl 20
         const val DESIGN_BYTES = 12 shl 20
+        const val LEFT_BEHIND_MS = 60 * 60 * 1000
 
         // The settings page draws the keyboard anew for every step of a slider
         var shownPicture: Pair<String, Bitmap>? = null

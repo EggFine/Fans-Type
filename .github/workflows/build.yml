@@ -117,10 +117,10 @@ jobs:
           path: smoke-test
           retention-days: 14
       # Restore one with: base64 -d
-      - name: Print the screenshots when they could not be uploaded
+      - name: Print the screenshots and the log when they could not be uploaded
         if: always() && steps.upload.outcome == 'failure'
         run: |
-          for file in smoke-test/*.png; do
+          for file in smoke-test/*; do
             echo "::group::$file"
             base64 "$file"
             echo "::endgroup::"

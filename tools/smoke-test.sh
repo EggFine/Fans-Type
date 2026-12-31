@@ -78,8 +78,13 @@ adb shell am start -W -n "$activity" > /dev/null
 wait_for "the settings page" find_field
 echo "field at $x1,$y1 $x2,$y2 after ${SECONDS}s"
 tap_field() { adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); }
+# Without this, the taps meant for the keys would land on the page below
+keyboard_shown() {
+  local state; state=$(adb shell dumpsys input_method)
+  ! grep -q 'mInputShown=' <<< "$state" || grep -q 'mInputShown=true' <<< "$state" || { echo "the keyboard is not there yet" >&2; return 1; }
+}
 # Found again each time: the page may still have been moving when it was first seen
-open_keyboard() { find_field && tap_field && sleep 2 && key_known TEXT q; }
+open_keyboard() { find_field && tap_field && sleep 2 && keyboard_shown && key_known TEXT q; }
 wait_for "the keyboard" open_keyboard
 sleep 1 # the keyboard slides in
 

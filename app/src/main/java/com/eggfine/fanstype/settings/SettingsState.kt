@@ -26,15 +26,20 @@ import java.util.concurrent.Executors
 @Stable
 internal class SettingsState(private val context: Context, val preferences: Preferences) {
     private val files = DesignFiles(context)
-    private val worker = Executors.newSingleThreadExecutor()
 
     /** As it is drawn on the page. While a finger moves a slider this is ahead of what is stored. */
     var design by mutableStateOf(preferences.design)
         private set
 
-    /** Counts the changes to everything but the design, so that the pages read the preferences again. */
-    var changes by mutableIntStateOf(0)
+    /** Counts the changes to everything but the design. */
+    private var changes by mutableIntStateOf(0)
+
+    /** A design from a file, until the user has decided whether to take it. */
+    var imported by mutableStateOf<Design?>(null)
         private set
+
+    /** The preferences for a page to show: it is drawn again after a change. */
+    val current: Preferences get() = changes.let { preferences }
 
     /** Shows a design without keeping it yet. The keyboard is only built anew once the finger is lifted. */
     fun preview(design: Design) {
@@ -52,11 +57,27 @@ internal class SettingsState(private val context: Context, val preferences: Pref
         if (setting == Setting.DESIGN) design = preferences.design else changes++
     }
 
-    fun addPicture(uri: Uri) = work(R.string.no_picture, { files.addPicture(uri) }) { keepFiles(design.copy(picture = it)) }
+    fun addPicture(uri: Uri) = work(R.string.no_picture, { files.addPicture(uri) }) { keepFiles(preferences.design.copy(picture = it)) }
 
-    fun addFont(uri: Uri) = work(R.string.no_font, { files.addFont(uri) }) { keepFiles(design.copy(font = it)) }
+    fun addFont(uri: Uri) = work(R.string.no_font, { files.addFont(uri) }) { keepFiles(preferences.design.copy(font = it)) }
 
-    fun read(uri: Uri, onRead: (Design) -> Unit) = work(R.string.no_design, { files.import(uri) }, onRead)
+    fun read(uri: Uri) = work(R.string.no_design, { files.import(uri) }) {
+        dropImported()
+        imported = it
+    }
+
+    /** The font stays, as the file has none. */
+    fun takeImported() {
+        val design = imported ?: return
+        imported = null
+        keepFiles(design.copy(font = preferences.design.font))
+    }
+
+    fun dropImported() {
+        val design = imported ?: return
+        imported = null
+        worker.execute { files.clean(design, preferences.design) }
+    }
 
     fun write(uri: Uri) {
         val design = design
@@ -68,25 +89,24 @@ internal class SettingsState(private val context: Context, val preferences: Pref
 
     /** Changes to a design with other files, and deletes those that belonged only to the old one. */
     fun keepFiles(design: Design) {
+        val old = preferences.design
         change(design)
-        worker.execute { files.keepOnly(design) }
+        worker.execute { files.clean(old, preferences.design) }
     }
 
     private fun <T> work(@StringRes failure: Int, slow: () -> T, onDone: (T) -> Unit) = worker.execute {
-        // Any app can stand behind the address, with anything in it: too little memory for a picture counts as unreadable
-        val result = try {
-            Result.success(slow())
-        } catch (e: Exception) {
-            Result.failure(e)
-        } catch (e: OutOfMemoryError) {
-            Result.failure(e)
-        }
+        // Any app can stand behind the address, with anything in it. What takes too much memory or is nested too deeply
+        // counts as unreadable: an error would end the process, and with it the keyboard.
+        val result = runCatching(slow)
         context.mainExecutor.execute { result.fold(onDone) { say(failure) } }
     }
 
     private fun say(@StringRes message: Int) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 
-    fun close() = worker.shutdown()
+    private companion object {
+        /** Outlives the page: a picture may still be on its way when that is closed. */
+        val worker = Executors.newSingleThreadExecutor()
+    }
 }
 
 @Composable
@@ -95,10 +115,7 @@ internal fun rememberSettings(preferences: Preferences): SettingsState {
     val state = remember { SettingsState(context, preferences) }
     DisposableEffect(state) {
         val stopObserving = state.observe()
-        onDispose {
-            stopObserving()
-            state.close()
-        }
+        onDispose { stopObserving() }
     }
     return state
 }

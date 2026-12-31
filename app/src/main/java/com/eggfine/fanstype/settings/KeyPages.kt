@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
+import com.eggfine.fanstype.design.cut
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardLayout
@@ -207,10 +208,10 @@ private fun KeyRows(key: Key, onChange: (Key) -> Unit) {
         isValid = { asked != KeyText.TAP || it.isNotBlank() },
     ) { text ->
         asks = null
-        val held = text.split(' ', '\u3000').filter { it.isNotEmpty() }.map { it.take(Design.MAX_TEXT) }.distinct().take(Design.MAX_HELD)
+        val held = text.split(' ', '\u3000').filter { it.isNotEmpty() }.map { it.cut() }.distinct().take(Design.MAX_HELD)
         onChange(
             when (asked) {
-                KeyText.TAP -> key.copy(label = text.take(Design.MAX_TEXT))
+                KeyText.TAP -> key.copy(label = text.cut())
                 KeyText.HELD -> key.copy(held = held)
                 KeyText.HELD_IN_CHINESE -> key.copy(heldInChinese = held)
             },
@@ -256,7 +257,7 @@ internal fun ToolsPage(settings: SettingsState, onBack: () -> Unit) {
         if (asksForPhrase) {
             TextDialog(stringResource(R.string.phrase), null, "", { asksForPhrase = false }, String::isNotBlank) { text ->
                 asksForPhrase = false
-                val phrase = Key(KeyAction.TEXT, text.take(Design.MAX_TEXT))
+                val phrase = Key(KeyAction.TEXT, text.cut())
                 if (phrase !in tools) change(tools + phrase)
             }
         }

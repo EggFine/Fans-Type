@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,22 +65,20 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
     }
     Group(stringResource(R.string.share)) { ShareRows(settings) }
 
-    key(settings.changes) {
-        val preferences = settings.preferences
-        Group(stringResource(R.string.typing)) {
-            OverlayDropdownPreference(
-                listOf(stringResource(R.string.one_handed_off), stringResource(R.string.one_handed_left), stringResource(R.string.one_handed_right)),
-                preferences.oneHanded.ordinal, stringResource(R.string.one_handed),
-                onSelectedIndexChange = { preferences.oneHanded = OneHanded.entries[it] },
-            )
-            val count = preferences.fuzzy.size
-            ArrowPreference(
-                stringResource(R.string.fuzzy),
-                endActions = { Value(if (count == 0) stringResource(R.string.off) else pluralStringResource(R.plurals.sounds_on, count, count)) },
-                onClick = { onOpen(Page.FUZZY) },
-            )
-            Note(stringResource(R.string.slide_hint))
-        }
+    Group(stringResource(R.string.typing)) {
+        val preferences = settings.current
+        OverlayDropdownPreference(
+            listOf(stringResource(R.string.one_handed_off), stringResource(R.string.one_handed_left), stringResource(R.string.one_handed_right)),
+            preferences.oneHanded.ordinal, stringResource(R.string.one_handed),
+            onSelectedIndexChange = { preferences.oneHanded = OneHanded.entries[it] },
+        )
+        val count = preferences.fuzzy.size
+        ArrowPreference(
+            stringResource(R.string.fuzzy),
+            endActions = { Value(if (count == 0) stringResource(R.string.off) else pluralStringResource(R.plurals.sounds_on, count, count)) },
+            onClick = { onOpen(Page.FUZZY) },
+        )
+        Note(stringResource(R.string.slide_hint))
     }
     Group {
         ArrowPreference(stringResource(R.string.licenses), onClick = { onOpen(Page.LICENSES) })
@@ -96,12 +93,9 @@ private fun Value(text: String) = Text(
 /** Passing the whole design on, taking over that of someone else, and going back to the beginning. */
 @Composable
 private fun ShareRows(settings: SettingsState) {
-    var imported by remember { mutableStateOf<Design?>(null) }
     var asksToReset by rememberSaveable { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(settings::write) }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) settings.read(uri) { imported = it }
-    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(settings::read) }
     val fileName = stringResource(R.string.export_name)
     ArrowPreference(stringResource(R.string.export), summary = stringResource(R.string.export_summary), onClick = { export.launch(fileName) })
     // Some file managers do not know what JSON is and give it another type
@@ -111,18 +105,14 @@ private fun ShareRows(settings: SettingsState) {
         onClick = { asksToReset = true },
     )
 
-    imported?.let { design ->
+    settings.imported?.let { design ->
         ConfirmDialog(
             stringResource(R.string.import_question), stringResource(R.string.import_warning),
-            onDismiss = {
-                imported = null
-                settings.keepFiles(settings.design) // the picture that came with it is not needed
-            },
-            onConfirm = {
-                imported = null
-                settings.keepFiles(design.copy(font = settings.design.font))
-            },
-        ) { KeyboardPreview(settings, Modifier.padding(bottom = 16.dp), design, onPick = {}) }
+            onDismiss = settings::dropImported, onConfirm = settings::takeImported,
+        ) {
+            // Low enough to leave room for the buttons
+            KeyboardPreview(settings, Modifier.padding(bottom = 16.dp), design, share = 0.35f, onPick = {})
+        }
     }
     if (asksToReset) {
         ConfirmDialog(
@@ -137,14 +127,10 @@ private fun ShareRows(settings: SettingsState) {
 
 @Composable
 internal fun FuzzyPage(settings: SettingsState, onBack: () -> Unit) = SettingsPage(stringResource(R.string.fuzzy), onBack) {
-    val preferences = settings.preferences
     Group {
+        val preferences = settings.current
         Note(stringResource(R.string.fuzzy_intro))
-        key(settings.changes) {
-            for (sound in FuzzyPinyin.entries) {
-                SwitchPreference(preferences.isFuzzy(sound), { preferences.setFuzzy(sound, it) }, sound.label)
-            }
-        }
+        for (sound in FuzzyPinyin.entries) SwitchPreference(preferences.isFuzzy(sound), { preferences.setFuzzy(sound, it) }, sound.label)
     }
 }
 

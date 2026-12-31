@@ -80,6 +80,24 @@ class DesignTest {
     }
 
     @Test
+    fun theOutlineOfAThemeGoesWithIt() {
+        val contrast = Design().with(Theme.CONTRAST)
+        assertEquals(1, contrast[Amount.OUTLINE])
+        assertEquals(Design(), contrast.with(Theme.PLAIN))
+        val own = Design().with(Amount.OUTLINE, 2)
+        assertEquals("what the user has chosen stays", own, own.with(Theme.CONTRAST).with(Theme.PLAIN))
+    }
+
+    @Test
+    fun allRowsFitOnTheScreenAndCanBeHit() {
+        assertEquals("as wanted", listOf(216, 216), PageHeights(rowHeight = 54, letterRows = 4, room = 370, least = 36).run { listOf(of(4), of(5)) })
+        assertEquals("not beyond the screen", 270, PageHeights(rowHeight = 80, letterRows = 7, room = 270, least = 36).of(7))
+        val oneRow = PageHeights(rowHeight = 54, letterRows = 1, room = 370, least = 36)
+        assertEquals("the digits of a PIN need more than a single row of letters", listOf(54, 144), listOf(oneRow.of(1), oneRow.of(4)))
+        assertTrue("some height even in a tiny window", PageHeights(rowHeight = 54, letterRows = 4, room = -20, least = 36).of(4) > 0)
+    }
+
+    @Test
     fun everyThemeCanBeRead() {
         for (theme in Theme.entries) for ((name, palette) in listOf("light" to theme.light, "dark" to theme.dark)) {
             // Pressed only for a moment, so that may be harder to read

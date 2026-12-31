@@ -31,13 +31,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.eggfine.fanstype.R
@@ -202,6 +206,7 @@ internal fun ConfirmDialog(title: String, summary: String, onDismiss: () -> Unit
  * The keyboard itself, as the design makes it.
  * @param isDark which colours to show, or null for those in use now
  * @param words candidates to show; without them the bar has room for the tools
+ * @param share how much of the height of the screen it may take: a high keyboard is shown smaller then
  * @param onPick called with the position of the touched key. Without it the keys can be pressed, but type nothing.
  */
 @Composable
@@ -213,14 +218,27 @@ internal fun KeyboardPreview(
     words: List<String> = SAMPLE,
     symbols: Boolean = false,
     picked: Int = -1,
+    share: Float = 0.5f,
     onPick: ((Int) -> Unit)? = null,
 ) {
     val configuration = LocalConfiguration.current // its colours and sizes depend on it
     AndroidView(
         ::PreviewFrame,
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+        modifier.fillMaxWidth().shrinkTo(configuration.screenHeightDp.dp * share).clip(RoundedCornerShape(16.dp)),
         update = { it.show(settings.preferences, design, isDark, words, symbols, picked, onPick, Configuration(configuration)) },
     )
+}
+
+private fun Modifier.shrinkTo(height: Dp) = layout { measurable, constraints ->
+    val whole = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val scale = minOf(1f, height.toPx() / whole.height)
+    layout(whole.width, (whole.height * scale).roundToInt()) {
+        if (scale == 1f) whole.place(0, 0) else whole.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0.5f, 0f)
+        }
+    }
 }
 
 private val SAMPLE = listOf("你好", "👋", "拟好", "你", "尼", "泥", "逆", "拟")

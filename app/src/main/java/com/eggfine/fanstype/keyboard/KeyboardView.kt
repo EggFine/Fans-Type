@@ -43,6 +43,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         set(value) {
             field = value
             invalidate()
+            accessibility.labelsChanged()
         }
 
     /** Whether the keys type Chinese. Changes what they show; the engine does the rest. */
@@ -63,7 +64,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
      * What a held key offers, in a row above it. The first is over the key and the others go to the side with more room,
      * in [direction]. The finger picks one by how far it moves, from where it was when the popup opened.
      */
-    private class Popup(val key: PlacedKey, val options: List<String>, val direction: Int, val startX: Float) {
+    private class Popup(val key: PlacedKey, val options: List<String>, val direction: Int, val startX: Float, val cellWidth: Float) {
         var selected = 0
     }
 
@@ -115,13 +116,13 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private var slideX = 0f
     private var hasMovedCursor = false
 
-    /** The other pages take the height of the letters, so that the text above does not jump. */
-    private val keysHeight = look.letters.rowCount * look.rowHeight
+    private val keysHeight get() = look.heightOf(layout)
     private val gapX = look.gapX
     private val gapY = look.gapY
     private val radius = look.radius
     private val letterSize = look.letterSize
     private val labelSize = look.labelSize
+    private val labelMargin = resources.getDimension(R.dimen.keyboard_label_margin)
     private val hintInset = resources.getDimension(R.dimen.keyboard_hint_inset)
     private val popupHeight = minOf(resources.getDimension(R.dimen.keyboard_popup_height), look.barHeight.toFloat()) // it has no more room
     private val popupGap = resources.getDimension(R.dimen.keyboard_popup_gap)
@@ -171,7 +172,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private val openPopup = Runnable {
         val key = pressed[holding] ?: return@Runnable
         val centre = (key.left + key.right) / 2
-        popup = Popup(key, heldOf(key.key), if (centre < width / 2) 1 else -1, holdingX).also {
+        val options = heldOf(key.key)
+        popup = Popup(key, options, if (centre < width / 2) 1 else -1, holdingX, cellWidthFor(options)).also {
             for (i in it.options.indices) {
                 logAsKey("HELD $i", (holdingX + i * it.direction * popupCellWidth).toInt(), ((key.top + key.bottom) / 2).toInt())
             }
@@ -217,6 +219,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     private fun show(newLayout: KeyboardLayout) {
         layout = newLayout
+        if (height != 0 && height != wantedHeight) requestLayout()
         placeKeys()
         invalidate()
         accessibility.keysChanged()
@@ -236,10 +239,10 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = keysHeight + look.bottom + insets.bottom
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
-    }
+    private val wantedHeight get() = keysHeight + look.bottom + insets.bottom
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(wantedHeight, heightMeasureSpec))
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = placeKeys()
 
@@ -264,23 +267,33 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             } else {
                 val label = labelOf(key)
                 val isLetter = label.length == 1 && key.action == KeyAction.TEXT
-                drawLabel(canvas, label, centre, placed.top, placed.bottom, placed.right - placed.left - 4 * gapX, if (isLetter) letterSize else labelSize)
+                drawLabel(canvas, label, centre, placed.top, placed.bottom, labelWidth(placed), if (isLetter) letterSize else labelSize)
             }
             // A phrase would run over the key; what it is shows when the key is held
             if (look.hintSize > 0) heldOf(key).firstOrNull()?.takeIf { it.length <= 2 }?.let {
                 // Inside the corner, which cannot be rounder than a half circle
-                val corner = minOf(radius, (placed.right - placed.left) / 2 - gapX, (placed.bottom - placed.top) / 2 - gapY)
-                val x = placed.right - gapX - maxOf(hintInset, corner * CORNER_X)
-                canvas.drawText(it, x, placed.top + gapY + maxOf(0f, corner * CORNER_Y - hintInset / 2) - hintPaint.ascent(), hintPaint)
+                val corner = minOf(radius, (placed.right - placed.left) / 2 - gapX(placed), (placed.bottom - placed.top) / 2 - gapY(placed))
+                val x = placed.right - gapX(placed) - maxOf(hintInset, corner * CORNER_X)
+                canvas.drawText(it, x, placed.top + gapY(placed) + maxOf(0f, corner * CORNER_Y - hintInset / 2) - hintPaint.ascent(), hintPaint)
             }
         }
         enlarged?.let { drawEnlarged(canvas, it) }
         popup?.let { drawPopup(canvas, it) }
     }
 
+    /** The user may want more space than a narrow or low key has. */
+    private fun gapX(key: PlacedKey) = minOf(gapX, (key.right - key.left) / 4)
+
+    private fun gapY(key: PlacedKey) = minOf(gapY, (key.bottom - key.top) / 4)
+
+    private fun labelWidth(key: PlacedKey): Float {
+        val visible = key.right - key.left - 2 * gapX(key)
+        return visible - minOf(labelMargin, visible / 4)
+    }
+
     private fun drawKey(canvas: Canvas, key: PlacedKey, inset: Float, paint: Paint) {
-        val x = gapX + inset
-        val y = gapY + inset
+        val x = gapX(key) + inset
+        val y = gapY(key) + inset
         canvas.drawRoundRect(key.left + x, key.top + y, key.right - x, key.bottom - y, radius - inset, radius - inset, paint)
     }
 
@@ -302,21 +315,30 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** Above the key, so partly outside this view when the key is in the first row: [InputView] does not clip it. */
     private fun drawPopup(canvas: Canvas, popup: Popup) {
-        val span = popup.options.size * popupCellWidth
+        val span = popup.options.size * popup.cellWidth
         val centre = (popup.key.left + popup.key.right) / 2
-        val start = if (popup.direction > 0) centre - popupCellWidth / 2 else centre + popupCellWidth / 2 - span
+        val start = if (popup.direction > 0) centre - popup.cellWidth / 2 else centre + popup.cellWidth / 2 - span
         val left = start.coerceIn(0f, maxOf(0f, width - span))
         val top = popup.key.top - popupHeight
         canvas.drawRoundRect(left, top + popupGap, left + span, top + popupHeight - popupGap, popupRadius, popupRadius, popupPaint)
         for ((index, option) in popup.options.withIndex()) {
             val cell = if (popup.direction > 0) index else popup.options.lastIndex - index
-            val cellLeft = left + cell * popupCellWidth
+            val cellLeft = left + cell * popup.cellWidth
             if (index == popup.selected) {
                 keyPaint.color = look.pressed
-                canvas.drawRoundRect(cellLeft, top + popupGap, cellLeft + popupCellWidth, top + popupHeight - popupGap, popupRadius, popupRadius, keyPaint)
+                canvas.drawRoundRect(cellLeft, top + popupGap, cellLeft + popup.cellWidth, top + popupHeight - popupGap, popupRadius, popupRadius, keyPaint)
             }
-            drawLabel(canvas, option, cellLeft + popupCellWidth / 2, top, top + popupHeight, popupCellWidth - 4 * popupGap, letterSize)
+            drawLabel(canvas, option, cellLeft + popup.cellWidth / 2, top, top + popupHeight, popup.cellWidth - 4 * popupGap, if (isPhrase(option)) labelSize else letterSize)
         }
+    }
+
+    private fun isPhrase(option: String) = option.length > 2
+
+    /** Wide enough to read the phrases among them, as far as the screen allows. */
+    private fun cellWidthFor(options: List<String>): Float {
+        textPaint.textSize = labelSize
+        val widest = options.filter(::isPhrase).maxOfOrNull(textPaint::measureText) ?: return popupCellWidth
+        return (widest + 4 * popupGap).coerceIn(popupCellWidth, maxOf(popupCellWidth, width.toFloat() / options.size))
     }
 
     internal fun heldOf(key: Key) = if (chinese) key.heldInChinese else key.held

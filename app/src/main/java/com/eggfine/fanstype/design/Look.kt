@@ -36,8 +36,6 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     /** The bar below the keys has black buttons on a light keyboard, whatever the system's own colours are. */
     val isBackgroundLight = Color.luminance(background) > 0.4f
 
-    val rowHeight = px(if (isLandscape) Amount.ROW_HEIGHT_LANDSCAPE else Amount.ROW_HEIGHT)
-
     // Lower sideways, where the keyboard would leave no room for the text
     val barHeight = (px(Amount.BAR_HEIGHT) * if (isLandscape) LANDSCAPE_BAR else 1f).roundToInt()
     val bottom = if (isLandscape) 0 else px(Amount.BOTTOM)
@@ -54,6 +52,16 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     val letters = design.letters?.let { KeyboardLayout(KeyboardLayout.Letters.firstId, it) } ?: KeyboardLayout.Letters
     val symbols = design.symbols?.let { KeyboardLayout(KeyboardLayout.Symbols.firstId, it) } ?: KeyboardLayout.Symbols
 
+    /** Seven high rows would push the last ones off the screen, and the text with them. */
+    private val pages = PageHeights(
+        rowHeight = px(if (isLandscape) Amount.ROW_HEIGHT_LANDSCAPE else Amount.ROW_HEIGHT),
+        letterRows = letters.rowCount,
+        room = (context.resources.configuration.screenHeightDp * density * if (isLandscape) MOST_LANDSCAPE else MOST).toInt() - barHeight - bottom,
+        least = (LEAST_ROW * density).roundToInt(),
+    )
+
+    fun heightOf(page: KeyboardLayout) = pages.of(page.rowCount)
+
     private fun px(amount: Amount) = (design[amount] * density).roundToInt()
 
     private fun scaled(context: Context, size: Int, amount: Amount) = context.resources.getDimension(size) * design[amount] / 100
@@ -62,7 +70,29 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
 
     private companion object {
         const val LANDSCAPE_BAR = 38f / 46
+
+        /** How much of the screen the keyboard may take. */
+        const val MOST = 0.65f
+        const val MOST_LANDSCAPE = 0.75f
+
+        /** In dp. A finger does not hit lower rows. */
+        const val LEAST_ROW = 36
     }
+}
+
+/**
+ * The heights of the pages of keys, in pixels.
+ * @param rowHeight as the user wants it
+ * @param room what the screen has for the keys
+ * @param least what a row should have on every page
+ */
+internal class PageHeights(rowHeight: Int, letterRows: Int, room: Int, least: Int) {
+    private val most = maxOf(room, letterRows * least / 2)
+    private val letters = minOf(letterRows * rowHeight, most)
+    private val lowestRow = minOf(least, rowHeight)
+
+    /** That of the letters, so that the text above does not jump. Higher only for a page whose rows would get too low. */
+    fun of(rowCount: Int) = maxOf(letters, minOf(rowCount * lowestRow, most))
 }
 
 fun Design.isDark(context: Context) = when (mode) {
