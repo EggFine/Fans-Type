@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.ime
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
@@ -25,6 +26,8 @@ import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Preferences
 import com.eggfine.fanstype.settings.Setting
 import com.eggfine.fanstype.settings.SettingsActivity
+import com.eggfine.fanstype.settings.adding
+import com.eggfine.fanstype.settings.fresh
 import java.util.concurrent.Executors
 
 class FansTypeService : InputMethodService(), Editor {
@@ -32,6 +35,9 @@ class FansTypeService : InputMethodService(), Editor {
     private var inputView: InputView? = null
     private lateinit var preferences: Preferences
     private val engineStarter = Executors.newSingleThreadExecutor()
+
+    private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
+    private val onCopy = ClipboardManager.OnPrimaryClipChangedListener(::keepClip)
 
     /** Counts the starts of the engine: only the last one may be used, as it closes those before it. */
     private var engineStarts = 0
@@ -54,9 +60,13 @@ class FansTypeService : InputMethodService(), Editor {
             when (setting) {
                 Setting.ENGINE -> startEngine()
                 Setting.DESIGN -> redesign()
-                Setting.OTHER -> inputView?.oneHanded = preferences.oneHanded
+                Setting.OTHER -> {
+                    inputView?.oneHanded = preferences.oneHanded
+                    inputView?.clipsChanged()
+                }
             }
         }
+        clipboard.addPrimaryClipChangedListener(onCopy)
         startEngine()
     }
 
@@ -80,6 +90,7 @@ class FansTypeService : InputMethodService(), Editor {
     }
 
     override fun onDestroy() {
+        clipboard.removePrimaryClipChangedListener(onCopy)
         stopObserving()
         engineStarts++
         engineStarter.shutdownNow()
@@ -94,14 +105,15 @@ class FansTypeService : InputMethodService(), Editor {
         val view = InputView(
             this,
             look,
+            preferences,
             onSelect = controller::selectCandidate,
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
             onForget = controller::forgetCandidate,
             onBackspace = { controller.onKey(EngineKey.Backspace) },
             onOneHanded = { preferences.oneHanded = it },
-            recentEmoji = { preferences.recentEmoji },
             onEmoji = ::typeEmoji,
+            onClip = ::pasteClip,
             onTool = { onKey(it, it.label) },
             feedback = Feedback(this, preferences, design),
         )
@@ -197,6 +209,7 @@ class FansTypeService : InputMethodService(), Editor {
     override fun onFinishInputView(finishingInput: Boolean) {
         controller.finish()
         inputView?.showKeys()
+        dropOldClips()
         super.onFinishInputView(finishingInput)
     }
 
@@ -248,6 +261,10 @@ class FansTypeService : InputMethodService(), Editor {
                 controller.finish()
                 inputView?.showEmoji()
             }
+            KeyAction.CLIPBOARD -> {
+                controller.finish()
+                inputView?.showClips()
+            }
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
             KeyAction.SETTINGS -> {
@@ -266,6 +283,27 @@ class FansTypeService : InputMethodService(), Editor {
     private fun typeEmoji(emoji: String) {
         typeSymbol(emoji)
         if (!controller.isPrivate) preferences.recentEmoji = listOf(emoji) + (preferences.recentEmoji - emoji)
+    }
+
+    private fun pasteClip(text: String) {
+        typeSymbol(text)
+        inputView?.showKeys()
+    }
+
+    /** The system tells the chosen keyboard whenever something is copied. */
+    private fun keepClip() {
+        if (!preferences.keepsClips || controller.isPrivate) return // also what is copied out of a password field
+        val clip = runCatching { clipboard.primaryClip }.getOrNull() ?: return
+        if (clip.description.extras?.getBoolean(IS_SENSITIVE) == true) return
+        val text = clip.getItemAt(0).text ?: return // a picture or a file
+        preferences.clips = preferences.clips.adding(text.toString(), System.currentTimeMillis())
+        inputView?.clipsChanged()
+    }
+
+    private fun dropOldClips() {
+        val clips = preferences.clips
+        val fresh = clips.fresh(System.currentTimeMillis())
+        if (fresh != clips) preferences.clips = fresh
     }
 
     private fun moveCursor(steps: Int) {
@@ -318,6 +356,9 @@ class FansTypeService : InputMethodService(), Editor {
     }
 
     private companion object {
+        /** ClipDescription.EXTRA_IS_SENSITIVE, which some apps set before Android 13 as well: for passwords and the like. */
+        const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+
         /** The settings may be open already. */
         const val OPEN_ONCE = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
     }

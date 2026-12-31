@@ -20,6 +20,7 @@ enum class Setting { ENGINE, DESIGN, OTHER }
 /** What the user has chosen on the settings page. The page and the keyboard run in the same process. */
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val clipStore = context.getSharedPreferences("clips", Context.MODE_PRIVATE)
 
     var vibrate: Boolean
         get() = store.getBoolean("vibrate", true)
@@ -41,6 +42,19 @@ class Preferences(context: Context) {
     var recentEmoji: List<String>
         get() = store.getString("recent_emoji", null)?.split(' ').orEmpty()
         set(emoji) = store.edit().putString("recent_emoji", emoji.take(RECENT_EMOJI).joinToString(" ")).apply()
+
+    /** Whether to keep what the user copies. Off until they ask for it, as that can be anything. Turning it off deletes the [clips]. */
+    var keepsClips: Boolean
+        get() = store.getBoolean("clips", false)
+        set(on) {
+            if (!on) clips = emptyList() // first, as others are told about the switch
+            store.edit().putBoolean("clips", on).apply()
+        }
+
+    /** Never leave this phone, just like the [phrases]. */
+    var clips: List<Clip>
+        get() = clipsOf(clipStore.getString("clips", null))
+        set(clips) = clipStore.edit().putString("clips", clips.toJson()).apply()
 
     /** How the user has made the keyboard their own. */
     var design: Design

@@ -16,12 +16,14 @@ import android.widget.LinearLayout
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.OneHanded
+import com.eggfine.fanstype.settings.Preferences
 
-/** Everything the service shows: the candidate bar above the keys, and the panels with all candidates or emoji, which cover both. */
+/** Everything the service shows: the candidate bar above the keys, and the panels with all candidates, emoji or copied texts, which cover both. */
 @SuppressLint("ViewConstructor") // Created in code by the service only
 class InputView(
     context: Context,
     private val look: Look,
+    preferences: Preferences,
     /** The user chose the candidate at this position. */
     onSelect: (Int) -> Unit,
     /** Asked for candidates beyond those shown: from which position on, and how many. */
@@ -32,9 +34,9 @@ class InputView(
     onBackspace: () -> Unit,
     /** The user moved the keys to the other side, or back to the full width. */
     onOneHanded: (OneHanded) -> Unit,
-    /** The emoji chosen last, and the choice of one. */
-    recentEmoji: () -> List<String>,
     onEmoji: (String) -> Unit,
+    /** The user wants to paste this text. */
+    onClip: (String) -> Unit,
     /** The user pressed one of the [com.eggfine.fanstype.design.Design.tools]. */
     onTool: (Key) -> Unit,
     feedback: Feedback,
@@ -51,7 +53,8 @@ class InputView(
 
     private val bar = CandidateBar(context, look, onSelect, ::askToForget, onMore, feedback)
     private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::showKeys, feedback)
-    private val emoji by lazy { EmojiPanel(context, look, recentEmoji, onEmoji, onBackspace, onCollapse = ::showKeys, feedback) }
+    private val emoji by lazy { EmojiPanel(context, look, { preferences.recentEmoji }, onEmoji, onBackspace, onCollapse = ::showKeys, feedback) }
+    private val clips = lazy { ClipPanel(context, look, preferences, onClip, onBackspace, onCollapse = ::showKeys, feedback) }
 
     /** What has covered the keys so far, and what does so now. */
     private val covers = arrayListOf<View>(panel)
@@ -140,6 +143,16 @@ class InputView(
     fun showEmoji() {
         emoji.show()
         coverKeys(emoji)
+    }
+
+    fun showClips() {
+        clips.value.open()
+        coverKeys(clips.value)
+    }
+
+    /** The user has copied something, or deleted all of it in the settings, maybe while they are on screen. */
+    fun clipsChanged() {
+        if (clips.isInitialized() && cover == clips.value) clips.value.show()
     }
 
     private fun coverKeys(view: View) {

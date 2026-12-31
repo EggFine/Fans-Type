@@ -97,6 +97,7 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
             endActions = { if (phrases > 0) Value(pluralStringResource(R.plurals.phrases_count, phrases, phrases)) },
             onClick = { onOpen(Page.PHRASES) },
         )
+        ClipsRow(settings)
         Note(stringResource(R.string.slide_hint))
     }
     Group {
@@ -179,6 +180,25 @@ private fun ShareRows(settings: SettingsState) {
             onConfirm = {
                 asksToReset = false
                 settings.keepFiles(Design())
+            },
+        )
+    }
+}
+
+@Composable
+private fun ClipsRow(settings: SettingsState) {
+    val preferences = settings.current
+    var asks by rememberSaveable { mutableStateOf(false) }
+    SwitchPreference(
+        preferences.keepsClips, { on -> if (on || preferences.clips.isEmpty()) preferences.keepsClips = on else asks = true },
+        stringResource(R.string.clips), summary = stringResource(R.string.clips_summary),
+    )
+    if (asks) {
+        ConfirmDialog(
+            stringResource(R.string.clips_turn_off), stringResource(R.string.clips_turn_off_warning), onDismiss = { asks = false },
+            onConfirm = {
+                asks = false
+                preferences.keepsClips = false
             },
         )
     }

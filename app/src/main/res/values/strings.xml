@@ -103,7 +103,7 @@
     <string name="layout">Keys</string>
     <string name="layout_summary">Change, move, add or remove any key</string>
     <string name="tools">Buttons above the keys</string>
-    <string name="tools_summary">Emoji, paste, move the cursor, phrases of your own</string>
+    <string name="tools_summary">Emoji, clipboard, move the cursor, phrases of your own</string>
     <string name="feel">Vibration, sound and timing</string>
     <string name="feel_summary">Strength, volume, how long to hold</string>
     <string name="share">Your design</string>
@@ -225,4 +225,15 @@
         <item quantity="one">%d on</item>
         <item quantity="other">%d on</item>
     </plurals>
+    <string name="key_clipboard">Clipboard</string>
+    <string name="clips">Keep what you copy</string>
+    <string name="clips_summary">To paste it again within a day. Stays on this phone</string>
+    <string name="clips_off">Keep the texts you copy, to paste them again later? They stay on this phone: the last 30, for a day, and pinned ones until you remove them. What apps mark as sensitive, such as passwords, is left out.</string>
+    <string name="clips_turn_on">Turn on</string>
+    <string name="clips_none">What you copy from now on appears here</string>
+    <string name="clips_locked">Unlock the phone to see what you have copied</string>
+    <string name="clips_turn_off">Stop keeping what you copy?</string>
+    <string name="clips_turn_off_warning">The texts kept so far are deleted, pinned ones as well.</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
 </resources>

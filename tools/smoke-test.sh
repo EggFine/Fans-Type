@@ -156,6 +156,18 @@ letters nihao; press SPACE
 expect "😀😃你好"
 clear_field
 
+# What is copied is kept once the user has turned that on, and can be pasted again
+press TOOL 1; sleep 1; shot clips-off
+press CLIPS_ON; press KEYS; sleep 1
+letters shijie; press SPACE
+adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
+sleep 1; press TOOL 1
+wait_for "the copied text" key_known CLIP 0
+sleep 1; shot clips
+press CLIP 0
+expect "世界"
+clear_field
+
 # Held keys finish the word and offer more symbols than fit on the keys
 letters ni; hold 0 TEXT ,
 hold 0 TEXT q; press TEXT .
