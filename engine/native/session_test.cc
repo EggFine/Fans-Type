@@ -43,6 +43,9 @@ int main(int, char* argv[]) {
 
   Expect("sentence", Type(*session, "jintiantianqizhenbucuo").at(2), "今天天气真不错");
   session->Clear();
+  out = Type(*session, "nidaogongsilema");
+  Expect("a second guess at the sentence", out.at(3), "你到公司了吗");
+  session->Clear();
   Expect("correction", Type(*session, "zhogn").at(2), "中");
   session->Clear();
   Expect("English word", Type(*session, "hello").at(2), "hello");
