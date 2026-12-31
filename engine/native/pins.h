@@ -1,6 +1,6 @@
 #pragma once
 
-#include <rime/candidate.h>
+#include <rime/segmentation.h>
 
 #include <string>
 #include <vector>
@@ -17,5 +17,5 @@ void RegisterPins();
 // The one that comes first is the first in here as well. For what is typed from now on.
 void SetPins(const std::vector<Pin>& pins);
 
-// The pin that has moved this candidate, or the one that would. Without a text when it is no word.
-Pin PinFor(const rime::an<rime::Candidate>& candidate);
+// The pin that has moved the candidate at this position, or the one that would. Without a text when it is no word.
+Pin PinFor(const rime::Segment& segment, size_t index);

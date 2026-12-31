@@ -577,6 +577,13 @@ int main(int, char* argv[]) {
   Expect("and known as such", pin_at(0), "tou fa|头发");
   session->Clear();
   Expect("one of two forms", top("fa"), "髮");
+  session->SetPins({"fa", "发"});
+  Type(*session, "fa");
+  Expect("the first form is the one that is fixed", Split(session->Output(1)).at(2) + " " + pin_at(0), "發 fa|发");
+  Expect("and the other one can be", pin_at(at("髮")), "fa|髮");
+  session->Clear();
+  session->SetPins({"fa", "髮", "fa", "发"});
+  Expect("both of them", top("fa", 2), "髮|發");
   session->SetTraditional(false);
   Expect("which is not there in simplified ones", top("fa") == "髮" ? "first" : "as before", "as before");
   session->SetPins({});
@@ -594,6 +601,17 @@ int main(int, char* argv[]) {
     session->SetPins(fixed);
     Expect("first with these keys", top(keys[1]) + top(keys[2]) + top(keys[3]), "史诗圆绿色");
   }
+  // The first candidate is read in another way
+  open_as("fanstype_ziranma");
+  Expect("Chinese where the letters are an English word", pin_of("also", "爱所"), "ai suo|爱所");
+  session->SetPins({"ai suo", "爱所"});
+  Expect("comes first there", top("also", 2), "爱所|also");
+  session.reset(nullptr);
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_nine", 1));
+  Expect("with a fuzzy sound on nine keys", pin_of("WGMMG", "总"), "zong|总");
+  session->SetPins({"zong", "总"});
+  Expect("comes first with the keys for the other sound", top("WGMMG"), "总");
+  open_as("fanstype_nine");
   // On nine keys the same keys spell more than one word
   session->SetPins({"mi", "米", "ni", "妮", "ni hao", "拟好"});
   Expect("the latest one for the same keys", top("MG", 2), "米|妮");
@@ -617,6 +635,12 @@ int main(int, char* argv[]) {
   Expect("a phrase is no word", pin_of("nihao", mail), "no word");
   session->SetPins({"ni hao", "你好"});
   Expect("comes behind", top("nihao", 2), "你好|" + mail);
+  session.reset();
+  std::ofstream(file) << "# no comment\n" << mail << "\tdz\t1\n";
+  open_as("fanstype_flypy");
+  Expect("a phrase in double Pinyin", top("dz"), mail);
+  session->SetPins({"dou", "都"});
+  Expect("comes behind there as well", top("dz", 2), "都|" + mail);
   session.reset();
   std::filesystem::remove(file);
   session.reset(Session::Open(argv[1], argv[2], "fanstype", 0));

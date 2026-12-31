@@ -353,7 +353,7 @@ void Session::Forget(int index) { api_->delete_candidate(id_, index); }
 std::string Session::PinAt(int index) {
   const rime::Context* context = ContextOf(id_);
   if (!context || context->composition().empty()) return "";
-  const auto pin = PinFor(context->composition().back().GetCandidateAt(index));
+  const auto pin = PinFor(context->composition().back(), index);
   std::string out;
   if (pin.text.empty()) return out;
   Append(&out, pin.pinyin.c_str());

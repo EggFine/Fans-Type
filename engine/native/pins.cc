@@ -11,12 +11,16 @@
 
 #include <algorithm>
 #include <deque>
+#include <map>
+#include <set>
 #include <utility>
 
 namespace {
-constexpr size_t kFarthest = 2000;  // further down nobody has found a word to fix, and a single letter has 20,000 candidates
+constexpr size_t kNear = 40;        // about as many as are shown at first
+constexpr size_t kFarthest = 1000;  // further down nobody has found a word to fix, and a single letter has 20,000 candidates
 
 std::vector<Pin> pins;
+std::vector<std::string> letters;  // of each of them
 
 // Without the marks between syllables, which the user may have typed or not
 std::string LettersOf(const std::string& pinyin) {
@@ -70,7 +74,7 @@ class WithPins : public rime::Translation {
       const auto next = words_->Peek();
       if (next && next->end() != end_) {
         end_ = next->end();
-        LookAhead(next);
+        LookAhead(next->start());
       }
     }
     set_exhausted(ahead_.empty() && words_->exhausted());
@@ -78,31 +82,36 @@ class WithPins : public rime::Translation {
 
   // Goes through the candidates for the same letters until all their pins are found. Most of the time there are none. One is
   // missing when it was fixed in traditional characters and these are off now.
-  void LookAhead(const rime::an<rime::Candidate>& next) {
-    const auto typed = LettersOf(input_.substr(next->start(), end_ - next->start()));
-    const auto word = WordOf(next);
-    const auto shown = word ? LettersOf(PinyinOf(word)) : typed;
+  void LookAhead(size_t start) {
+    const auto typed = LettersOf(input_.substr(start, end_ - start));
     const bool has_keys = std::any_of(typed.begin(), typed.end(), IsKey);
-    std::vector<const Pin*> wanted;
-    for (const auto& pin : pins) {
-      const auto letters = LettersOf(pin.pinyin);
-      if (letters == typed || letters == shown || (has_keys && KeysFor(letters) == KeysFor(typed))) wanted.push_back(&pin);
+    std::set<size_t> missing;
+    for (size_t i = 0; i < pins.size(); i++) {
+      if (letters[i] == typed || (has_keys && KeysFor(letters[i]) == KeysFor(typed))) missing.insert(i);
     }
-    std::vector<rime::an<rime::Candidate>> found(wanted.size());
-    for (size_t missing = wanted.size(); missing > 0 && ahead_.size() < kFarthest && !words_->exhausted(); words_->Next()) {
+    std::map<size_t, rime::an<rime::Candidate>> found;
+    std::string shown;
+    for (size_t seen = 0; !words_->exhausted() && seen < (missing.empty() ? kNear : kFarthest); words_->Next(), seen++) {
       const auto candidate = words_->Peek();
       if (!candidate || candidate->end() != end_) break;
-      size_t at = 0;
-      while (at < wanted.size() && (found[at] || !Moves(*wanted[at], candidate))) at++;
-      if (at == wanted.size()) {
+      const auto word = WordOf(candidate);
+      // What was typed does not tell how it is read in double Pinyin, or with fuzzy sounds. The first word may be read in
+      // another way than the others, or be English.
+      if (const auto read = word ? LettersOf(PinyinOf(word)) : ""; seen < kNear && word && read != shown) {
+        shown = read;
+        for (size_t i = 0; i < pins.size(); i++) {
+          if (letters[i] == shown && !found.count(i)) missing.insert(i);
+        }
+      }
+      const auto pin = std::find_if(missing.begin(), missing.end(), [&](size_t i) { return Moves(pins[i], candidate); });
+      if (pin == missing.end()) {
         ahead_.push_back(candidate);
       } else {
-        found[at] = candidate;
-        missing--;
+        found[*pin] = candidate;
+        missing.erase(pin);
       }
     }
-    found.erase(std::remove(found.begin(), found.end(), nullptr), found.end());
-    ahead_.insert(ahead_.begin(), found.begin(), found.end());
+    for (auto pin = found.rbegin(); pin != found.rend(); ++pin) ahead_.push_front(pin->second);
   }
 
   rime::an<rime::Translation> words_;
@@ -123,15 +132,28 @@ class PinFilter : public rime::Filter {
 }  // namespace
 
 void RegisterPins() {
-  pins.clear();
+  SetPins({});
   auto& registry = rime::Registry::instance();
   if (!registry.Find("pin_filter")) registry.Register("pin_filter", new rime::Component<PinFilter>);
 }
 
-void SetPins(const std::vector<Pin>& new_pins) { pins = new_pins; }
+void SetPins(const std::vector<Pin>& new_pins) {
+  pins = new_pins;
+  letters.clear();
+  for (const auto& pin : pins) letters.push_back(LettersOf(pin.pinyin));
+}
 
-Pin PinFor(const rime::an<rime::Candidate>& candidate) {
-  const auto pin = std::find_if(pins.begin(), pins.end(), [&](const Pin& pin) { return Moves(pin, candidate); });
+Pin PinFor(const rime::Segment& segment, size_t index) {
+  const auto candidate = segment.GetCandidateAt(index);
+  const auto pin = std::find_if(pins.begin(), pins.end(), [&](const Pin& pin) {
+    if (!Moves(pin, candidate)) return false;
+    if (candidate->text() == pin.text) return true;
+    // A word may have two forms in traditional characters, and only the first one was moved
+    for (size_t i = 0; i < index; i++) {
+      if (Moves(pin, segment.GetCandidateAt(i))) return false;
+    }
+    return true;
+  });
   if (pin != pins.end()) return *pin;
   const auto word = WordOf(candidate);
   if (!word) return {};
