@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -32,6 +33,7 @@ import com.eggfine.fanstype.settings.SettingsActivity
 import com.eggfine.fanstype.settings.adding
 import com.eggfine.fanstype.settings.fresh
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 class FansTypeService : InputMethodService(), Editor {
     private val controller = InputController(DirectEngine, this)
@@ -68,6 +70,10 @@ class FansTypeService : InputMethodService(), Editor {
 
     /** What the user has just cleared and can bring back, until they go on with something else. */
     private var cleared: String? = null
+    private var clearedAt = 0L
+
+    /** The same when Backspace went down once more: what goes now was in front of it. */
+    private var clearedBefore: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -211,7 +217,8 @@ class FansTypeService : InputMethodService(), Editor {
         if (restarting && info.inputType == shownInputType) {
             inputView?.keyboard?.suggestShift(false) // what the user made of the last suggestion belongs to the old text
             offerCopied()
-            if (cleared != null && selectionEnd <= 0) offerBack() else dropCleared() // the app may do so because of the empty field
+            // The app may do so because the field is empty now. Later on it may be another field.
+            if (cleared != null && selectionEnd <= 0 && SystemClock.uptimeMillis() - clearedAt < RESTARTS_WITHIN) offerBack() else dropCleared()
             return suggestShift()
         }
         dropCleared()
@@ -250,6 +257,7 @@ class FansTypeService : InputMethodService(), Editor {
     override fun onFinishInputView(finishingInput: Boolean) {
         dropCleared()
         clearing = null
+        clearedBefore = null
         controller.finish()
         inputView?.showKeys()
         dropOldClips()
@@ -288,7 +296,9 @@ class FansTypeService : InputMethodService(), Editor {
 
     private fun onKey(key: Key, text: String) {
         if (key.action.typesLabel) justCopied = null
-        dropCleared()
+        // Backspace once too often changes nothing
+        val staysCleared = cleared != null && key.action == KeyAction.BACKSPACE && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
+        if (!staysCleared) dropCleared()
         when (key.action) {
             KeyAction.TEXT -> controller.onKey(EngineKey.Character(text))
             KeyAction.SPACE -> controller.onKey(EngineKey.Space)
@@ -324,6 +334,7 @@ class FansTypeService : InputMethodService(), Editor {
                 startActivity(Intent(this, SettingsActivity::class.java).addFlags(OPEN_ONCE))
             }
         }
+        if (staysCleared) offerBack() // it goes with the candidates
         suggestShift()
     }
 
@@ -343,9 +354,11 @@ class FansTypeService : InputMethodService(), Editor {
     private fun prepareToClear() {
         wasComposing = controller.composing
         clearing = null
+        clearedBefore = cleared
         val connection = currentInputConnection ?: return
         if (wasComposing || isSecret()) return
-        clearing = Clearing(connection, if (selectionStart != selectionEnd) connection.getSelectedText(0) else null)
+        val hasSelection = selectionStart != selectionEnd && abs(selectionStart - selectionEnd) <= Clearing.MOST
+        clearing = Clearing(connection, if (hasSelection) connection.getSelectedText(0) else null)
     }
 
     /** A word that is being composed goes first, alone. */
@@ -356,10 +369,12 @@ class FansTypeService : InputMethodService(), Editor {
             currentInputConnection?.deleteSurroundingText(Clearing.MOST, 0)
             return
         }
-        val text = clearing?.clear().orEmpty()
+        val text = currentInputConnection?.let { clearing?.clear(it) }.orEmpty() + clearedBefore.orEmpty()
         clearing = null
+        clearedBefore = null
         if (text.isNotEmpty()) {
             cleared = text
+            clearedAt = SystemClock.uptimeMillis()
             offerBack()
         }
         suggestShift()
@@ -485,6 +500,7 @@ class FansTypeService : InputMethodService(), Editor {
         const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
         const val LONGEST_OFFER = 1000
         const val OFFERED_FOR = 2 * 60 * 1000L
+        const val RESTARTS_WITHIN = 2000L
 
         /** The settings may be open already. */
         const val OPEN_ONCE = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
