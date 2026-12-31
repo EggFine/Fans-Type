@@ -14,18 +14,20 @@ import android.widget.Button
 internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityNodeProvider() {
     private val manager = view.context.getSystemService(AccessibilityManager::class.java)
 
-    /** Positions in [KeyboardView.keys], which are also the ids of the virtual views. */
+    /** Ids of virtual views: positions in [KeyboardView.keys], counted from [KeyboardView.firstKeyId]. */
     private var hovered = HOST_VIEW_ID
     private var focused = HOST_VIEW_ID
+
+    private fun placedKey(id: Int) = view.keys.getOrNull(id - view.firstKeyId)
 
     override fun createAccessibilityNodeInfo(id: Int): AccessibilityNodeInfo? {
         if (id == HOST_VIEW_ID) {
             val host = AccessibilityNodeInfo(view)
             view.onInitializeAccessibilityNodeInfo(host)
-            for (index in view.keys.indices) host.addChild(view, index)
+            for (index in view.keys.indices) host.addChild(view, view.firstKeyId + index)
             return host
         }
-        val placed = view.keys.getOrNull(id) ?: return null
+        val placed = placedKey(id) ?: return null
         return AccessibilityNodeInfo(view, id).apply {
             setParent(view)
             packageName = view.context.packageName
@@ -55,11 +57,11 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
 
     override fun performAction(id: Int, action: Int, arguments: Bundle?): Boolean {
         if (id == HOST_VIEW_ID) return view.performAccessibilityAction(action, arguments)
-        val key = view.keys.getOrNull(id)?.key ?: return false
+        val key = placedKey(id)?.key ?: return false
         when (action) {
             AccessibilityNodeInfo.ACTION_CLICK -> {
+                send(id, AccessibilityEvent.TYPE_VIEW_CLICKED) // first, as the key may bring up other keys
                 view.type(key)
-                send(id, AccessibilityEvent.TYPE_VIEW_CLICKED)
                 if (view.describeState(key) != null) {
                     contentChanged(AccessibilityEvent.CONTENT_CHANGE_TYPE_STATE_DESCRIPTION, id)
                 }
@@ -89,7 +91,7 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
         val under = when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
                 val key = view.keys.keyAt(event.x, event.y)
-                view.keys.indexOfFirst { it === key }
+                if (key == null) HOST_VIEW_ID else view.firstKeyId + view.keys.indexOfFirst { it === key }
             }
             else -> HOST_VIEW_ID
         }
@@ -104,7 +106,9 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
     /** Other keys have taken the place of those the screen reader knows. */
     fun keysChanged() {
         hovered = HOST_VIEW_ID
+        val lost = focused
         focused = HOST_VIEW_ID
+        send(lost, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
         labelsChanged()
     }
 
@@ -124,7 +128,7 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
         val event = AccessibilityEvent(type)
         event.packageName = view.context.packageName
         event.className = Button::class.java.name
-        event.contentDescription = view.keys.getOrNull(id)?.let { view.describe(it.key) }
+        event.contentDescription = placedKey(id)?.let { view.describe(it.key) }
         event.setSource(view, id)
         view.parent?.requestSendAccessibilityEvent(view, event)
     }

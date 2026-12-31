@@ -168,19 +168,26 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 sleep 3
 wait_for "the keyboard sideways" open_keyboard
+wait_for "the keys to spread over the longer side" eval '[ "$(key_x)" -gt $((full + 200)) ]'
 letters nihao; sleep 1; shot landscape; press CANDIDATE 0
 expect "你好"
 clear_field
 adb shell settings put system user_rotation 0
 sleep 3
 wait_for "the keyboard upright again" open_keyboard
+wait_for "the keys to fit the shorter side" eval '[ "$(key_x)" = "$full" ]'
 
 # What a screen reader finds: every key as a button with a name
-adb shell uiautomator dump --windows /sdcard/windows.xml > /dev/null
-windows=$(adb shell cat /sdcard/windows.xml)
-for name in q Space Backspace Enter "Switch between Chinese and English"; do
-  grep -q "content-desc=\"$name\"" <<< "$windows" || fail "a screen reader finds no key '$name'"
-done
+keys_have_names() {
+  local windows name
+  adb shell rm -f /sdcard/windows.xml
+  adb shell uiautomator dump --windows /sdcard/windows.xml > /dev/null 2>&1 || return 1
+  windows=$(adb shell cat /sdcard/windows.xml)
+  for name in q Space Backspace Enter "Switch between Chinese and English"; do
+    grep -q "content-desc=\"$name\"" <<< "$windows" || { echo "no key '$name' yet" >&2; return 1; }
+  done
+}
+wait_for "keys with names for a screen reader" keys_have_names
 echo "ok after ${SECONDS}s: keys have names"
 
 # A chosen word moves to the front and is remembered by a new process

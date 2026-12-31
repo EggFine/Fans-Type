@@ -46,6 +46,9 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     private var layout = KeyboardLayout.Letters
     internal var keys = emptyList<PlacedKey>()
         private set
+
+    /** What a screen reader knows the first of [keys] by. Never the same for two layouts, as it remembers the keys. */
+    internal val firstKeyId get() = if (layout === KeyboardLayout.Symbols) 100 else 0
     private var shift = Shift.OFF
 
     /** The space around the keys: a cutout, the navigation bar, or the side that one hand does not reach. */

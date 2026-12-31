@@ -39,9 +39,12 @@ class SettingsActivity : Activity() {
 
         val sides = findViewById<RadioGroup>(R.id.one_handed)
         val buttons = mapOf(R.id.one_handed_off to OneHanded.OFF, R.id.one_handed_left to OneHanded.LEFT, R.id.one_handed_right to OneHanded.RIGHT)
-        fun showSide() = sides.check(buttons.entries.first { it.value == preferences.oneHanded }.key)
+        fun showSide() {
+            sides.setOnCheckedChangeListener(null) // only what the user taps is a choice
+            sides.check(buttons.entries.first { it.value == preferences.oneHanded }.key)
+            sides.setOnCheckedChangeListener { _, button -> buttons[button]?.let { preferences.oneHanded = it } }
+        }
         showSide()
-        sides.setOnCheckedChangeListener { _, button -> buttons[button]?.let { if (it != preferences.oneHanded) preferences.oneHanded = it } }
         stopObserving = preferences.observe { isFuzzy -> if (!isFuzzy) showSide() } // the keyboard can change it as well
 
         val fuzzy = findViewById<LinearLayout>(R.id.fuzzy)

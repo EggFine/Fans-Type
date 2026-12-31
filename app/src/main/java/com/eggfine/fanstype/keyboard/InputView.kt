@@ -92,10 +92,12 @@ class InputView(
     private fun showPanel() {
         panel.show(candidates)
         panel.visibility = VISIBLE
+        main.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS // it is covered
     }
 
     fun collapse() {
         panel.visibility = GONE
+        main.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     /** The panel takes the size of what it covers. */
