@@ -30,6 +30,8 @@ jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir, jint fuzzy
 }
 jboolean Process(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)->Process(key); }
 void Select(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Select(index); }
+jboolean IsLearned(JNIEnv*, jclass, jlong handle, jint index) { return From(handle)->IsLearned(index); }
+void Forget(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Forget(index); }
 void Commit(JNIEnv*, jclass, jlong handle) { From(handle)->Commit(); }
 void Clear(JNIEnv*, jclass, jlong handle) { From(handle)->Clear(); }
 void Close(JNIEnv*, jclass, jlong handle) { delete From(handle); }
@@ -45,6 +47,8 @@ const JNINativeMethod kMethods[] = {
     {"close", "(J)V", reinterpret_cast<void*>(Close)},
     {"process", "(JI)Z", reinterpret_cast<void*>(Process)},
     {"select", "(JI)V", reinterpret_cast<void*>(Select)},
+    {"isLearned", "(JI)Z", reinterpret_cast<void*>(IsLearned)},
+    {"forget", "(JI)V", reinterpret_cast<void*>(Forget)},
     {"commit", "(J)V", reinterpret_cast<void*>(Commit)},
     {"clear", "(J)V", reinterpret_cast<void*>(Clear)},
     {"setPrivate", "(JZ)V", reinterpret_cast<void*>(SetPrivate)},

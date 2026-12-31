@@ -11,6 +11,8 @@ internal object RimeNative {
     @JvmStatic external fun close(handle: Long)
     @JvmStatic external fun process(handle: Long, key: Int): Boolean
     @JvmStatic external fun select(handle: Long, index: Int)
+    @JvmStatic external fun isLearned(handle: Long, index: Int): Boolean
+    @JvmStatic external fun forget(handle: Long, index: Int)
     @JvmStatic external fun commit(handle: Long)
     @JvmStatic external fun clear(handle: Long)
     @JvmStatic external fun setPrivate(handle: Long, isPrivate: Boolean)

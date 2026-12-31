@@ -14,6 +14,9 @@
     <string name="show_all_candidates">Show all candidates</string>
     <string name="hide_all_candidates">Back to the keys</string>
     <string name="backspace">Backspace</string>
+    <string name="forget_question">Forget that “%1$s” was chosen before?</string>
+    <string name="forget">Forget</string>
+    <string name="keep">Keep</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
     <string name="space">Space</string>

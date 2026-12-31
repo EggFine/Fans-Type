@@ -1,9 +1,13 @@
 #include "session.h"
 
 #include <rime/algo/algebra.h>
+#include <rime/candidate.h>
 #include <rime/config.h>
+#include <rime/context.h>
 #include <rime/dict/prism.h>
 #include <rime/dict/table.h>
+#include <rime/gear/translator_commons.h>
+#include <rime/service.h>
 
 #include <cstdint>
 #include <exception>
@@ -107,6 +111,18 @@ Session::~Session() {
 bool Session::Process(int key) { return api_->process_key(id_, key, 0); }
 
 void Session::Select(int index) { api_->select_candidate(id_, index); }
+
+bool Session::IsLearned(int index) {
+  // The API does not tell where a candidate comes from
+  auto session = rime::Service::instance().GetSession(id_);
+  rime::Context* context = session ? session->context() : nullptr;
+  if (!context || context->composition().empty()) return false;
+  auto candidate = rime::Candidate::GetGenuineCandidate(context->composition().back().GetCandidateAt(index));
+  auto phrase = rime::As<rime::Phrase>(candidate);
+  return phrase && phrase->entry().commit_count > 0;  // always 0 for the dictionary that comes with the app
+}
+
+void Session::Forget(int index) { api_->delete_candidate(id_, index); }
 
 void Session::Commit() { api_->commit_composition(id_); }
 

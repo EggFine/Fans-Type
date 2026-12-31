@@ -20,6 +20,9 @@ class Session {
   bool Process(int key);
   // Picks a candidate counted from the first one, whatever page librime thinks it shows.
   void Select(int index);
+  // Whether the candidate comes from what was learned, and forgetting that. The word stays when the dictionary has it.
+  bool IsLearned(int index);
+  void Forget(int index);
   // Commits the best candidate for what is being composed.
   void Commit();
   void Clear();

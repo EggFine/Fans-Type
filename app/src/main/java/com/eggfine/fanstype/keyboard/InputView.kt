@@ -22,6 +22,9 @@ class InputView(
     onSelect: (Int) -> Unit,
     /** Asked for candidates beyond those shown: from which position on, and how many. */
     onMore: (Int, Int) -> List<String>,
+    /** Whether the user can make the engine forget the candidate at this position, and the wish to do so. */
+    private val isLearned: (Int) -> Boolean,
+    private val onForget: (Int) -> Unit,
     onBackspace: () -> Unit,
     /** The user moved the keys to the other side, or back to the full width. */
     onOneHanded: (OneHanded) -> Unit,
@@ -36,8 +39,9 @@ class InputView(
             applyInsets()
         }
 
-    private val bar = CandidateBar(context, onSelect, onMore, feedback)
-    private val panel = CandidatePanel(context, onSelect, onMore, onBackspace, onCollapse = ::collapse, feedback)
+    private val bar = CandidateBar(context, onSelect, ::askToForget, onMore, feedback)
+    private val panel = CandidatePanel(context, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::collapse, feedback)
+    private val forgetBar = ForgetBar(context, feedback)
     private val expand =
         panelButton(context, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
 
@@ -64,6 +68,7 @@ class InputView(
         main.addView(keyboard, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addView(main, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(panel)
+        addView(forgetBar, LayoutParams.MATCH_PARENT, barHeight)
         strip.orientation = LinearLayout.VERTICAL
         strip.gravity = Gravity.CENTER
         strip.isClickable = true // or the nearest key would take the touch
@@ -81,6 +86,7 @@ class InputView(
 
     fun showCandidates(candidates: List<String>) {
         this.candidates = candidates
+        forgetBar.hide() // the positions have changed
         bar.show(candidates)
         keyboard.composing = candidates.isNotEmpty()
         expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
@@ -88,6 +94,12 @@ class InputView(
             candidates.isEmpty() -> collapse()
             panel.visibility == VISIBLE -> panel.show(candidates)
         }
+    }
+
+    private fun askToForget(index: Int, word: String): Boolean {
+        if (!isLearned(index)) return false
+        forgetBar.ask(word) { onForget(index) }
+        return true
     }
 
     private fun showPanel() {
@@ -105,6 +117,7 @@ class InputView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         measureChild(main, widthMeasureSpec, heightMeasureSpec)
         setMeasuredDimension(main.measuredWidth, main.measuredHeight)
+        measureChild(forgetBar, widthMeasureSpec, heightMeasureSpec)
         panel.measure(
             MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY),
@@ -147,6 +160,7 @@ class InputView(
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
         barRow.setPadding(left, 0, right, 0)
         panel.setPadding(left, 0, right, systemInsets.bottom)
+        forgetBar.setPadding(left, 0, right, 0)
         keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
         strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
         val gravity = if (side == OneHanded.RIGHT) Gravity.LEFT else Gravity.RIGHT

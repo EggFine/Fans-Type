@@ -237,6 +237,18 @@ letters shishi; press SPACE
 expect "$chosen"
 clear_field
 
+# Holding a learned word offers to forget it: it is no longer the first choice
+letters shishi; sleep 1
+at=$(key_at CANDIDATE 0)
+# shellcheck disable=SC2086
+adb shell input swipe $at $at 1000
+wait_for "the question whether to forget the word" key_known FORGET
+sleep 1; shot forget
+press FORGET; sleep 1; press SPACE; sleep 1
+[ -n "$(field_text)" ] && [ "$(field_text)" != "$chosen" ] || fail "the word is not forgotten (reads '$(field_text)')"
+echo "ok after ${SECONDS}s: forgotten"
+clear_field
+
 # English
 press SWITCH_LANGUAGE
 press SHIFT; press TEXT h; press TEXT i; press SPACE; press TEXT x

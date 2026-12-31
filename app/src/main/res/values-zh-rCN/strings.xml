@@ -13,6 +13,9 @@
     <string name="show_all_candidates">展开全部候选</string>
     <string name="hide_all_candidates">收起候选</string>
     <string name="backspace">退格</string>
+    <string name="forget_question">不再记住「%1$s」？</string>
+    <string name="forget">忘掉</string>
+    <string name="keep">保留</string>
     <string name="fuzzy">模糊音</string>
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
     <string name="space">空格</string>

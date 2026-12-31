@@ -21,6 +21,8 @@ import kotlin.math.ceil
 class CandidatePanel(
     context: Context,
     private val onSelect: (Int) -> Unit,
+    /** As in [CandidateBar]. */
+    private val onHold: (Int, String) -> Boolean,
     private val onMore: (Int, Int) -> List<String>,
     onBackspace: () -> Unit,
     onCollapse: () -> Unit,
@@ -150,6 +152,7 @@ class CandidatePanel(
                 feedback.press(it)
                 onSelect(index)
             }
+            view.setOnLongClickListener { onHold(index, text) }
         }
     }
 

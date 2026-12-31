@@ -25,6 +25,7 @@ class InputControllerTest {
     private class FakePinyin : InputEngine {
         var typed = ""
         var learns = true
+        var learned = 1
         override fun process(key: EngineKey): EngineOutput {
             when (key) {
                 is EngineKey.Character -> {
@@ -43,6 +44,11 @@ class InputControllerTest {
         }
 
         override fun selectCandidate(index: Int) = EngineOutput(handled = true, commit = take(index))
+        override fun isLearned(index: Int) = typed.isNotEmpty() && index == learned
+        override fun forget(index: Int): EngineOutput {
+            learned = -1
+            return EngineOutput(handled = true, composition = typed, candidates = listOf("你", "尼"))
+        }
         override fun candidates(from: Int, count: Int) = listOf("你", "尼").drop(from)
         override fun reset() { typed = "" }
         override fun setPrivate(isPrivate: Boolean) { learns = !isPrivate }
@@ -128,6 +134,22 @@ class InputControllerTest {
         assertEquals(emptyList<String>(), editor.candidates)
         controller.selectCandidate(0) // a second tap while the row is being emptied
         assertEquals("尼", editor.text)
+    }
+
+    @Test
+    fun onlyALearnedWordCanBeForgottenAndTheWordGoesOn() {
+        val engine = FakePinyin()
+        val controller = InputController(engine, editor)
+        assertEquals("nothing is offered yet", false, controller.isLearned(1))
+        controller.type("ni")
+        controller.forgetCandidate(0)
+        assertEquals(1, engine.learned)
+        assertEquals(true, controller.isLearned(1))
+        controller.forgetCandidate(1)
+        assertEquals(false, controller.isLearned(1))
+        assertEquals("ni", editor.composing)
+        controller.selectCandidate(0)
+        assertEquals("你", editor.text)
     }
 
     @Test

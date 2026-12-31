@@ -82,6 +82,8 @@ class FansTypeService : InputMethodService(), Editor {
             this,
             onSelect = controller::selectCandidate,
             onMore = controller::moreCandidates,
+            isLearned = controller::isLearned,
+            onForget = controller::forgetCandidate,
             onBackspace = { controller.onKey(EngineKey.Backspace) },
             onOneHanded = { preferences.oneHanded = it },
             feedback = Feedback(this, preferences),
