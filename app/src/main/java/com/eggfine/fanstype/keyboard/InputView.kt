@@ -293,15 +293,18 @@ class InputView(
  * phones have the system's own buttons for the keyboard beside the line, which Android reports as a caption bar.
  */
 private fun hasFreeGestureLine(context: Context, insets: WindowInsets): Boolean {
-    if (insets.getInsets(WindowInsets.Type.captionBar()).bottom > 0) return false
+    if (insets.getInsets(WindowInsets.Type.captionBar()).bottom > 0 || hasButtonsOfHyperOs()) return false
     val line = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
     return usesGesturesOnHyperOs(context) || line > 0 && line <= HIGHEST_LINE * context.resources.displayMetrics.density
 }
 
-/**
- * HyperOS says so itself, also where the user has hidden the line. It has such a bar of its own, but only for the few
- * keyboards made for it, which no other app can become.
- */
+/** HyperOS has such buttons itself, but only for the few keyboards made for it, unless someone has changed the system. */
+@SuppressLint("PrivateApi")
+private fun hasButtonsOfHyperOs() = runCatching {
+    Class.forName("android.inputmethodservice.InputMethodServiceInjector").getMethod("isCanShowMiuiBottom").invoke(null) == true
+}.getOrDefault(false)
+
+/** HyperOS says so itself, also where the user has hidden the line. */
 private fun usesGesturesOnHyperOs(context: Context) = runCatching { Settings.Global.getInt(context.contentResolver, "force_fsg_nav_bar", 0) != 0 }.getOrDefault(false)
 
 /** In dp. The bar with buttons has 48. */

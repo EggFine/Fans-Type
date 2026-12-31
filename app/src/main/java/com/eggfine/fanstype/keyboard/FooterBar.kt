@@ -26,6 +26,7 @@ class FooterBar(
 
     private var moveCursor: ((Int) -> Unit)? = null
     private var slideX = 0f
+    private var finger = MotionEvent.INVALID_POINTER_ID
 
     init {
         val size = resources.getDimensionPixelSize(R.dimen.footer_button_size)
@@ -54,8 +55,12 @@ class FooterBar(
     @SuppressLint("ClickableViewAccessibility") // there are arrows to press on the panel for editing
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> slideX = event.x
-            MotionEvent.ACTION_MOVE -> if (footer.slides) slide(event.x)
+            MotionEvent.ACTION_DOWN -> {
+                finger = event.getPointerId(0)
+                slideX = event.x
+            }
+            // Only the first finger, also when another one stays longer
+            MotionEvent.ACTION_MOVE -> event.findPointerIndex(finger).let { if (footer.slides && it >= 0) slide(event.getX(it)) }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> moveCursor = null
         }
         return true
@@ -64,9 +69,15 @@ class FooterBar(
     private fun slide(x: Float) {
         val steps = ((x - slideX) / look.slideStep).toInt()
         if (steps == 0) return
-        val move = moveCursor ?: (onSlide() ?: return).also { moveCursor = it }
-        slideX += steps * look.slideStep
-        move(steps)
+        val move = moveCursor
+        if (move == null) {
+            // The next step counts: this may still become the system's own gesture
+            moveCursor = onSlide() ?: return
+            slideX = x
+        } else {
+            slideX += steps * look.slideStep
+            move(steps)
+        }
         feedback.step(this)
     }
 
