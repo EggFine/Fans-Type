@@ -276,13 +276,38 @@ tap_on() {
   find_field "$1" || { swipe_page 1000 600; return 1; }
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
 }
+on_first_page() { on_screen 'resource-id="first_page"'; }
+# open_page <title>: from the first page to the top of the one that the row with this title leads to
+is_open() {
+  local xml; xml=$(dump) || return 1
+  if ! grep -q 'resource-id="first_page"' <<< "$xml" && grep -q "text=\"$1\"" <<< "$xml"; then return; fi
+  tap_on "text=\"$1\""; return 1
+}
+open_page() { wait_for "the page $1" is_open "$1"; swipe_page 500 1100; swipe_page 500 1100; }
+# Back from the pages below it. An open keyboard is closed first.
+to_first_page() { on_first_page || { adb shell input keyevent 4; sleep 1; return 1; }; }
 shot home
+# The pages below the first one move with the finger as well
+row_y() { find_field 'text="Pinyin typing"' && [ -n "$y1" ] && echo "$y1"; }
+moves_up() {
+  local before after
+  swipe_page 500 1100
+  before=$(row_y) || return 1
+  swipe_page 1000 700
+  after=$(row_y) || { on_screen 'resource-id="page"'; return; } # out of sight above
+  [ "$after" -lt "$before" ] || { echo "the page stays at $before" >&2; return 1; }
+}
+open_page "Typing"
+wait_for "the page to move" moves_up
+echo "ok after ${SECONDS}s: the page below the first one scrolls"
+swipe_page 500 1100
 wait_for "the row for fuzzy sounds" tap_on 'text="Fuzzy Pinyin"'
 turn_on_fuzzy() { on_screen 'checked="true"' || { tap_on 'text="z c s = zh ch sh"' && on_screen 'checked="true"'; }; }
 wait_for "the switch for fuzzy sounds" turn_on_fuzzy
 shot fuzzy
-adb shell input keyevent 4; sleep 1 # to the first page
+wait_for "the first page" to_first_page
 # A phrase of the user's own, for a few letters. %s stands for a space.
+open_page "Clipboard and phrases"
 wait_for "the row for phrases" tap_on 'text="Phrase shortcuts"'
 phrase_dialog() { on_screen 'resource-id="phrase_text"' || { tap_on 'text="Add a phrase"'; return 1; }; }
 wait_for "the dialog for a phrase" phrase_dialog
@@ -303,14 +328,8 @@ phrase_kept() {
   sleep 1; return 1
 }
 wait_for "the phrase in the list" phrase_kept
-# The keyboard may still be open, and is closed first
-leave_phrases() {
-  local xml; xml=$(dump) || return 1
-  if grep -q 'text="Add a phrase"' <<< "$xml"; then adb shell input keyevent 4; sleep 1; return 1; fi
-  grep -q 'text="Phrase shortcuts"' <<< "$xml"
-}
-wait_for "the first page" leave_phrases
-back_to_field() { swipe_page 500 1100; find_field && open_keyboard; }
+wait_for "the first page after the phrases" to_first_page
+back_to_field() { to_first_page || return 1; swipe_page 500 1100; find_field && open_keyboard; }
 wait_for "the keyboard after the settings" back_to_field
 # The engine starts again when the switch changes; until then letters are typed as they are
 fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
@@ -326,6 +345,7 @@ clear_field
 # Traditional characters, turned on in the settings and off again
 traditional_is() { find_field 'text="Traditional characters"' || { swipe_page 1000 600; return 1; }; tap_field; sleep 1; }
 adb shell input keyevent 4; sleep 1
+open_page "Typing"
 wait_for "the switch for traditional characters" traditional_is
 shot traditional-switch
 # Together with the spaces around letters and digits
@@ -336,6 +356,7 @@ swipe_up q; letters toufa; press SPACE
 expect "頭髮 1 頭髮"
 clear_field
 adb shell input keyevent 4; sleep 1
+open_page "Typing"
 wait_for "the switch for traditional characters again" traditional_is
 wait_for "the switch for spaces again" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for simplified characters" back_to_field
@@ -349,6 +370,7 @@ choose_spelling() { on_screen "text=\"$1\"" || tap_on 'text="Pinyin typing"'; fi
 # spells <letters> <word>
 spells() { letters "$1"; sleep 1; press SPACE; sleep 1; field_is "$2" || { clear_field; return 1; }; }
 adb shell input keyevent 4; sleep 1
+open_page "Typing"
 wait_for "double Pinyin" choose_spelling "Double: Xiaohe"
 wait_for "the keyboard for double Pinyin" back_to_field
 wait_for "vsgo to become 中国" spells vsgo 中国
@@ -362,6 +384,7 @@ echo "ok after ${SECONDS}s: double Pinyin"
 nine() { local key; for key in "$@"; do press NINE "$key"; done; }
 nine_works() { nine MNO GHI GHI ABC MNO; sleep 1; press SPACE; sleep 1; field_is "你好" || { clear_field; return 1; }; }
 adb shell input keyevent 4; sleep 1
+open_page "Typing"
 wait_for "nine keys" choose_spelling "Nine keys"
 wait_for "the keyboard with nine keys" back_to_field
 wait_for "MNO GHI GHI ABC MNO to become 你好" nine_works
@@ -382,6 +405,7 @@ expect "你好你好ni7.ok"
 echo "ok after ${SECONDS}s: nine keys"
 clear_field
 adb shell input keyevent 4; sleep 1
+open_page "Typing"
 wait_for "full Pinyin" choose_spelling "Full Pinyin"
 wait_for "the keyboard for full Pinyin" back_to_field
 wait_for "zhongguo to become 中国" spells zhongguo 中国
@@ -393,6 +417,7 @@ keys_at_the_left() { [ "$(key_x)" -lt "$1" ]; }
 turn_on_left() { on_screen 'text="Left"' || tap_on 'text="One-handed keyboard"'; find_field 'text="Left"' && tap_on 'text="Left"'; }
 full=$(key_x)
 adb shell input keyevent 4; sleep 1
+open_page "Appearance"
 wait_for "the switch for one hand" turn_on_left
 wait_for "the keyboard for one hand" back_to_field
 wait_for "the keys to move to the left" keys_at_the_left $((full - 40))
@@ -500,6 +525,7 @@ wait_for "a dark navigation bar" navigation_bar_is dark
 # The keyboard as the user wants it: other colours and a row of digits. The bar below it takes the new colour as well.
 press ENTER; clear_field
 adb shell input keyevent 4; sleep 1
+open_page "Appearance"
 wait_for "the row for colours" tap_on 'text="Colours and background"'
 wait_for "a theme" tap_on 'text="Mint"'
 sleep 1; shot colours
