@@ -165,6 +165,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             onPanel = this,
             onTool = { onKey(it, it.label) },
             feedback = Feedback(this, preferences, design),
+            onSlide = ::slideCursor,
+            onPage = ::openSettings,
         )
         view.oneHanded = preferences.oneHanded
         view.traditional = preferences.traditional
@@ -352,7 +354,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.SIGNS -> showPanel(Panel.SIGNS)
             KeyAction.EDITING -> showPanel(Panel.EDITING)
             KeyAction.PHRASES -> showPanel(Panel.PHRASES)
-            KeyAction.MORE -> Unit
+            KeyAction.MORE -> showToolBox()
             KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
@@ -372,6 +374,11 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private fun showPanel(panel: Panel) {
         controller.finish()
         inputView?.show(panel)
+    }
+
+    private fun showToolBox() {
+        controller.finish()
+        inputView?.showToolBox()
     }
 
     /** @param page null for the one that was open last */

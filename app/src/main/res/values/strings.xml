@@ -262,6 +262,24 @@
     <string name="key_editing">Edit</string>
     <string name="key_phrases">Phrases</string>
     <string name="key_more">More</string>
+    <string name="box_title">More</string>
+    <string name="box_all_keys">All keys</string>
+    <string name="box_nine_keys">Nine keys</string>
+    <string name="box_traditional">Traditional</string>
+    <string name="box_dark">Dark</string>
+    <string name="box_digits">Digit row</string>
+    <string name="box_suggestions">Suggest</string>
+    <string name="box_spaces">Spaces</string>
+    <string name="box_vibrate">Vibrate</string>
+    <string name="box_sound">Sound</string>
+    <string name="box_colors">Colours</string>
+    <string name="box_sizes">Size</string>
+    <string name="box_tools">Buttons</string>
+    <string name="box_settings">Settings</string>
+    <string name="space_english" translatable="false">English</string>
+    <string name="space_pinyin">Pinyin</string>
+    <string name="space_nine">Nine keys</string>
+    <string name="space_double">Double Pinyin</string>
     <string name="kaomoji">Kaomoji</string>
     <string name="all_signs">All symbols</string>
     <string name="editing">Move the cursor and edit</string>

@@ -26,7 +26,7 @@ enum class Amount(val range: IntRange, val default: Int) {
     /** How round the corners of a key are. */
     RADIUS(0..27, 8),
     GAP_X(0..8, 3),
-    GAP_Y(0..10, 3),
+    GAP_Y(0..10, 4),
     OUTLINE(0..3, 0),
     OPACITY(0..100, 100),
 
@@ -147,8 +147,8 @@ data class Design(
 enum class Theme(val light: Palette, val dark: Palette) {
     // In both: background, keys, special keys, pressed, text, hint, first candidate, outline
     PLAIN(
-        Palette.of(0xE9EBEF, 0xFFFFFF, 0xCDD2DA, 0xA9C7FA, 0x1B1C1F, 0x5F636B, 0x1F5AE0, 0xB9BFC9),
-        Palette.of(0x1B1C1F, 0x3A3C42, 0x2A2C31, 0x4A6FB0, 0xF1F2F4, 0xB4B8C0, 0x8AB4FF, 0x55585F),
+        Palette.of(0xE2E4EA, 0xFFFFFF, 0xF1F2F6, 0xBFD3FB, 0x17181C, 0x666A73, 0x1F5AE0, 0xB9BFC9),
+        Palette.of(0x16171A, 0x36383E, 0x26282D, 0x4A6FB0, 0xF3F4F6, 0xA9ADB6, 0x8AB4FF, 0x55585F),
     ),
     SEA(
         Palette.of(0xDCEAF2, 0xF8FCFE, 0xBBD5E3, 0x8CC5E3, 0x12303F, 0x47697B, 0x006A94, 0x9DBFD0),

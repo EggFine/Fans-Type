@@ -183,7 +183,7 @@ expect "${chosen}你好"
 clear_field
 
 # Emoji, from the button above the keys
-press TOOL 0
+press TOOL EMOJI
 wait_for "the emoji" key_known EMOJI 3
 sleep 1; shot emoji
 press EMOJI 0; press EMOJI 1
@@ -197,7 +197,7 @@ expect "😀😃(^_^)你好"
 clear_field
 
 # Signs that are not on the keys. The cursor ends up between those of a pair, and they stay on screen for the next one.
-press TOOL 1
+press TOOL SIGNS
 wait_for "the signs" key_known SIGN 13
 sleep 1; shot signs
 press SIGN 13; press SIGN 0; press KEYS; sleep 1
@@ -209,7 +209,7 @@ press SYMBOLS; sleep 1; press SIGNS; sleep 1; press KEYS; press LETTERS; sleep 1
 # The cursor and the clipboard without touching the text: the first word goes to the end
 letters nihao; press SPACE; letters shijie; press SPACE
 sleep 1; press NO_SUGGESTIONS # what follows 世界 is in the place of the buttons
-sleep 1; press TOOL 3
+sleep 1; press TOOL EDITING
 wait_for "the arrows" key_known EDIT CUT
 sleep 1; shot editing
 press EDIT LEFT; press EDIT LEFT; press EDIT SELECT; press EDIT LEFT; press EDIT LEFT; press EDIT CUT
@@ -219,17 +219,27 @@ expect "世界你好"
 clear_field
 
 # What is copied is kept once the user has turned that on, and can be pasted again
-press TOOL 2; sleep 1; shot clips-off
+press TOOL CLIPBOARD; sleep 1; shot clips-off
 press CLIPS_ON; press KEYS; sleep 1
 letters shijie; press SPACE
 adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
 sleep 1; press NO_SUGGESTIONS # the text is on offer above the keys as well
-sleep 1; press TOOL 2
+sleep 1; press TOOL CLIPBOARD
 wait_for "the copied text" key_known CLIP 0
 sleep 1; shot clips
 press CLIP 0
 expect "世界"
 clear_field
+
+# Everything else is behind the first button. A switch there works at once.
+press TOOL MORE
+wait_for "the other functions" key_known BOX TRADITIONAL
+sleep 1; shot more
+press BOX TRADITIONAL; press KEYS; sleep 1
+letters hanyu; press SPACE
+expect "漢語"
+clear_field
+sleep 1; press TOOL MORE; sleep 1; press BOX TRADITIONAL; press KEYS; sleep 1
 
 # The date of today, in the second of its ways of writing: the first candidate is a word
 letters rq; sleep 1; shot date
@@ -543,4 +553,16 @@ press TEXT 5; letters nihao; press SPACE
 expect "5你好"
 sleep 1; shot diy
 wait_for "a navigation bar in the new colour" navigation_bar_is dark
+
+# With gestures there are buttons beside the line below the keys, ours or, on some phones, the system's own, but never both
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural > /dev/null
+sleep 3; adb logcat -c
+wait_for "the keyboard above the gesture line" open_keyboard
+sleep 1; shot gestures
+if key_known FOOT RIGHT; then
+  press FOOT RIGHT
+  wait_for "the clipboard from below the keys" key_known PAGE CLIPS
+  sleep 1; shot footer
+  press KEYS
+fi
 echo "PASS after ${SECONDS}s"

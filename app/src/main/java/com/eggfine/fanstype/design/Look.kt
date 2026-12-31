@@ -28,6 +28,16 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     val first = palette[Shade.FIRST]
     val outline = palette[Shade.OUTLINE]
 
+    /** Readable on [first]. */
+    val onFirst = if (Color.luminance(first) > 0.35f) 0xFF15161A.toInt() else Color.WHITE
+
+    /** A thin edge below each key, unless something shines through it or it has an outline. */
+    val edge = mix(background, Color.BLACK, if (isDark) 0.45f else 0.16f)
+    val hasEdge = design[Amount.OPACITY] == 100 && design[Amount.OUTLINE] == 0 && design.picture == null
+
+    /** Behind the pictures above the keys: between the keys and what is around them. */
+    val chip = translucent(mix(background, palette[Shade.KEY], 0.55f))
+
     /** Shown above other keys, so nothing may shine through. */
     val popup = palette[Shade.KEY]
 
@@ -45,12 +55,16 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     val radius = design[Amount.RADIUS] * density
     val outlineWidth = design[Amount.OUTLINE] * density
     val slideStep = design[Amount.SLIDE_STEP] * density
+    val corners = design[Amount.CORNERS] * density
     val letterSize = scaled(context, R.dimen.keyboard_letter_size, Amount.LETTER_SIZE)
     val labelSize = scaled(context, R.dimen.keyboard_label_size, Amount.LETTER_SIZE)
     val hintSize = scaled(context, R.dimen.keyboard_hint_size, Amount.HINT_SIZE)
     val candidateSize = scaled(context, R.dimen.candidate_text_size, Amount.CANDIDATE_SIZE)
 
     private val layouts = Board.entries.associateWith { KeyboardLayout(it.usual.firstId, design.rows(it)) }
+
+    /** For when there is a button for that below the keys. Not where the user has arranged the keys. */
+    private val layoutsWithoutGlobe = layouts.mapValues { (board, layout) -> if (design.rows(board) == board.usual.rows) layout.withoutGlobe() else layout }
 
     /** Seven high rows would push the last ones off the screen, and the text with them. */
     private val pages = PageHeights(
@@ -61,7 +75,7 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     )
 
     /** The same object every time. */
-    fun layoutOf(board: Board) = layouts.getValue(board)
+    fun layoutOf(board: Board, hidesGlobe: Boolean = false) = (if (hidesGlobe) layoutsWithoutGlobe else layouts).getValue(board)
 
     fun heightOf(page: KeyboardLayout) = pages.of(page.rowCount)
 
@@ -70,6 +84,11 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     private fun scaled(context: Context, size: Int, amount: Amount) = context.resources.getDimension(size) * design[amount] / 100
 
     private fun translucent(color: Int) = color and 0xffffff or (design[Amount.OPACITY] * 255 / 100 shl 24)
+
+    private fun mix(from: Int, to: Int, share: Float): Int {
+        fun part(shift: Int) = (((from shr shift and 0xff) * (1 - share) + (to shr shift and 0xff) * share).roundToInt() and 0xff) shl shift
+        return Palette.OPAQUE or part(16) or part(8) or part(0)
+    }
 
     private companion object {
         const val LANDSCAPE_BAR = 38f / 46
