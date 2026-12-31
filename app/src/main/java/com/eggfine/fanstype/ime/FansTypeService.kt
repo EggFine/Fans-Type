@@ -103,8 +103,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         showMode()
         val start = ++engineStarts
         engineStarter.execute {
-            // The traditional characters are loaded here as well, as that is slow the first time
-            val engine = runCatching { RimeEngine.open(applicationContext) { preferences.engineChoices }.also { it.setTraditional(preferences.traditional) } }
+            val engine = runCatching { RimeEngine.open(applicationContext, preferences.traditional) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
             // Read once. The suggestions can do without, and offer dates and sums
