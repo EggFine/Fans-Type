@@ -62,13 +62,24 @@ class WordsTest {
 
     @Test
     fun longTextsDoNotTakeForever() {
-        for (part in listOf("a-", "a.", "1 ", "1,", "a", "1", "a@", "a.b/", "哈", "+1", "http://")) {
+        val start = System.nanoTime()
+        for (part in listOf("a-", "a.", "a--", "a%22", "1 ", "1,", "a", "1", "a@", "a.b/", "哈", "+1", "http://")) {
             val text = part.repeat(10_000 / part.length)
             val words = Words(text, everywhere)
             assertEquals(part, text.trim(), words.join(words.indices.toSet()))
             hasNumber(text)
             canTakeApart(text)
         }
+        // About a tenth of that. A pattern that starts anew at each place takes seconds.
+        assertTrue("too slow", System.nanoTime() - start < 2_000_000_000)
+    }
+
+    @Test
+    fun accentsAndEmojiStayWithTheirDigit() {
+        // As Android has the boundaries
+        assertEquals(listOf("1\uFE0F\u20E3", "买", "2\uFE0F\u20E3"), wordsOf("1\uFE0F\u20E3买2\uFE0F\u20E3") { listOf(3, 4, 7) })
+        assertEquals(listOf("Pokémon3", "好"), wordsOf("Pokémon3好") { listOf(8, 9) })
+        assertEquals(listOf("A1e\u0301", "好"), wordsOf("A1e\u0301好") { listOf(4, 5) })
     }
 
     @Test
