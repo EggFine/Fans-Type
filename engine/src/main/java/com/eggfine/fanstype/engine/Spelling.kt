@@ -9,6 +9,9 @@ package com.eggfine.fanstype.engine
  */
 enum class Spelling(val id: String, internal val schema: String, keys: String = "") {
     FULL("full", "fanstype"),
+
+    /** Full Pinyin, but each key has three or four letters and the engine works out which one is meant. */
+    NINE_KEYS("nine", "fanstype_nine"),
     FLYPY(
         "flypy", "fanstype_flypy",
         "q=iu w=ei r=uan t=ue y=un u=sh i=ch o=uo p=ie s=ong,iong d=ai f=en g=eng h=ang j=an k=ing,uai l=iang,uang " +
@@ -54,5 +57,12 @@ enum class Spelling(val id: String, internal val schema: String, keys: String = 
 
     companion object {
         const val SEMICOLON = ";"
+
+        /** The letters on nine keys. A key is known to the engine by its first letter. */
+        val NINE = listOf("ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
+
+        /** The keys that a word is typed with on nine keys, as the engine knows them. */
+        internal fun nineKeysFor(letters: String) =
+            letters.map { letter -> NINE.find { letter.uppercaseChar() in it }?.first() ?: letter }.joinToString("")
     }
 }

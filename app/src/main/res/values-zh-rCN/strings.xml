@@ -17,6 +17,7 @@
     <string name="keep">保留</string>
     <string name="spelling">拼音输入方式</string>
     <string name="spelling_full">全拼</string>
+    <string name="spelling_nine">九键</string>
     <string name="spelling_flypy">小鹤双拼</string>
     <string name="spelling_ziranma">自然码双拼</string>
     <string name="spelling_mspy">微软双拼</string>
@@ -167,6 +168,15 @@
     <string name="numbers">数字</string>
     <string name="phone">电话</string>
     <string name="date">日期</string>
+    <string name="nine_keys">九键</string>
+    <string name="key_clear">重输</string>
+    <string name="key_separator">分词</string>
+    <string name="action_nine">一键多个字母</string>
+    <string name="action_reading">标点，打字时选拼音</string>
+    <string name="action_separator">符号，打字时分词</string>
+    <string name="action_clear">重输（清掉正在打的拼音）</string>
+    <string name="key_letters">键上的字母</string>
+    <string name="nine_hint">拼音输入方式选「九键」后，打中文时用这一页；打英文时用字母页。</string>
     <string name="pad_hint">输入框只收数字、电话或日期时，会自动换成对应的这一页。</string>
     <string name="held">长按</string>
     <string name="pick_hint">点上面的任意一个键来修改它。</string>

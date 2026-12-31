@@ -273,6 +273,7 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
         val keyboard = (getChildAt(0) as InputView).keyboard
         keyboard.picked = picked
         keyboard.spelling = spelling
+        keyboard.nineKeys = spelling == Spelling.NINE_KEYS
         keyboard.onPick = onPick
     }
 

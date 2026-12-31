@@ -15,6 +15,7 @@ import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.DirectEngine
 import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.RimeEngine
+import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
@@ -109,6 +110,7 @@ class FansTypeService : InputMethodService(), Editor {
             suggestShift()
         }
         view.keyboard.onSlide = ::slideCursor
+        view.keyboard.onReading = controller::pickReading
         inputView = view
         blendNavigationBar(look)
         showMode()
@@ -137,6 +139,8 @@ class FansTypeService : InputMethodService(), Editor {
     private fun showMode() {
         val message = engineMessage
         inputView?.keyboard?.spelling = preferences.spelling
+        // Also before the engine is there, or the keys would change under the first finger. Without it at all, letters are needed.
+        inputView?.keyboard?.nineKeys = preferences.spelling == Spelling.NINE_KEYS && controller.usesEngine && message != R.string.engine_failed
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         inputView?.showMessage(if (controller.usesEngine && message != null) getString(message) else "")
     }
@@ -226,7 +230,11 @@ class FansTypeService : InputMethodService(), Editor {
             KeyAction.ENTER -> controller.onKey(EngineKey.Enter)
             KeyAction.SWITCH_IME -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             KeyAction.SWITCH_LANGUAGE -> switchLanguage()
-            KeyAction.SHIFT, KeyAction.SYMBOLS, KeyAction.LETTERS -> Unit // KeyboardView's own business
+            KeyAction.NINE -> controller.onKey(EngineKey.Letters(text))
+            KeyAction.READING -> controller.onKey(EngineKey.Character(text)) // there was no reading in its place
+            KeyAction.SEPARATOR -> controller.onKey(if (controller.composing) EngineKey.Separator else EngineKey.Character(text))
+            KeyAction.CLEAR -> controller.clear()
+            KeyAction.SHIFT, KeyAction.SYMBOLS, KeyAction.LETTERS, KeyAction.DIGITS -> Unit // KeyboardView's own business
             KeyAction.LEFT -> moveCursor(-1)
             KeyAction.RIGHT -> moveCursor(1)
             KeyAction.SELECT_ALL -> edit(android.R.id.selectAll)
@@ -281,6 +289,10 @@ class FansTypeService : InputMethodService(), Editor {
     override fun showCandidates(candidates: List<String>) {
         inputView?.showCandidates(candidates)
         inputView?.keyboard?.composing = controller.composing
+    }
+
+    override fun showReadings(readings: List<String>) {
+        inputView?.keyboard?.readings = readings
     }
 
     /** A key event rather than deleteSurroundingText: it also removes a selection and never splits an emoji. */

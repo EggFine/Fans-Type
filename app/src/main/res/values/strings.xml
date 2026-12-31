@@ -18,6 +18,7 @@
     <string name="keep">Keep</string>
     <string name="spelling">Pinyin typing</string>
     <string name="spelling_full">Full Pinyin</string>
+    <string name="spelling_nine">Nine keys</string>
     <string name="spelling_flypy">Double: Xiaohe</string>
     <string name="spelling_ziranma">Double: Ziranma</string>
     <string name="spelling_mspy">Double: Microsoft</string>
@@ -171,6 +172,15 @@
     <string name="numbers">Digits</string>
     <string name="phone">Phone</string>
     <string name="date">Date</string>
+    <string name="nine_keys">Nine keys</string>
+    <string name="key_clear">Clear</string>
+    <string name="key_separator">Split</string>
+    <string name="action_nine">Several letters</string>
+    <string name="action_reading">A sign, or a syllable to choose</string>
+    <string name="action_separator">A sign, or the end of a syllable</string>
+    <string name="action_clear">Drop the word being typed</string>
+    <string name="key_letters">Letters on the key</string>
+    <string name="nine_hint">This page is for Chinese, when nine keys are chosen for typing Pinyin. English has the page with all letters.</string>
     <string name="pad_hint">Fields that take only numbers, a phone number or a date bring up this page by themselves.</string>
     <string name="held">When held</string>
     <string name="pick_hint">Touch a key above to change it.</string>

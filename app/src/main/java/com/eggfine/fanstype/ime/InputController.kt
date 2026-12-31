@@ -14,6 +14,9 @@ interface Editor {
     fun deleteBackward()
     fun performEnter()
     fun showCandidates(candidates: List<String>)
+
+    /** See [EngineOutput.readings]. */
+    fun showReadings(readings: List<String>)
 }
 
 /** Connects the engine and the text field. Contains no Android code, so it runs in plain unit tests. */
@@ -60,6 +63,13 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         composing = false
         engine.reset()
         editor.showCandidates(emptyList())
+        editor.showReadings(emptyList())
+    }
+
+    /** Drops the word that is being composed. */
+    fun clear() {
+        if (composing) editor.setComposingText("")
+        finish()
     }
 
     fun onKey(key: EngineKey) {
@@ -71,6 +81,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         when (key) {
             is EngineKey.Character -> editor.commitText(key.text)
             is EngineKey.Symbol -> editor.commitText(key.text)
+            is EngineKey.Letters, EngineKey.Separator -> Unit // mean nothing without the engine
             EngineKey.Space -> editor.commitText(" ")
             EngineKey.Backspace -> editor.deleteBackward()
             EngineKey.Enter -> editor.performEnter()
@@ -79,6 +90,10 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     fun selectCandidate(index: Int) {
         if (composing) apply(engine.selectCandidate(index))
+    }
+
+    fun pickReading(index: Int) {
+        if (composing) apply(engine.pickReading(index))
     }
 
     fun isLearned(index: Int) = composing && engine.isLearned(index)
@@ -101,5 +116,6 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             composing = output.composition.isNotEmpty()
         }
         editor.showCandidates(output.candidates)
+        editor.showReadings(output.readings)
     }
 }

@@ -6,7 +6,7 @@ import org.junit.Test
 
 class SpellingTest {
     private val sounds = ("zh ch sh ai ei ao ou an en ang eng ong ia ie iao iu ian in iang ing iong ua uo uai ui uan un uang ue").split(' ')
-    private val double = Spelling.entries - Spelling.FULL
+    private val double = Spelling.entries - Spelling.FULL - Spelling.NINE_KEYS
 
     @Test
     fun everySoundHasOneKeyInDoublePinyin() {
@@ -19,6 +19,13 @@ class SpellingTest {
     @Test
     fun aKeyHasRoomForItsSounds() {
         for (scheme in double) assertTrue(scheme.name, scheme.sounds.all { (key, sounds) -> key.length == 1 && sounds.size in 1..2 })
+    }
+
+    @Test
+    fun everyLetterIsOnOneOfTheNineKeys() {
+        assertEquals(('A'..'Z').joinToString(""), Spelling.NINE.joinToString(""))
+        assertEquals("MGGAM", Spelling.nineKeysFor("nihao"))
+        assertEquals("the names that engine/native/data/fanstype_nine.schema.yaml has", "ADGJMPTW", Spelling.NINE.joinToString("") { it.take(1) })
     }
 
     @Test

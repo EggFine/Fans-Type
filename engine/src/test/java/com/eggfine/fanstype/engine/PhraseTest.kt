@@ -11,6 +11,11 @@ class PhraseTest {
     }
 
     @Test
+    fun aShortcutIsTypedWithTheKeysOfItsLetters() {
+        assertEquals("# no comment\n我的邮箱\tWW\t1\n", phraseTable(listOf(Phrase("yx", "我的邮箱")), Spelling.NINE_KEYS))
+    }
+
+    @Test
     fun noTextCanAddALineOrAColumn() {
         assertEquals("# no comment\na b c d\tx\t1\n", phraseTable(listOf(Phrase("x", "a\tb\nc\u0000d"))))
     }

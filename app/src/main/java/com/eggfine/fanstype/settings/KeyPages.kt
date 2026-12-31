@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.cut
+import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
@@ -40,12 +41,18 @@ private val KeyAction.title
         KeyAction.HIDE -> R.string.hide_keyboard
         KeyAction.ONE_HANDED -> R.string.one_handed
         KeyAction.SETTINGS -> R.string.open_settings
+        KeyAction.NINE -> R.string.action_nine
+        KeyAction.READING -> R.string.action_reading
+        KeyAction.SEPARATOR -> R.string.action_separator
+        KeyAction.CLEAR -> R.string.action_clear
+        KeyAction.DIGITS -> R.string.numbers
         else -> nameOf(this)!!
     }
 
 private val Board.title
     @StringRes get() = when (this) {
         Board.LETTERS -> R.string.letters
+        Board.NINE_KEYS -> R.string.nine_keys
         Board.SYMBOLS -> R.string.symbols
         Board.NUMBER -> R.string.numbers
         Board.PHONE -> R.string.phone
@@ -56,7 +63,9 @@ private val Board.title
 private fun labelOf(action: KeyAction) = when (action) {
     KeyAction.SYMBOLS -> "?123"
     KeyAction.LETTERS -> "ABC"
-    KeyAction.TEXT -> "，"
+    KeyAction.DIGITS -> "123"
+    KeyAction.NINE -> Spelling.NINE.first()
+    KeyAction.TEXT, KeyAction.READING, KeyAction.SEPARATOR -> "，"
     else -> ""
 }
 
@@ -85,6 +94,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
                 picked = null
             }
             if (board.isPad) Note(stringResource(R.string.pad_hint))
+            if (board == Board.NINE_KEYS) Note(stringResource(R.string.nine_hint))
         }
         if (position == null) {
             Group {
@@ -104,7 +114,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
         } else {
             val (row, column) = position
             KeyEditor(
-                rows[row][column], hasChinese = !board.isPad,
+                rows[row][column], hasChinese = board.hasBothLanguages,
                 onChange = { change(rows.replacing(row) { keys -> keys.replacing(column) { _ -> it } }, picked) },
                 canGoLeft = column > 0 || row > 0,
                 canGoRight = column < rows[row].lastIndex || row < rows.lastIndex,
@@ -195,8 +205,14 @@ private fun KeyRows(key: Key, hasChinese: Boolean, onChange: (Key) -> Unit) {
             if (action != key.action) onChange(Key(action, labelOf(action), key.weight))
         },
     )
-    if (key.action == KeyAction.TEXT) {
-        ArrowPreference(stringResource(R.string.key_text), summary = key.label, onClick = { asks = KeyText.TAP })
+    if (key.action == KeyAction.NINE) {
+        OverlayDropdownPreference(
+            Spelling.NINE, Spelling.NINE.indexOf(key.label), stringResource(R.string.key_letters),
+            onSelectedIndexChange = { onChange(key.copy(label = Spelling.NINE[it])) },
+        )
+    }
+    if (key.action.typesLabel) ArrowPreference(stringResource(R.string.key_text), summary = key.label, onClick = { asks = KeyText.TAP })
+    if (key.action.typesLabel || key.action == KeyAction.NINE || key.action == KeyAction.DIGITS) {
         if (hasChinese) ArrowPreference(
             stringResource(R.string.held_chinese), summary = key.heldInChinese.joinToString(" ").ifEmpty { stringResource(R.string.nothing) },
             onClick = { asks = KeyText.HELD_IN_CHINESE },

@@ -10,6 +10,9 @@ interface InputEngine {
     /** Picks a candidate by its position in the last [EngineOutput.candidates]. */
     fun selectCandidate(index: Int): EngineOutput
 
+    /** Settles for one of [EngineOutput.readings] by its position. */
+    fun pickReading(index: Int): EngineOutput
+
     /** Whether this candidate is there, or this far in front, because it was chosen before. */
     fun isLearned(index: Int): Boolean
 
@@ -34,6 +37,12 @@ interface InputEngine {
 sealed interface EngineKey {
     data class Character(val text: String) : EngineKey
 
+    /** One of [Spelling.NINE]. */
+    data class Letters(val letters: String) : EngineKey
+
+    /** Ends a syllable where the engine might not. */
+    data object Separator : EngineKey
+
     /** Finishes the word and is then typed exactly as it is, unlike a [Character], which the engine may translate. */
     data class Symbol(val text: String) : EngineKey
     data object Space : EngineKey
@@ -45,12 +54,14 @@ sealed interface EngineKey {
  * @property handled false when the engine has no use for the key and the keyboard should do its usual thing with it.
  * [commit] is still valid then: an engine may finish the current word and leave the key itself to the keyboard.
  * @property composition everything being composed after this key, handled or not. Empty removes it from the text field.
+ * @property readings what the next keys may spell, the likely ones first. Only for [Spelling.NINE_KEYS].
  */
 data class EngineOutput(
     val handled: Boolean,
     val commit: String = "",
     val composition: String = "",
     val candidates: List<String> = emptyList(),
+    val readings: List<String> = emptyList(),
 )
 
 /** Leaves every key to the keyboard, so letters are typed as they are. Used until librime has started. */
@@ -60,6 +71,8 @@ object DirectEngine : InputEngine {
     override fun process(key: EngineKey) = notHandled
 
     override fun selectCandidate(index: Int) = notHandled
+
+    override fun pickReading(index: Int) = notHandled
 
     override fun isLearned(index: Int) = false
 

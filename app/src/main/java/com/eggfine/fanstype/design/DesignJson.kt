@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.design
 
+import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
@@ -48,6 +49,7 @@ internal fun designOf(json: JSONObject): Design {
 private val Board.id
     get() = when (this) {
         Board.LETTERS -> "letters"
+        Board.NINE_KEYS -> "nineKeys"
         Board.SYMBOLS -> "symbols"
         Board.NUMBER -> "number"
         Board.PHONE -> "phone"
@@ -88,7 +90,7 @@ private fun keysOf(json: JSONArray?, most: Int) = json?.objects { optJSONObject(
 private fun keyOf(json: JSONObject): Key? {
     val action = KeyAction.entries.find { it.name == json.optString("action") } ?: return null
     val label = json.optString("label").cut()
-    if (action == KeyAction.TEXT && label.isEmpty()) return null
+    if (action.typesLabel && label.isEmpty() || action == KeyAction.NINE && label !in Spelling.NINE) return null
     val width = json.optDouble("width", 1.0).takeIf { it.isFinite() } ?: 1.0
     val held = heldOf(json.optJSONArray("held")).orEmpty()
     return Key(action, label, width.toFloat().coerceIn(Design.WIDTHS), held, heldOf(json.optJSONArray("heldInChinese")) ?: held)
