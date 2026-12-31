@@ -3,6 +3,7 @@ package com.eggfine.fanstype.engine
 import android.content.Context
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 /**
  * Sounds that many speakers do not tell apart. When on, either spelling finds the words of both.
@@ -116,28 +117,34 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     companion object {
         private const val XK_BACKSPACE = 0xff08
         private const val XK_RETURN = 0xff0d
+        private const val ROOM_TO_MERGE = 16L shl 20
 
         private var opened: RimeEngine? = null
+
+        /** Whether [importWords] has put words aside since the last [open]. */
+        private var hasImports = false
 
         /**
          * The engine of this process. Slow the first time, and slower after an update, when the dictionary is copied out
          * of the app: librime maps it into memory from a file. Not for the main thread.
-         * Asking for other [choices] than before closes the previous engine, which must not be used any more.
+         * Asking for other [choices] than before, or after [importWords], closes the previous engine, which must not be used
+         * any more.
          * They are asked for only when it is this call's turn, so that a delayed one cannot bring back an old choice.
          * @throws IOException when the dictionary cannot be copied or read
          */
         @Synchronized
         fun open(context: Context, choices: () -> EngineChoices): RimeEngine {
             val chosen = choices()
+            val root = File(context.filesDir, "rime")
+            val userDir = File(root, "user").apply { mkdirs() }
             opened?.let {
-                if (it.choices == chosen) return it
+                if (it.choices == chosen && !hasImports) return it
                 opened = null
                 RimeNative.close(it.handle)
             }
-            val root = File(context.filesDir, "rime")
-            val userDir = File(root, "user").apply { mkdirs() }
             val data = installData(context, root)
             writePhrases(userDir, chosen)
+            hasImports = false
             val handle = RimeNative.open(
                 data.path, userDir.path, chosen.spelling.schema, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
             )
@@ -156,6 +163,58 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         fun prepare(context: Context) {
             installData(context, File(context.filesDir, "rime"))
         }
+
+        /**
+         * What was learned from the user, for [importWords] on this or another phone: a text with the words and how often and
+         * when each was chosen. The engine can be in use. Not for the main thread.
+         * @throws IOException when the words cannot be read
+         */
+        @Synchronized
+        fun exportWords(context: Context, choices: () -> EngineChoices): ByteArray {
+            // Never closes an engine, as the keyboard may be using it
+            val engine = opened ?: open(context, choices)
+            return RimeNative.words(engine.handle).also { if (it.isEmpty()) throw IOException("cannot read the learned words") }
+        }
+
+        /**
+         * Adds [words] to those learned here once the engine is opened the next time, as nothing else may use them then.
+         * Not for the main thread.
+         * @throws IOException when this does not come from [exportWords], or there is no room for it
+         */
+        fun importWords(context: Context, words: ByteArray) {
+            countWords(words)
+            val root = File(context.filesDir, "rime").apply { mkdirs() }
+            // Once for this file, and the rest for merging it
+            if (root.usableSpace < ROOM_TO_MERGE + 8L * words.size) throw IOException("no room for the words")
+            val folder = importsIn(File(root, "user")).apply { mkdirs() }
+            val new = File(root, "import.new")
+            try {
+                new.outputStream().use {
+                    it.write(words)
+                    it.fd.sync() // or a power cut could leave a part of it behind the new name
+                }
+                // Renamed when complete. Others may be waiting there
+                synchronized(this) {
+                    if (!new.renameTo(File(folder, UUID.randomUUID().toString()))) throw IOException("cannot rename $new")
+                    hasImports = true
+                }
+            } finally {
+                new.delete() // still there only after a failure
+            }
+        }
+
+        /**
+         * Opens the engine so that it takes in what [importWords] has put aside, unless the keyboard has done so by now: that
+         * one may be in use already. To be called once the keyboard has let go of the engine it had before. Not for the main thread.
+         * @throws IOException as [open]
+         */
+        @Synchronized
+        fun takeImports(context: Context, choices: () -> EngineChoices) {
+            if (opened == null || hasImports) open(context, choices)
+        }
+
+        /** session.cc looks here as well. */
+        private fun importsIn(userDir: File) = File(userDir, "import")
 
         /**
          * librime reads them when it starts. Without room for a changed file there are none until the next start, as the old

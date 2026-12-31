@@ -1,5 +1,7 @@
 #include <jni.h>
 
+#include <exception>
+
 #include "session.h"
 
 // Text crosses as UTF-8 bytes: JNI's own strings cannot hold emoji and rare characters as librime writes them.
@@ -40,6 +42,13 @@ void Clear(JNIEnv*, jclass, jlong handle) { From(handle)->Clear(); }
 void Close(JNIEnv*, jclass, jlong handle) { delete From(handle); }
 void SetPrivate(JNIEnv*, jclass, jlong handle, jboolean on) { From(handle)->SetPrivate(on); }
 void Flush(JNIEnv*, jclass, jlong handle) { From(handle)->Flush(); }
+jbyteArray Words(JNIEnv* env, jclass, jlong handle) {
+  try {
+    return Bytes(env, From(handle)->Words());
+  } catch (const std::exception&) {  // no memory for so many words
+    return Bytes(env, "");
+  }
+}
 jbyteArray Output(JNIEnv* env, jclass, jlong handle, jint count) { return Bytes(env, From(handle)->Output(count)); }
 jbyteArray Candidates(JNIEnv* env, jclass, jlong handle, jint from, jint count) {
   return Bytes(env, From(handle)->Candidates(from, count));
@@ -60,6 +69,7 @@ const JNINativeMethod kMethods[] = {
     {"clear", "(J)V", reinterpret_cast<void*>(Clear)},
     {"setPrivate", "(JZ)V", reinterpret_cast<void*>(SetPrivate)},
     {"flush", "(J)V", reinterpret_cast<void*>(Flush)},
+    {"words", "(J)[B", reinterpret_cast<void*>(Words)},
     {"output", "(JI)[B", reinterpret_cast<void*>(Output)},
     {"candidates", "(JII)[B", reinterpret_cast<void*>(Candidates)},
 };

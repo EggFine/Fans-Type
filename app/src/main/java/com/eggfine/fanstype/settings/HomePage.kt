@@ -98,6 +98,7 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
             onClick = { onOpen(Page.PHRASES) },
         )
         ClipsRow(settings)
+        LearnedRows(settings)
         Note(stringResource(R.string.slide_hint))
     }
     Group {
@@ -181,6 +182,28 @@ private fun ShareRows(settings: SettingsState) {
                 asksToReset = false
                 settings.keepFiles(Design())
             },
+        )
+    }
+}
+
+/** Taking what the keyboard has learned to another phone, or keeping it safe. The system does not, as it is personal. */
+@Composable
+private fun LearnedRows(settings: SettingsState) {
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let(settings::writeLearned) }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(settings::readLearned) }
+    val fileName = stringResource(R.string.learned_name)
+    ArrowPreference(
+        stringResource(R.string.export_learned), summary = stringResource(R.string.export_learned_summary), onClick = { export.launch(fileName) },
+    )
+    ArrowPreference(
+        stringResource(R.string.import_learned), summary = stringResource(R.string.import_learned_summary),
+        onClick = { import.launch(arrayOf("*/*")) },
+    )
+    settings.learned?.let { learned ->
+        ConfirmDialog(
+            stringResource(R.string.learned_question),
+            stringResource(R.string.learned_contents, learned.wordCount, learned.phrases.size),
+            onDismiss = settings::dropLearned, onConfirm = settings::takeLearned,
         )
     }
 }

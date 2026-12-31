@@ -40,6 +40,16 @@
         <item quantity="one">%d phrase</item>
         <item quantity="other">%d phrases</item>
     </plurals>
+    <string name="export_learned">Save learned words and phrases</string>
+    <string name="export_learned_summary">For a new phone. The file contains what you have typed, so do not pass it on.</string>
+    <string name="learned_name">fanstype-words.zip</string>
+    <string name="import_learned">Add learned words and phrases</string>
+    <string name="import_learned_summary">From such a file. Those you have stay.</string>
+    <string name="learned_question">Add them?</string>
+    <string name="learned_contents">Words: %1$d. Phrases: %2$d. They are added to what you have, and nothing is replaced or removed.</string>
+    <string name="learned_added">Added</string>
+    <string name="learned_not_added">Nothing was added. Free some storage and try again.</string>
+    <string name="no_learned">There are no learned words in this file</string>
     <string name="space">Space</string>
     <string name="enter">Enter</string>
     <string name="shift">Shift</string>

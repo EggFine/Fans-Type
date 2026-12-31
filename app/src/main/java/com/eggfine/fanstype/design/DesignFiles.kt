@@ -151,20 +151,6 @@ class DesignFiles(private val context: Context) {
             ?: File(folder, name).takeIf { it.exists() }?.let { Typeface.Builder(it).build() }?.also { shownFont = name to it }
     }
 
-    private fun InputStream.readAtMost(bytes: Int) = ByteArrayOutputStream().also { copyAtMost(bytes, it) }.toByteArray()
-
-    private fun InputStream.copyAtMost(bytes: Int, output: OutputStream?) {
-        val part = ByteArray(1 shl 16)
-        var left = bytes
-        while (true) {
-            val count = read(part)
-            if (count < 0) return
-            left -= count
-            if (left < 0) throw IOException("the file is too large")
-            output?.write(part, 0, count)
-        }
-    }
-
     private companion object {
         const val PICTURE_SIZE = 1600
         const val PHOTO_PIXELS = 64_000_000
@@ -183,5 +169,20 @@ class DesignFiles(private val context: Context) {
         // The settings page draws the keyboard anew for every step of a slider
         var shownPicture: Pair<String, Bitmap>? = null
         var shownFont: Pair<String, Typeface>? = null
+    }
+}
+
+/** @throws IOException when there is more */
+internal fun InputStream.readAtMost(bytes: Int) = ByteArrayOutputStream().also { copyAtMost(bytes, it) }.toByteArray()
+
+private fun InputStream.copyAtMost(bytes: Int, output: OutputStream?) {
+    val part = ByteArray(1 shl 16)
+    var left = bytes
+    while (true) {
+        val count = read(part)
+        if (count < 0) return
+        left -= count
+        if (left < 0) throw IOException("the file is too large")
+        output?.write(part, 0, count)
     }
 }

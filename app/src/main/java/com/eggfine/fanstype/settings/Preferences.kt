@@ -8,6 +8,7 @@ import com.eggfine.fanstype.design.toJson
 import com.eggfine.fanstype.engine.EngineChoices
 import com.eggfine.fanstype.engine.FuzzyPinyin
 import com.eggfine.fanstype.engine.Phrase
+import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
 import org.json.JSONObject
 
@@ -76,6 +77,10 @@ class Preferences(context: Context) {
         get() = phrasesOf(store.getString(PHRASES, null))
         set(phrases) = store.edit().putString(PHRASES, phrases.toJson()).apply()
 
+    /** To be called after [RimeEngine.importWords] as well: the keyboard starts its engine anew, which then takes the words in. */
+    fun addImported(new: List<Phrase>) =
+        store.edit().putString(PHRASES, (phrases + new).distinct().toJson()).putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
+
     val engineChoices get() = EngineChoices(spelling, fuzzy, phrases)
 
     /**
@@ -86,7 +91,7 @@ class Preferences(context: Context) {
         val listener = OnSharedPreferenceChangeListener { _, key ->
             onChange(
                 when {
-                    key == null || key.startsWith(FUZZY) || key == PHRASES || key == SPELLING -> Setting.ENGINE
+                    key == null || key.startsWith(FUZZY) || key == PHRASES || key == SPELLING || key == IMPORTS -> Setting.ENGINE
                     key == DESIGN -> Setting.DESIGN
                     else -> Setting.OTHER
                 },
@@ -103,5 +108,6 @@ class Preferences(context: Context) {
         const val DESIGN = "design"
         const val PHRASES = "phrases"
         const val SPELLING = "spelling"
+        const val IMPORTS = "imports"
     }
 }
