@@ -249,6 +249,84 @@ int main(int, char* argv[]) {
   session->Clear();
   Expect("full Pinyin without the fuzzy sounds", offers("zongguo", "中国"), "missing");
 
+  // Nine keys: A D G J M P T W, shown as the Pinyin of the first candidate
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_nine", 0));
+  auto readings = [&] {
+    std::string all;
+    for (const auto& reading : session->Readings()) all += (all.empty() ? "" : " ") + reading;
+    return all;
+  };
+  auto pick = [&](const std::string& reading) {
+    const auto all = session->Readings();
+    session->PickReading(static_cast<int>(std::find(all.begin(), all.end(), reading) - all.begin()));
+  };
+  out = Type(*session, "MGGAM");
+  Expect("nine keys", out.at(2), "你好");
+  Expect("shown in Pinyin", out.at(1), "ni hao");
+  Expect("also the second time", Split(session->Output(1)).at(1), "ni hao");
+  Expect("the most likely reading first", readings().substr(0, 6), "ni mi ");
+  pick("mi");
+  out = Split(session->Output(60));
+  Expect("picked", out.at(1).substr(0, 3), "mi'");
+  Expect("its characters", std::find(out.begin() + 2, out.end(), "米") != out.end() ? "offered" : "missing", "offered");
+  Expect("not those of the others", std::find(out.begin() + 2, out.end(), "你") != out.end() ? "offered" : "missing", "missing");
+  Expect("then the next syllable", readings().find("hao") != std::string::npos ? "offered" : readings(), "offered");
+  session->Process(kBackSpace);
+  Expect("Backspace takes it back", Split(session->Output(1)).at(1), "ni hao");
+  pick("ni");
+  pick("gao");
+  Expect("both picked", Split(session->Output(1)).at(1), "ni'gao'");
+  Expect("nothing left to pick", readings(), "");
+  session->Process(kBackSpace);
+  session->Process(kBackSpace);
+  Expect("Backspace twice: a key less", Split(session->Output(1)).at(1), "ni'ha");
+  session->Clear();
+  pick("ni");
+  Expect("nothing to pick without keys", Split(session->Output(1)).at(1), "");
+  Type(*session, "MG");
+  pick("ni");
+  Expect("goes on after a picked syllable", Type(*session, "GAM").at(1), "ni'hao");
+  session->Process(' ');
+  Expect("and is committed", Split(session->Output(1)).at(0), "你好");
+  Type(*session, "MGG");
+  pick("ni");
+  Type(*session, "A");
+  session->Process(kBackSpace);
+  session->Process(kBackSpace);
+  session->Process(kBackSpace);
+  Expect("the delimiter goes with the letter before it", Split(session->Output(1)).at(1), "n");
+  session->Clear();
+  Expect("a syllable that is not complete", Type(*session, "MGGA").at(1), "ni ha");
+  session->Clear();
+  Expect("a delimiter of the user's own", Type(*session, "WG'AM").at(1).substr(2, 1), "'");
+  session->Clear();
+  Expect("sentence", Type(*session, "MGWGAMWAGWAGMAJG").at(2), "你现在在哪里");
+  session->Select(1);
+  session->Clear();
+  // Part of a word chosen: the rest is still in Pinyin
+  Type(*session, "MGGAM");
+  const auto offered = Split(session->Output(60));
+  const auto single = std::find(offered.begin() + 2, offered.end(), "你");
+  Expect("a single character", single != offered.end() ? "offered" : "missing", "offered");
+  session->Select(static_cast<int>(single - offered.begin() - 2));
+  Expect("then the rest", Split(session->Output(1)).at(1), "你hao");
+  Expect("which can be picked too", readings().substr(0, 3), "hao");
+  session->Clear();
+  for (char key : std::string("3.14")) session->Process(key);
+  Expect("digits are digits", Split(session->Output(1)).at(0), ".");
+  session->Clear();
+  std::ofstream(file) << "# no comment\n" << mail << "\tWW\t1\n";
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_nine", 1));
+  out = Type(*session, "WW");
+  Expect("a phrase on nine keys", out.at(2), mail);
+  Expect("shows letters and no keys", out.at(1).find('W') == std::string::npos ? "letters" : out.at(1), "letters");
+  session->Clear();
+  Expect("fuzzy sounds on nine keys", offers("WMMGGTM", "中国"), "offered");
+  session.reset();
+  std::filesystem::remove(file);
+
   // The prism cannot be written
   session.reset();
   const auto prism = std::filesystem::path(argv[2]) / "build";

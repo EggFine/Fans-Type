@@ -1,0 +1,33 @@
+# Full Pinyin on nine keys, each of which has three or four letters. A key is typed as its first letter in upper case:
+# A for ABC, D for DEF, up to W for WXYZ. That leaves the digits to be typed as digits, and lower case for the syllables
+# that the user has picked, so that both can be mixed: "ni'GAM" is "ni" followed by three keys.
+__include: fanstype.schema:/
+schema:
+  schema_id: fanstype_nine
+engine:
+  __include: fanstype.schema:/engine
+  translators: # without the English dictionary: the English keys have all letters
+    - punct_translator
+    - script_translator
+    - table_translator@custom_phrase
+speller:
+  __include: rime_ice.schema:/speller
+  algebra: # without the corrections, as three times as many spellings already fit
+    - erase/^[A-Z].*$/ # the T of T恤 would be taken for a key
+    - erase/^hm$/
+    - erase/^m$/
+    - erase/^n$/
+    - erase/^ng$/
+    - abbrev/^([a-z]).+$/$1/
+    - abbrev/^([zcs]h).+$/$1/
+    - derive/^(.+)$/\U$1/
+    - xlit/BCEFHIKLNOQRSUVXYZ/AADDGGJJMMPPPTTWWW/
+translator:
+  __include: rime_ice.schema:/translator
+  max_sentences: 2
+  prism: fanstype_nine
+  # The comment is the Pinyin of the candidate, which session.cc shows instead of the keys
+  spelling_hints: 100
+  always_show_comments: true
+  comment_format: []
+  preedit_format: []

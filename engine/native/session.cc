@@ -9,10 +9,13 @@
 #include <rime/gear/translator_commons.h>
 #include <rime/service.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <iterator>
+#include <set>
+#include <sstream>
 #include <stdexcept>
 
 namespace {
@@ -65,6 +68,94 @@ void BuildPrism(const std::filesystem::path& shared_build, const std::filesystem
   throw std::runtime_error("cannot write the prism");
 }
 
+constexpr const char* kNineKeys = "fanstype_nine";
+constexpr int kBackSpace = 0xff08;
+constexpr int kLikely = 30;  // candidates, to look at their Pinyin
+constexpr size_t kMostReadings = 24;
+
+bool IsKey(char c) { return c >= 'A' && c <= 'Z'; }
+
+// The keys for some letters, as data/fanstype_nine.schema.yaml has them
+std::string KeysFor(std::string letters) {
+  for (char& c : letters) {
+    if (c >= 'a' && c <= 'z') c = "AAADDDGGGJJJMMMPPPPTTTWWWW"[c - 'a'];
+  }
+  return letters;
+}
+
+std::map<std::string, std::vector<std::string>> SyllablesByKeys(const std::filesystem::path& shared_build) {
+  rime::Table table(rime::path(shared_build / "rime_ice.table.bin"));
+  rime::Syllabary syllabary;
+  std::map<std::string, std::vector<std::string>> all;
+  if (!table.Load() || !table.GetSyllabary(&syllabary)) return all;
+  std::set<std::string> parts(syllabary.begin(), syllabary.end());
+  for (const auto& syllable : syllabary) {
+    if (IsKey(syllable[0])) {  // the T of T恤
+      parts.erase(syllable);
+      continue;
+    }
+    parts.insert(syllable.substr(0, 1));
+    if (syllable.size() > 1 && syllable[1] == 'h') parts.insert(syllable.substr(0, 2));
+  }
+  for (const auto& part : parts) all[KeysFor(part)].push_back(part);
+  return all;
+}
+
+rime::Context* ContextOf(RimeSessionId id) {
+  auto session = rime::Service::instance().GetSession(id);
+  return session ? session->context() : nullptr;
+}
+
+// The phrase behind a candidate, unless that is one from custom_phrase.txt, which has no Pinyin
+rime::an<rime::Phrase> PinyinPhrase(const rime::an<rime::Candidate>& candidate) {
+  auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
+  return phrase && phrase->type() != "user_table" ? phrase : nullptr;
+}
+
+std::vector<std::string> SplitAtDelimiters(const std::string& text) {
+  std::vector<std::string> parts(1);
+  for (char c : text) {
+    if (c != ' ' && c != '\'') {
+      parts.back() += c;
+    } else if (!parts.back().empty()) {
+      parts.emplace_back();
+    }
+  }
+  if (parts.back().empty()) parts.pop_back();
+  return parts;
+}
+
+// What was typed for a phrase, such as "MG GA", with the letters of its Pinyin, "ni hao", for the keys: "ni ha".
+std::string SpellOut(const std::string& typed, const std::string& pinyin) {
+  std::istringstream syllables(pinyin);
+  std::string out, syllable;
+  for (size_t start = 0; start < typed.size();) {
+    const size_t end = std::min(typed.find_first_of(" '", start), typed.size());
+    if (end == start) {
+      out += typed[start++];
+      continue;
+    }
+    const auto keys = typed.substr(start, end - start);
+    start = end;
+    if (!(syllables >> syllable) || !IsKey(keys[0])) {
+      out += keys;  // letters already, as the user has picked them
+    } else {
+      // Fewer keys than letters when it is not complete, or abbreviated
+      out += KeysFor(syllable).compare(0, keys.size(), keys) == 0 ? syllable.substr(0, keys.size()) : syllable;
+    }
+  }
+  return out;
+}
+
+// Where the first key is in the part of the input that is still open, or npos
+size_t OpenKey(rime::Context* context) {
+  if (!context || context->composition().empty()) return std::string::npos;
+  const auto& input = context->input();
+  const auto start = input.begin() + std::min(context->composition().back().start, input.size());
+  const auto key = std::find_if(start, input.end(), IsKey);
+  return key == input.end() ? std::string::npos : key - input.begin();
+}
+
 void Append(std::string* out, const char* text) {
   if (text) *out += text;
   *out += '\0';
@@ -101,6 +192,9 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   RimeSessionId id = api->create_session();
   if (!id || !api->select_schema(id, schema)) return nullptr;
   Session* session = new Session(api, id);
+  if (std::string(schema) == kNineKeys) {
+    session->syllables_ = SyllablesByKeys(std::filesystem::path(shared_dir) / "build");
+  }
   // A session without its dictionary still exists, but offers nothing except for the user's own phrases: this is longer
   // than any of their shortcuts
   for (char key : std::string("nihaonihaonihao")) session->Process(key);
@@ -116,14 +210,30 @@ Session::~Session() {
   api_->finalize();
 }
 
-bool Session::Process(int key) { return api_->process_key(id_, key, 0); }
+bool Session::Process(int key) {
+  std::string before_pick;
+  before_pick.swap(before_pick_);
+  rime::Context* context = key == kBackSpace && !syllables_.empty() ? ContextOf(id_) : nullptr;
+  if (context && !before_pick.empty()) {
+    context->set_input(before_pick);
+    return true;
+  }
+  // The delimiter behind a picked syllable goes together with its last letter
+  if (context && !context->input().empty() && context->input().back() == '\'' && !context->composition().empty() &&
+      context->composition().back().status < rime::Segment::kSelected) {
+    api_->process_key(id_, key, 0);
+  }
+  return api_->process_key(id_, key, 0);
+}
 
-void Session::Select(int index) { api_->select_candidate(id_, index); }
+void Session::Select(int index) {
+  before_pick_.clear();
+  api_->select_candidate(id_, index);
+}
 
 bool Session::IsLearned(int index) {
   // The API does not tell where a candidate comes from
-  auto session = rime::Service::instance().GetSession(id_);
-  rime::Context* context = session ? session->context() : nullptr;
+  rime::Context* context = ContextOf(id_);
   if (!context || context->composition().empty()) return false;
   auto candidate = context->composition().back().GetCandidateAt(index);
   auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
@@ -135,15 +245,83 @@ bool Session::IsLearned(int index) {
 
 void Session::Forget(int index) { api_->delete_candidate(id_, index); }
 
+std::vector<std::string> Session::Readings() {
+  std::vector<std::string> readings;
+  rime::Context* context = syllables_.empty() ? nullptr : ContextOf(id_);
+  const size_t at = OpenKey(context);
+  if (at == std::string::npos) return readings;
+  const auto& input = context->input();
+  size_t length = 0;
+  while (at + length < input.size() && IsKey(input[at + length])) length++;
+  const auto keys = input.substr(at, length);
+  auto add = [&](const std::string& reading) {
+    if (readings.size() < kMostReadings && std::find(readings.begin(), readings.end(), reading) == readings.end()) {
+      readings.push_back(reading);
+    }
+  };
+  auto& segment = context->composition().back();
+  const size_t picked = SplitAtDelimiters(input.substr(segment.start, at - segment.start)).size();
+  for (int i = 0; i < kLikely; i++) {
+    const auto candidate = segment.GetCandidateAt(i);
+    if (!candidate) break;
+    const auto phrase = PinyinPhrase(candidate);
+    if (!phrase) continue;
+    const auto parts = SplitAtDelimiters(SpellOut(phrase->preedit(), phrase->comment()));
+    if (picked >= parts.size()) continue;
+    const auto& reading = parts[picked];
+    if (keys.compare(0, reading.size(), KeysFor(reading)) == 0) add(reading);
+  }
+  for (size_t count = keys.size(); count > 0; count--) {
+    const auto found = syllables_.find(keys.substr(0, count));
+    if (found == syllables_.end()) continue;
+    for (const auto& syllable : found->second) add(syllable);
+  }
+  return readings;
+}
+
+void Session::PickReading(int index) {
+  const auto readings = Readings();
+  if (index < 0 || static_cast<size_t>(index) >= readings.size()) return;
+  rime::Context* context = ContextOf(id_);
+  auto input = context->input();
+  const auto& reading = readings[index];
+  const size_t at = OpenKey(context), end = at + reading.size();
+  const bool has_delimiter = end < input.size() && input[end] == '\'';
+  before_pick_ = input;
+  context->set_input(input.replace(at, reading.size(), has_delimiter ? reading : reading + "'"));
+}
+
+// The first candidate says how the keys read, and librime shows what that candidate has for them
+void Session::ShowPinyin() {
+  rime::Context* context = ContextOf(id_);
+  if (!context || context->composition().empty()) return;
+  auto& segment = context->composition().back();
+  const auto first = segment.GetCandidateAt(0);
+  const auto shown = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(first));
+  if (!shown) return;
+  for (int i = 0; i < kLikely; i++) {
+    const auto candidate = segment.GetCandidateAt(i);
+    if (!candidate) return;
+    const auto phrase = PinyinPhrase(candidate);
+    if (!phrase || phrase->end() != first->end()) continue;
+    shown->set_preedit(SpellOut(phrase->preedit(), phrase->comment()));
+    return;
+  }
+}
+
 void Session::Commit() { api_->commit_composition(id_); }
 
-void Session::Clear() { api_->clear_composition(id_); }
+void Session::Clear() {
+  before_pick_.clear();
+  api_->clear_composition(id_);
+}
 
 void Session::SetPrivate(bool is_private) { api_->set_option(id_, "private_mode", is_private); }
 
 void Session::Flush() { Process(kNoKey); }
 
 std::string Session::Output(int count) {
+  if (!syllables_.empty()) ShowPinyin();
   std::string out;
   RIME_STRUCT(RimeCommit, commit);
   if (api_->get_commit(id_, &commit)) {
@@ -160,6 +338,12 @@ std::string Session::Output(int count) {
     Append(&out, nullptr);
   }
   return out + Candidates(0, count);
+}
+
+std::string Session::ReadingList() {
+  std::string out;
+  for (const auto& reading : Readings()) Append(&out, reading.c_str());
+  return out;
 }
 
 std::string Session::Candidates(int from, int count) {

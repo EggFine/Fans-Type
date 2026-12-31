@@ -34,6 +34,7 @@ jboolean Process(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)-
 void Select(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Select(index); }
 jboolean IsLearned(JNIEnv*, jclass, jlong handle, jint index) { return From(handle)->IsLearned(index); }
 void Forget(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Forget(index); }
+void PickReading(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->PickReading(index); }
 void Commit(JNIEnv*, jclass, jlong handle) { From(handle)->Commit(); }
 void Clear(JNIEnv*, jclass, jlong handle) { From(handle)->Clear(); }
 void Close(JNIEnv*, jclass, jlong handle) { delete From(handle); }
@@ -44,6 +45,8 @@ jbyteArray Candidates(JNIEnv* env, jclass, jlong handle, jint from, jint count) 
   return Bytes(env, From(handle)->Candidates(from, count));
 }
 
+jbyteArray Readings(JNIEnv* env, jclass, jlong handle) { return Bytes(env, From(handle)->ReadingList()); }
+
 const JNINativeMethod kMethods[] = {
     {"open", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)J", reinterpret_cast<void*>(Open)},
     {"close", "(J)V", reinterpret_cast<void*>(Close)},
@@ -51,6 +54,8 @@ const JNINativeMethod kMethods[] = {
     {"select", "(JI)V", reinterpret_cast<void*>(Select)},
     {"isLearned", "(JI)Z", reinterpret_cast<void*>(IsLearned)},
     {"forget", "(JI)V", reinterpret_cast<void*>(Forget)},
+    {"readings", "(J)[B", reinterpret_cast<void*>(Readings)},
+    {"pickReading", "(JI)V", reinterpret_cast<void*>(PickReading)},
     {"commit", "(J)V", reinterpret_cast<void*>(Commit)},
     {"clear", "(J)V", reinterpret_cast<void*>(Clear)},
     {"setPrivate", "(JZ)V", reinterpret_cast<void*>(SetPrivate)},

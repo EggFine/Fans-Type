@@ -2,6 +2,7 @@ patch:
   schema_list:
     - schema: fanstype
     # Spelling.kt has the same names
+    - schema: fanstype_nine
     - schema: fanstype_flypy
     - schema: fanstype_ziranma
     - schema: fanstype_mspy

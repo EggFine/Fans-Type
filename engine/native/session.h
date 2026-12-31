@@ -2,7 +2,9 @@
 
 #include <rime_api.h>
 
+#include <map>
 #include <string>
+#include <vector>
 
 // One Pinyin session. Free of Android code, so that session_test.cc can run it on the computer that builds it.
 // Not thread-safe: the caller stays on one thread at a time.
@@ -18,13 +20,18 @@ class Session {
   Session(const Session&) = delete;
   Session& operator=(const Session&) = delete;
 
-  // key is an X11 key code. Returns whether the engine used it.
+  // key is an X11 key code. Returns whether the engine used it. With the schema for nine keys, which are the letters
+  // A D G J M P T W, the text being composed is shown in Pinyin.
   bool Process(int key);
   // Picks a candidate counted from the first one, whatever page librime thinks it shows.
   void Select(int index);
   // Whether the candidate comes from what was learned, and forgetting that. The word stays when the dictionary has it.
   bool IsLearned(int index);
   void Forget(int index);
+  // What the next keys may spell, on nine keys only. The likely ones come first, then those for more keys.
+  std::vector<std::string> Readings();
+  // Settles for one of them. A Backspace right after it takes that back.
+  void PickReading(int index);
   // Commits the best candidate for what is being composed.
   void Commit();
   void Clear();
@@ -37,9 +44,14 @@ class Session {
   // Each is followed by a zero byte.
   std::string Output(int count);
   std::string Candidates(int from, int count);
+  std::string ReadingList();
 
  private:
   Session(RimeApi* api, RimeSessionId id) : api_(api), id_(id) {}
+  void ShowPinyin();
   RimeApi* api_;
   RimeSessionId id_;
+  // On nine keys: the syllables and their beginnings, by the keys they are typed with. Empty otherwise.
+  std::map<std::string, std::vector<std::string>> syllables_;
+  std::string before_pick_;
 };
