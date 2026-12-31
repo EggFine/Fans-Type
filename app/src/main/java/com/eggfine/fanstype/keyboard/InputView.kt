@@ -88,7 +88,6 @@ class InputView(
         this.candidates = candidates
         forgetBar.hide() // the positions have changed
         bar.show(candidates)
-        keyboard.composing = candidates.isNotEmpty()
         expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
         when {
             candidates.isEmpty() -> collapse()

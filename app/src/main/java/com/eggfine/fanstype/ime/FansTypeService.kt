@@ -2,6 +2,7 @@ package com.eggfine.fanstype.ime
 
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -134,7 +135,8 @@ class FansTypeService : InputMethodService(), Editor {
         super.onStartInputView(info, restarting)
         inputView?.keyboard?.enterLabel = enterLabel(info.imeOptions)?.let(::getString)
         // Some apps restart the input while the user is typing: keep Shift, the symbols and the pressed keys then.
-        if (restarting && info.inputType == shownInputType) return
+        // The text may be another, though: some empty the field that way after sending a message.
+        if (restarting && info.inputType == shownInputType) return suggestShift()
         shownInputType = info.inputType
         inputView?.keyboard?.reset(layoutFor(info.inputType))
         suggestShift()
@@ -143,14 +145,24 @@ class FansTypeService : InputMethodService(), Editor {
     /** A capital where the field asks for one, but only in English: Pinyin has none. */
     private fun suggestShift() {
         val inputType = currentInputEditorInfo?.inputType ?: return
-        val on = !controller.chinese && wantsCapitals(inputType) && currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }
+        val on = !controller.usesEngine && wantsCapitals(inputType) && currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }
         inputView?.keyboard?.suggestShift(on)
     }
 
     private fun slideCursor(): ((Int) -> Unit)? {
-        if (controller.composing || selectionStart < 0 || selectionEnd < 0) return null
+        if (controller.composing) return null
         val connection = currentInputConnection ?: return null
-        return CursorSlide(connection, minOf(selectionStart, selectionEnd), maxOf(selectionStart, selectionEnd))::move
+        var start = selectionStart
+        var end = selectionEnd
+        // What was reported may be older than the last key, so ask where that is possible
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            connection.getSurroundingText(1, 1, 0)?.takeIf { it.offset >= 0 }?.let {
+                start = it.offset + it.selectionStart
+                end = it.offset + it.selectionEnd
+            }
+        }
+        if (start < 0 || end < 0) return null
+        return CursorSlide(connection, minOf(start, end), maxOf(start, end))::move
     }
 
     /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
@@ -219,6 +231,7 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun showCandidates(candidates: List<String>) {
         inputView?.showCandidates(candidates)
+        inputView?.keyboard?.composing = controller.composing
     }
 
     /** A key event rather than deleteSurroundingText: it also removes a selection and never splits an emoji. */

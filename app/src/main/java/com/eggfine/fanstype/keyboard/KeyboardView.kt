@@ -55,6 +55,9 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     }
 
     private var layout = KeyboardLayout.Letters
+
+    /** The pad of a field that takes only digits. From the letters, the way to the symbols then leads back to it. */
+    private var pad: KeyboardLayout? = null
     internal var keys = emptyList<PlacedKey>()
         private set
 
@@ -63,6 +66,9 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
 
     /** Whether Shift is on because the text asked for a capital, and not the user. */
     private var suggested = false
+
+    /** Whether the user has turned such a Shift off. It stays off until the text asks anew. */
+    private var declined = false
     private var shiftTappedAt = 0L
 
     /** The space around the keys: a cutout, the navigation bar, or the side that one hand does not reach. */
@@ -85,6 +91,7 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
 
     /** The key shown enlarged above the finger that covers it, for a moment longer than it is pressed. */
     private var enlarged: PlacedKey? = null
+    private var enlargedLabel = "" // as it was when pressed: Shift may be off again
     private val shrink = Runnable {
         enlarged = null
         invalidate()
@@ -158,21 +165,21 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
 
     fun reset(layout: KeyboardLayout) {
         cancelTouches()
-        shift = Shift.OFF
-        suggested = false
+        setShift(Shift.OFF)
+        declined = false
+        pad = layout.takeUnless { it === KeyboardLayout.Letters }
         show(layout)
     }
 
     /** Turns Shift on where the text needs a capital, and off again behind it, unless the user has decided otherwise. */
     fun suggestShift(on: Boolean) {
+        if (!on) declined = false
         when {
-            on && shift == Shift.OFF -> shift = Shift.ONCE
-            !on && suggested && shift == Shift.ONCE -> shift = Shift.OFF
+            on && shift == Shift.OFF && !declined -> setShift(Shift.ONCE)
+            !on && suggested && shift == Shift.ONCE -> setShift(Shift.OFF)
             else -> return
         }
         suggested = on
-        invalidate()
-        accessibility.labelsChanged()
     }
 
     private inline fun relabel(changes: Boolean, change: () -> Unit) {
@@ -255,7 +262,7 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
         val centre = ((key.left + key.right) / 2).coerceIn(half, maxOf(half, width - half))
         val top = key.top - popupHeight
         canvas.drawRoundRect(centre - half, top + gap, centre + half, key.top + gap, radius, radius, popupPaint)
-        drawLabel(canvas, labelOf(key.key), centre, top + gap, key.top + gap, 2 * half, letterSize * ENLARGED)
+        drawLabel(canvas, enlargedLabel, centre, top + gap, key.top + gap, 2 * half, letterSize * ENLARGED)
     }
 
     /** Above the key, so partly outside this view when the key is in the first row: [InputView] does not clip it. */
@@ -361,6 +368,7 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
         if (feedback.enlarges && key.action == KeyAction.TEXT && key.weight <= 1f) {
             removeCallbacks(shrink)
             enlarged = placed
+            enlargedLabel = labelOf(key)
         } else {
             enlarged = null
         }
@@ -426,20 +434,23 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
         popup = null
         enlarged = null
         moveCursor = null
+        shiftTappedAt = 0
         removeCallbacks(shrink)
         removeCallbacks(openPopup)
         removeCallbacks(repeatBackspace)
     }
 
     private fun send(key: Key) {
+        if (key.action != KeyAction.SHIFT) shiftTappedAt = 0 // two taps with a key between them are no double tap
         when (key.action) {
             KeyAction.SHIFT -> {
                 val now = SystemClock.uptimeMillis()
                 val isDoubleTap = now - shiftTappedAt < ViewConfiguration.getDoubleTapTimeout()
                 shiftTappedAt = if (isDoubleTap) 0 else now
+                declined = suggested && !isDoubleTap
                 setShift(if (isDoubleTap) Shift.LOCKED else if (shift == Shift.OFF) Shift.ONCE else Shift.OFF)
             }
-            KeyAction.SYMBOLS -> show(KeyboardLayout.Symbols)
+            KeyAction.SYMBOLS -> show(pad?.takeIf { layout === KeyboardLayout.Letters } ?: KeyboardLayout.Symbols)
             KeyAction.LETTERS -> show(KeyboardLayout.Letters)
             else -> {
                 val text = textOf(key)
@@ -451,8 +462,8 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     }
 
     private fun setShift(value: Shift) {
-        shift = value
         suggested = false
+        relabel(shift != value) { shift = value }
     }
 
     private fun iconOf(key: Key) = when (key.action) {
