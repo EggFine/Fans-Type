@@ -25,10 +25,17 @@ interface Editor {
 
     /** The text in front of the cursor, at most so many characters. */
     fun textBefore(length: Int): String
+
+    /** Puts [text] in the place of so many characters in front of the cursor. */
+    fun replaceBefore(length: Int, text: String)
 }
 
 /** What the keyboard offers behind a word or a sum. */
-class Suggester(private val nextWords: NextWords?, private val now: () -> LocalDateTime = LocalDateTime::now) {
+class Suggester(
+    private val nextWords: NextWords?, private val english: English? = null, private val now: () -> LocalDateTime = LocalDateTime::now,
+) {
+    fun completions(word: String) = english?.completions(word).orEmpty()
+
     /** @param text what was typed last */
     fun after(text: String) = nextWords?.after(text).orEmpty().withDates(datesFor(text, now()))
 }
@@ -67,6 +74,12 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** What was typed last without a break, to look for what follows it. */
     private var lately = ""
 
+    /** The English word in front of the cursor while it is being typed. The [suggestions] are then for the whole of it. */
+    private var word = ""
+
+    /** Whether the space in front of the cursor came with a suggestion. A full stop takes its place. */
+    private var hasOwnSpace = false
+
     /** Whether the field takes no Chinese, whatever the user wants. */
     var bypassEngine = false
         private set
@@ -98,6 +111,8 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** For a text that has changed without the keyboard, or when the user wants to see something else. */
     fun dropSuggestions() {
         lately = ""
+        word = ""
+        hasOwnSpace = false
         suggest(emptyList())
     }
 
@@ -113,9 +128,42 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             apply(output)
             if (output.handled) return suggestAfter(output.commit)
         }
+        if (!chinese && !bypassEngine && typeEnglish(key)) return
         type(key)
         suggestAfter(if (key is EngineKey.Character) key.text else (key as? EngineKey.Symbol)?.text.orEmpty())
     }
+
+    /** Returns whether that was all there is to do. */
+    private fun typeEnglish(key: EngineKey): Boolean {
+        val typed = (key as? EngineKey.Character)?.text
+        val replacesSpace = hasOwnSpace && typed != null && typed in ".,!?;:)"
+        hasOwnSpace = false
+        val old = word
+        word = ""
+        if (replacesSpace && editor.textBefore(1) == " ") {
+            suggest(emptyList())
+            editor.replaceBefore(1, typed!!)
+            return true
+        }
+        val suggester = suggester ?: return false
+        when {
+            typed != null && typed.all(::isInWord) -> {
+                // The cursor may be behind letters that were there before
+                val before = old.ifEmpty { editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord) }
+                editor.commitText(typed)
+                word = before + typed
+            }
+            key == EngineKey.Backspace && old.isNotEmpty() -> {
+                editor.deleteBackward()
+                word = old.dropLast(1)
+            }
+            else -> return false
+        }
+        suggest(if (word.length < LONGEST_WORD) suggester.completions(word) else emptyList())
+        return true
+    }
+
+    private fun isInWord(character: Char) = character in 'a'..'z' || character in 'A'..'Z' || character == '\''
 
     /** Without the engine. */
     private fun type(key: EngineKey) {
@@ -137,6 +185,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             return suggestAfter(output.commit)
         }
         val suggestion = suggestions.getOrNull(index) ?: return
+        if (word.isNotEmpty()) return complete(suggestion)
         editor.commitText(suggestion)
         suggestAfter(suggestion)
     }
@@ -144,6 +193,14 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** Something to type with one tap that has nothing to do with what is in the field, such as a text that was just copied. */
     fun offer(text: String) {
         if (!composing) suggest(listOf(text))
+    }
+
+    /** Writes the word in full, unless the cursor has moved away from it. */
+    private fun complete(suggestion: String) {
+        val isThere = editor.textBefore(word.length) == word
+        if (isThere) editor.replaceBefore(word.length, "$suggestion ")
+        dropSuggestions()
+        hasOwnSpace = isThere
     }
 
     private fun suggestAfter(typed: String) {
@@ -196,5 +253,6 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     private companion object {
         const val LONGEST_CONTEXT = 12
         const val LONGEST_SUM = 100
+        const val LONGEST_WORD = 30
     }
 }

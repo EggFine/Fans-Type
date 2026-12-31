@@ -50,6 +50,7 @@ class FansTypeService : InputMethodService(), Editor {
     private var justCopied: Clip? = null
 
     @Volatile private var nextWords: NextWords? = null
+    @Volatile private var english: English? = null
 
     /** Why there is no Chinese yet, or null when the engine runs. */
     private var engineMessage: Int? = R.string.engine_starting
@@ -91,6 +92,7 @@ class FansTypeService : InputMethodService(), Editor {
                 .getOrNull()
             // Read once. The suggestions can do without, and offer dates and sums
             nextWords = nextWords ?: runCatching { NextWords.load(applicationContext) }.getOrNull()
+            english = english ?: runCatching { English.load(applicationContext) }.getOrNull()
             mainExecutor.execute {
                 if (start != engineStarts) return@execute
                 changeSuggester()
@@ -102,7 +104,7 @@ class FansTypeService : InputMethodService(), Editor {
     }
 
     private fun changeSuggester() {
-        if (preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords) else null
+        if (preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords, english) else null
     }
 
     override fun onDestroy() {
@@ -387,6 +389,14 @@ class FansTypeService : InputMethodService(), Editor {
 
     override fun showSuggestions(suggestions: List<String>) {
         inputView?.showSuggestions(suggestions)
+    }
+
+    override fun replaceBefore(length: Int, text: String) {
+        val connection = currentInputConnection ?: return
+        connection.beginBatchEdit()
+        connection.deleteSurroundingText(length, 0)
+        connection.commitText(text, 1)
+        connection.endBatchEdit()
     }
 
     override fun textBefore(length: Int) = currentInputConnection?.getTextBeforeCursor(length, 0)?.toString().orEmpty()
