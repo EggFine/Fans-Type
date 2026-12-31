@@ -2,14 +2,17 @@ package com.eggfine.fanstype.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Insets
 import android.util.Log
-import android.view.HapticFeedbackConstants
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import com.eggfine.fanstype.R
+import com.eggfine.fanstype.settings.OneHanded
 
 /** Everything the service shows: the candidate bar above the keys, and the panel with all candidates, which covers both. */
 @SuppressLint("ViewConstructor") // Created in code by the service only
@@ -20,11 +23,32 @@ class InputView(
     /** Asked for candidates beyond those shown: from which position on, and how many. */
     onMore: (Int, Int) -> List<String>,
     onBackspace: () -> Unit,
+    /** The user moved the keys to the other side, or back to the full width. */
+    onOneHanded: (OneHanded) -> Unit,
+    feedback: Feedback,
 ) : FrameLayout(context) {
-    val keyboard = KeyboardView(context)
-    private val bar = CandidateBar(context, onSelect, onMore)
-    private val panel = CandidatePanel(context, onSelect, onMore, onBackspace, onCollapse = ::collapse)
-    private val expand = panelButton(context, R.drawable.ic_expand, R.string.show_all_candidates) { showPanel() }
+    val keyboard = KeyboardView(context, feedback)
+
+    /** Keeps the keys near one thumb. Only upright: sideways, a phone takes two hands. */
+    var oneHanded = OneHanded.OFF
+        set(value) {
+            field = value
+            applyInsets()
+        }
+
+    private val bar = CandidateBar(context, onSelect, onMore, feedback)
+    private val panel = CandidatePanel(context, onSelect, onMore, onBackspace, onCollapse = ::collapse, feedback)
+    private val expand =
+        panelButton(context, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
+
+    /** Beside the keys while they are at one side. */
+    private val strip = LinearLayout(context)
+    private val otherSide = panelButton(context, R.drawable.ic_other_side, R.string.other_side, feedback) {
+        onOneHanded(if (oneHanded == OneHanded.LEFT) OneHanded.RIGHT else OneHanded.LEFT)
+    }
+    private val bothHands =
+        panelButton(context, R.drawable.ic_full_width, R.string.full_width, feedback) { onOneHanded(OneHanded.OFF) }
+    private var systemInsets = Insets.NONE
     private val barRow = LinearLayout(context)
     private val main = LinearLayout(context)
     private var candidates = emptyList<String>()
@@ -40,6 +64,12 @@ class InputView(
         main.addView(keyboard, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         addView(main, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(panel)
+        strip.orientation = LinearLayout.VERTICAL
+        strip.gravity = Gravity.CENTER
+        strip.isClickable = true // or the nearest key would take the touch
+        strip.addView(otherSide, barHeight, barHeight)
+        strip.addView(bothHands, barHeight, barHeight)
+        addView(strip)
         collapse()
         showCandidates(emptyList())
     }
@@ -62,10 +92,12 @@ class InputView(
     private fun showPanel() {
         panel.show(candidates)
         panel.visibility = VISIBLE
+        main.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS // it is covered
     }
 
     fun collapse() {
         panel.visibility = GONE
+        main.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     /** The panel takes the size of what it covers. */
@@ -76,28 +108,65 @@ class InputView(
             MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY),
         )
+        strip.measure(
+            MeasureSpec.makeMeasureSpec(stripWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(measuredHeight - systemInsets.bottom, MeasureSpec.EXACTLY),
+        )
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (expand.visibility == VISIBLE) expand.logAsKey("EXPAND")
+        if (strip.visibility == VISIBLE) bothHands.logAsKey("FULL_WIDTH")
     }
 
+    /**
+     * Apps targeting Android 15 and later draw behind the navigation bar, so the keys have to stay above it, and beside
+     * a cutout in landscape.
+     */
     override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
-        // Beside a cutout in landscape, like the keys, which take care of themselves
-        val bars = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        barRow.setPadding(bars.left, 0, bars.right, 0)
-        panel.setPadding(bars.left, 0, bars.right, bars.bottom)
+        systemInsets = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        applyInsets()
         return windowInsets
+    }
+
+    /** The window may have handed out its insets before this view was created, for example after a rotation. */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestApplyInsets()
+    }
+
+    private val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    private val stripWidth = if (isUpright) (resources.displayMetrics.widthPixels * STRIP_SHARE).toInt() else 0
+
+    @SuppressLint("RtlHardcoded") // the left hand is on the left in every language
+    private fun applyInsets() {
+        val side = if (isUpright) oneHanded else OneHanded.OFF
+        val left = systemInsets.left + if (side == OneHanded.RIGHT) stripWidth else 0
+        val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
+        barRow.setPadding(left, 0, right, 0)
+        panel.setPadding(left, 0, right, systemInsets.bottom)
+        keyboard.insets = Insets.of(left, 0, right, systemInsets.bottom)
+        strip.visibility = if (side == OneHanded.OFF) GONE else VISIBLE
+        val gravity = if (side == OneHanded.RIGHT) Gravity.LEFT else Gravity.RIGHT
+        strip.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, gravity)
+        otherSide.rotation = if (side == OneHanded.RIGHT) 0f else 180f
+    }
+
+    private companion object {
+        /** The part of the width that the keys leave free for one hand. */
+        const val STRIP_SHARE = 0.18f
     }
 }
 
-internal fun panelButton(context: Context, icon: Int, description: Int, onClick: () -> Unit) = ImageButton(context).apply {
+internal fun panelButton(
+    context: Context, icon: Int, description: Int, feedback: Feedback, action: KeyAction = KeyAction.TEXT, onClick: () -> Unit,
+) = ImageButton(context).apply {
     setImageResource(icon)
     contentDescription = context.getString(description)
     background = context.selectableBackground()
     setOnClickListener {
-        it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        feedback.press(it, action)
         onClick()
     }
 }

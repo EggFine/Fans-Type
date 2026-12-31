@@ -109,7 +109,7 @@ clear_field
 # All candidates: one far beyond the row above the keys, and the keys are back once it is chosen
 letters shi; sleep 1; press EXPAND
 wait_for "the panel with all candidates" key_known PANEL 20
-shot panel
+sleep 1; shot panel
 press PANEL 20; sleep 1
 chosen=$(field_text)
 [ -n "$chosen" ] && [ "$chosen" != shi ] || fail "nothing was chosen in the panel (reads '$chosen')"
@@ -135,13 +135,60 @@ turn_on_fuzzy() {
 }
 wait_for "the switch for fuzzy sounds" turn_on_fuzzy
 shot fuzzy
-swipe_page 400 1100; swipe_page 400 1100
-wait_for "the keyboard after the settings" open_keyboard
+back_to_field() { swipe_page 400 1100; find_field && open_keyboard; }
+wait_for "the keyboard after the settings" back_to_field
 # The engine starts again when the switch changes; until then letters are typed as they are
 fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
 wait_for "zongguo to become 中国" fuzzy_works
 echo "ok after ${SECONDS}s: fuzzy sounds"
 clear_field
+
+# One-handed: the keys move to one side, and the button beside them brings the full width back
+key_x() { key_at TEXT p | cut -d' ' -f1; }
+keys_at_the_left() { [ "$(key_x)" -lt "$1" ]; }
+turn_on_left() {
+  node 'resource-id="com.eggfine.fanstype:id/one_handed_left"' | grep -q 'checked="true"' && return
+  find_field 'resource-id="com.eggfine.fanstype:id/one_handed_left"' || { swipe_page 900 600; return 1; }
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
+  node 'resource-id="com.eggfine.fanstype:id/one_handed_left"' | grep -q 'checked="true"'
+}
+full=$(key_x)
+adb shell input keyevent 4; sleep 1
+wait_for "the switch for one hand" turn_on_left
+wait_for "the keyboard for one hand" back_to_field
+wait_for "the keys to move to the left" keys_at_the_left $((full - 40))
+letters nihao; sleep 1; shot onehanded; press CANDIDATE 0
+expect "你好"
+press FULL_WIDTH
+wait_for "the keys to use the full width" eval '[ "$(key_x)" = "$full" ]'
+clear_field
+
+# Sideways the keys are lower, and everything still works
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 3
+wait_for "the keyboard sideways" open_keyboard
+wait_for "the keys to spread over the longer side" eval '[ "$(key_x)" -gt $((full + 200)) ]'
+letters nihao; sleep 1; shot landscape; press CANDIDATE 0
+expect "你好"
+clear_field
+adb shell settings put system user_rotation 0
+sleep 3
+wait_for "the keyboard upright again" open_keyboard
+wait_for "the keys to fit the shorter side" eval '[ "$(key_x)" = "$full" ]'
+
+# What a screen reader finds: every key as a button with a name
+keys_have_names() {
+  local windows name
+  adb shell rm -f /sdcard/windows.xml
+  adb shell uiautomator dump --windows /sdcard/windows.xml > /dev/null 2>&1 || return 1
+  windows=$(adb shell cat /sdcard/windows.xml)
+  for name in q Space Backspace Enter "Switch between Chinese and English"; do
+    grep -q "content-desc=\"$name\"" <<< "$windows" || { echo "no key '$name' yet" >&2; return 1; }
+  done
+}
+wait_for "keys with names for a screen reader" keys_have_names
+echo "ok after ${SECONDS}s: keys have names"
 
 # A chosen word moves to the front and is remembered by a new process
 letters shishi; sleep 1; press CANDIDATE 3; sleep 1

@@ -5,11 +5,10 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Insets
 import android.graphics.Paint
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.WindowInsets
+import android.view.accessibility.AccessibilityNodeProvider
 import com.eggfine.fanstype.R
 import kotlin.math.roundToInt
 
@@ -18,7 +17,7 @@ import kotlin.math.roundToInt
  * view there is only one place that decides which finger pressed what.
  */
 @SuppressLint("ViewConstructor") // Created in code by the service only
-class KeyboardView(context: Context) : View(context) {
+class KeyboardView(context: Context, private val feedback: Feedback) : View(context) {
     /** Receives the key and the text it stands for, with Shift applied. */
     var onKey: (Key, String) -> Unit = { _, _ -> }
 
@@ -28,8 +27,10 @@ class KeyboardView(context: Context) : View(context) {
     /** Whether the keys type Chinese. Changes what they show; the engine does the rest. */
     var chinese = false
         set(value) {
-            if (field != value) invalidate()
+            if (field == value) return
             field = value
+            invalidate()
+            accessibility.labelsChanged()
         }
 
     private enum class Shift { OFF, ONCE, LOCKED }
@@ -43,9 +44,22 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private var layout = KeyboardLayout.Letters
-    private var keys = emptyList<PlacedKey>()
+    internal var keys = emptyList<PlacedKey>()
+        private set
+
+    /** What a screen reader knows the first of [keys] by. Never the same for two layouts, as it remembers the keys. */
+    internal val firstKeyId get() = if (layout === KeyboardLayout.Symbols) 100 else 0
     private var shift = Shift.OFF
-    private var insets = Insets.NONE
+
+    /** The space around the keys: a cutout, the navigation bar, or the side that one hand does not reach. */
+    var insets: Insets = Insets.NONE
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
+    private val accessibility = KeyAccessibility(this)
 
     /** Fingers on the keyboard that have not typed yet, by pointer id. */
     private val pressed = LinkedHashMap<Int, PlacedKey>()
@@ -98,7 +112,7 @@ class KeyboardView(context: Context) : View(context) {
                 logAsKey("HELD $i", (holdingX + i * it.direction * popupCellWidth).toInt(), ((key.top + key.bottom) / 2).toInt())
             }
         }
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        feedback.hold(this)
         invalidate()
     }
 
@@ -117,6 +131,7 @@ class KeyboardView(context: Context) : View(context) {
         layout = newLayout
         placeKeys()
         invalidate()
+        accessibility.keysChanged()
     }
 
     private fun placeKeys() {
@@ -139,23 +154,6 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = placeKeys()
-
-    /** Apps targeting Android 15 and later draw behind the navigation bar, so the keys have to stay above it. */
-    override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
-        val bars = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        if (bars != insets) {
-            insets = bars
-            requestLayout()
-            invalidate()
-        }
-        return windowInsets
-    }
-
-    /** The window may have handed out its insets before this view was created, for example after a rotation. */
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        requestApplyInsets()
-    }
 
     override fun onDraw(canvas: Canvas) {
         for (placed in keys) {
@@ -204,9 +202,46 @@ class KeyboardView(context: Context) : View(context) {
         }
     }
 
-    private fun heldOf(key: Key) = if (chinese) key.heldInChinese else key.held
+    internal fun heldOf(key: Key) = if (chinese) key.heldInChinese else key.held
 
-    @SuppressLint("ClickableViewAccessibility") // TalkBack needs a virtual view per key: on the roadmap
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = accessibility
+
+    override fun dispatchHoverEvent(event: MotionEvent) = accessibility.hover(event) || super.dispatchHoverEvent(event)
+
+    /** What a screen reader says for a key. Punctuation speaks for itself. */
+    internal fun describe(key: Key): String = when (key.action) {
+        KeyAction.TEXT -> labelOf(key)
+        KeyAction.SPACE -> context.getString(R.string.space)
+        KeyAction.BACKSPACE -> context.getString(R.string.backspace)
+        KeyAction.ENTER -> context.getString(R.string.enter)
+        KeyAction.SHIFT -> context.getString(R.string.shift)
+        KeyAction.SYMBOLS -> context.getString(R.string.symbols)
+        KeyAction.LETTERS -> context.getString(R.string.letters)
+        KeyAction.SWITCH_IME -> context.getString(R.string.switch_keyboard)
+        KeyAction.SWITCH_LANGUAGE -> context.getString(R.string.switch_language)
+    }
+
+    /** What a screen reader says after the key while it is in effect, and again when that changes. */
+    internal fun describeState(key: Key): String? = when (key.action) {
+        KeyAction.SHIFT -> context.getString(
+            when (shift) {
+                Shift.OFF -> R.string.shift_off
+                Shift.ONCE -> R.string.shift_on
+                Shift.LOCKED -> R.string.shift_locked
+            },
+        )
+        KeyAction.SWITCH_LANGUAGE -> context.getString(if (chinese) R.string.chinese else R.string.english)
+        else -> null
+    }
+
+    /** Presses a key for someone who does not touch it, such as a screen reader. */
+    internal fun type(key: Key) {
+        feedback.press(this, key.action)
+        send(key)
+        invalidate()
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // KeyAccessibility clicks the keys
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val index = event.actionIndex
         when (event.actionMasked) {
@@ -231,7 +266,7 @@ class KeyboardView(context: Context) : View(context) {
         val key = keys.keyAt(x, y) ?: return
         pressed[pointer] = key
         hold(pointer, x)
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        feedback.press(this, key.key.action)
         if (key.key.action == KeyAction.BACKSPACE) {
             send(key.key)
             postDelayed(repeatBackspace, REPEAT_DELAY_MS)
