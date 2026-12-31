@@ -1,6 +1,6 @@
 # Fan's Type
 
-Android 中文输入法。目前能做的：全拼输入、整句转换、候选栏和全部候选面板、中英文切换、长按出符号、模糊音、单手模式、数字键盘，按住空格滑动可移动光标；选过的词会排到前面。
+Android 中文输入法。目前能做的：全拼输入、整句转换、候选栏和全部候选面板、中英文切换、长按出符号、模糊音、单手模式、数字键盘，按住空格滑动可移动光标；选过的词会排到前面，长按候选词可以忘掉。
 
 GitHub 仓库名不能带撇号，所以仓库叫 `Fans-Type`；应用显示名是 Fan's Type，包名是 `com.eggfine.fanstype`。
 
@@ -26,7 +26,7 @@ app/      应用：输入法服务、键盘、设置页
   ime/       FansTypeService 接系统，InputController 连接引擎和输入框（不含 Android 代码，可单测），
              Field 按输入框类型决定用哪种键盘、回车写什么，CursorSlide 滑动空格时移动光标
   keyboard/  KeyboardLayout 排布、长按符号和触点判断，KeyboardView 绘制和触摸，
-             CandidateBar 候选栏，CandidatePanel 全部候选，InputView 把它们拼在一起并处理单手模式，
+             CandidateBar 候选栏，CandidatePanel 全部候选，ForgetBar 询问是否忘掉选过的词，InputView 把它们拼在一起并处理单手模式，
              KeyAccessibility 让读屏软件认得每个键，Feedback 震动和声音
   settings/  启用引导和各项开关，Preferences 保存选择
 engine/   输入引擎：接口、librime 的 Kotlin 封装

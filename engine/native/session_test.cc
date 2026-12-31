@@ -63,6 +63,12 @@ int main(int, char* argv[]) {
   Expect("decimal point", Split(session->Output(1)).at(0), ".");
   session->Clear();
 
+  auto offers = [&](const std::string& keys, const std::string& word) {
+    auto out = Type(*session, keys);
+    session->Clear();
+    return std::find(out.begin() + 2, out.end(), word) != out.end() ? "offered" : "missing";
+  };
+
   // Learning: something that is not the first choice moves up once chosen, and is still there after a restart
   auto before = Type(*session, "shishi");
   session->SetPrivate(true);
@@ -79,6 +85,57 @@ int main(int, char* argv[]) {
   session.reset(Session::Open(argv[1], argv[2], 0));
   Expect("learned", Type(*session, "shishi").at(2), before.at(5));
 
+  // Forgetting: back to the old order, also after a restart
+  Expect("the learned word is known as such", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  Expect("the next one is not", session->IsLearned(1) ? "learned" : "not learned", "not learned");
+  session->Forget(0);
+  Expect("the word goes on after forgetting", Split(session->Output(1)).at(1), "shi shi");
+  Expect("forgotten", Split(session->Output(1)).at(2), before.at(2));
+  Expect("still in the dictionary", offers("shishi", before.at(5)), "offered");
+  session->Flush();
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], 0));
+  Expect("forgotten for good", Type(*session, "shishi").at(2), before.at(2));
+  Expect("nothing learned is left", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  // A sentence teaches its words as well
+  Type(*session, "kaihui");
+  Expect("not learned before", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  Type(*session, "jintianwanshangkaihui");
+  session->Select(0);
+  Expect("sentence with a word to learn", Split(session->Output(0)).at(0), "今天晚上开会");
+  session->Flush();
+  Expect("its last word", Type(*session, "kaihui").at(2), "开会");
+  Expect("is learned from it", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  session->Forget(0);
+  Expect("and forgotten", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  // Holding the emoji of a learned word must not forget the word
+  out = Type(*session, "daxiao");
+  const auto word = std::find(out.begin() + 2, out.end(), "大笑") - out.begin() - 2;
+  session->Select(static_cast<int>(word));
+  session->Output(0);
+  session->Flush();
+  out = Type(*session, "daxiao");
+  Expect("a word with an emoji", out.at(2), "大笑");
+  Expect("the word is learned", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  Expect("its emoji is not", session->IsLearned(1) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  // A phrase that the dictionary does not have, put together from its parts
+  Type(*session, "fantaipu");
+  std::string made;
+  for (int part = 0; part < 3 && made.empty(); part++) {
+    session->Select(0);
+    made = Split(session->Output(0)).at(0);
+  }
+  session->Flush();
+  Expect("a new phrase is offered whole", Type(*session, "fantaipu").at(2), made);
+  Expect("because it was learned", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  session->Forget(0);
+  Expect("and can be forgotten", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+
   // Fuzzy sounds: each pair on its own finds the word typed the wrong way round, and nothing else changes
   const std::vector<std::vector<std::string>> fuzzy = {
       {"zongguo", "中国", "sangdian", "商店"},   // z c s = zh ch sh
@@ -88,11 +145,6 @@ int main(int, char* argv[]) {
       {"shanhai", "上海", "tiangtang", "天堂"},  // an = ang
       {"fenzheng", "风筝", "zhengzheng", "真正"},  // en = eng
       {"beijin", "北京", "yingwei", "因为"},     // in = ing
-  };
-  auto offers = [&](const std::string& keys, const std::string& word) {
-    auto out = Type(*session, keys);
-    session->Clear();
-    return std::find(out.begin() + 2, out.end(), word) != out.end() ? "offered" : "missing";
   };
   for (size_t i = 0; i < fuzzy.size(); i++) {
     session.reset();

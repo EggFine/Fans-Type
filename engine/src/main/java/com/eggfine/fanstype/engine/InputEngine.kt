@@ -10,6 +10,12 @@ interface InputEngine {
     /** Picks a candidate by its position in the last [EngineOutput.candidates]. */
     fun selectCandidate(index: Int): EngineOutput
 
+    /** Whether this candidate is there, or this far in front, because it was chosen before. */
+    fun isLearned(index: Int): Boolean
+
+    /** Drops what was learned about a candidate, until it is chosen again. */
+    fun forget(index: Int): EngineOutput
+
     /** Candidates beyond those in the last output, for scrolling. Empty at the end of the list. */
     fun candidates(from: Int, count: Int): List<String>
 
@@ -54,6 +60,10 @@ object DirectEngine : InputEngine {
     override fun process(key: EngineKey) = notHandled
 
     override fun selectCandidate(index: Int) = notHandled
+
+    override fun isLearned(index: Int) = false
+
+    override fun forget(index: Int) = notHandled
 
     override fun candidates(from: Int, count: Int) = emptyList<String>()
 

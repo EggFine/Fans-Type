@@ -21,6 +21,8 @@ import kotlin.math.ceil
 class CandidatePanel(
     context: Context,
     private val onSelect: (Int) -> Unit,
+    /** As in [CandidateBar]. */
+    private val onHold: (Int, String) -> Boolean,
     private val onMore: (Int, Int) -> List<String>,
     onBackspace: () -> Unit,
     onCollapse: () -> Unit,
@@ -137,6 +139,7 @@ class CandidatePanel(
                 ellipsize = TextUtils.TruncateAt.END
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, candidateSize)
                 background = context.selectableBackground()
+                isHapticFeedbackEnabled = false // left to Feedback
                 row.addView(this, LayoutParams(0, LayoutParams.MATCH_PARENT))
             }
             val text = candidates[index]
@@ -150,6 +153,7 @@ class CandidatePanel(
                 feedback.press(it)
                 onSelect(index)
             }
+            view.setOnLongClickListener { onHold(index, text) }
         }
     }
 

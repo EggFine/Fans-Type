@@ -14,6 +14,8 @@ import com.eggfine.fanstype.engine.InputEngine
 class CandidateBar(
     context: Context,
     private val onSelect: (Int) -> Unit,
+    /** The user holds a candidate. Returns whether that means something; if not, it is a slow tap. */
+    private val onHold: (Int, String) -> Boolean,
     /** Asked for more candidates when the user scrolls towards the end. */
     private val onMore: (Int, Int) -> List<String>,
     private val feedback: Feedback,
@@ -85,6 +87,8 @@ class CandidateBar(
                 feedback.press(it)
                 onSelect(index)
             }
+            cell.isHapticFeedbackEnabled = false // left to Feedback
+            cell.setOnLongClickListener { onHold(index, cell.text.toString()) }
             // Spoken while typing, so that the user knows what the space bar will choose
             if (index == 0) cell.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
             row.addView(cell, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))

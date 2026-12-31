@@ -39,8 +39,8 @@ find_field() {
   read -r x1 y1 x2 y2 < <(node "$@" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
 }
 # Every layout change logs the centre of each key: "key <ACTION> <label> <x> <y>"
-key_at() { adb logcat -d -s FansType:D | tr -d '\r' | awk -v a="$1" -v l="$2" '{ for (i = 1; i < NF; i++) if ($i == "key" && $(i+1) == a && (l == "" || $(i+2) == l)) p = $(NF-1) " " $NF } END { print p }'; }
-key_known() { [ -n "$(key_at "$1" "$2")" ]; }
+key_at() { adb logcat -d -s FansType:D | tr -d '\r' | awk -v a="$1" -v l="${2:-}" '{ for (i = 1; i < NF; i++) if ($i == "key" && $(i+1) == a && (l == "" || $(i+2) == l)) p = $(NF-1) " " $NF } END { print p }'; }
+key_known() { [ -n "$(key_at "$1" "${2:-}")" ]; }
 press() {
   local at; at=$(key_at "$1" "${2:-}")
   [ -n "$at" ] || fail "no key $1 ${2:-}"
@@ -70,6 +70,7 @@ adb shell setprop log.tag.FansType DEBUG
 adb logcat -c
 # An emulator counts as having a hardware keyboard, which would keep the one on screen hidden
 adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell cmd uimode night no > /dev/null
 # The system needs a moment to notice a newly installed keyboard
 wait_for "the system to accept the keyboard" adb shell ime enable "$ime"
 wait_for "the keyboard to be selected" adb shell ime set "$ime"
@@ -87,7 +88,7 @@ shot() { adb exec-out screencap -p > "$out/$1.png"; }
 # slide <characters>: a finger along the space bar, to the left when negative
 slide() {
   local at x y step start end
-  at=$(key_at SPACE ""); x=${at% *} y=${at#* }
+  at=$(key_at SPACE); x=${at% *} y=${at#* }
   step=$(($(adb shell wm density | grep -o '[0-9]*' | tail -1) * 10 / 160)) # keyboard_slide_step
   if [ "$1" -lt 0 ]; then step=$((-step)); fi
   start=$((x + step * 5 / 4)) end=$((x + step * 5 / 4 + step * ${1#-} + step / 4))
@@ -238,6 +239,18 @@ wait_for "the dictionary after a restart" engine_ready
 press BACKSPACE; press BACKSPACE
 letters shishi; press SPACE
 expect "$chosen"
+clear_field
+
+# Holding a learned word offers to forget it: it is no longer the first choice
+letters shishi; sleep 1
+at=$(key_at CANDIDATE 0)
+# shellcheck disable=SC2086
+adb shell input swipe $at $at 1000
+wait_for "the question whether to forget the word" key_known FORGET
+sleep 1; shot forget
+press FORGET; sleep 1; press SPACE; sleep 1
+[ -n "$(field_text)" ] && [ "$(field_text)" != "$chosen" ] || fail "the word is not forgotten (reads '$(field_text)')"
+echo "ok after ${SECONDS}s: forgotten"
 clear_field
 
 # English

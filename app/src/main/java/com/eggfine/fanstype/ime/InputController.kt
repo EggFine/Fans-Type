@@ -81,6 +81,13 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         if (composing) apply(engine.selectCandidate(index))
     }
 
+    fun isLearned(index: Int) = composing && engine.isLearned(index)
+
+    /** Only after [isLearned]. The word stays in the list when the dictionary has it as well. */
+    fun forgetCandidate(index: Int) {
+        if (isLearned(index)) apply(engine.forget(index))
+    }
+
     fun moreCandidates(from: Int, count: Int) = if (composing) engine.candidates(from, count) else emptyList()
 
     private fun apply(output: EngineOutput) {

@@ -48,6 +48,13 @@ class RimeEngine private constructor(private val handle: Long, private val fuzzy
         return output(handled = true)
     }
 
+    override fun isLearned(index: Int) = RimeNative.isLearned(handle, index)
+
+    override fun forget(index: Int): EngineOutput {
+        RimeNative.forget(handle, index)
+        return output(handled = true)
+    }
+
     override fun candidates(from: Int, count: Int) = parse(RimeNative.candidates(handle, from, count))
 
     override fun reset() {

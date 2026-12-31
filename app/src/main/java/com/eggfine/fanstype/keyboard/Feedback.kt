@@ -11,7 +11,7 @@ class Feedback(context: Context, private val preferences: Preferences) {
     private val audio = context.getSystemService(AudioManager::class.java)
 
     fun press(view: View, action: KeyAction = KeyAction.TEXT) {
-        if (preferences.vibrate) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        vibrate(view, HapticFeedbackConstants.KEYBOARD_TAP)
         if (!preferences.sound) return
         val effect = when (action) {
             KeyAction.BACKSPACE -> AudioManager.FX_KEYPRESS_DELETE
@@ -23,12 +23,17 @@ class Feedback(context: Context, private val preferences: Preferences) {
     }
 
     fun hold(view: View) {
-        if (preferences.vibrate) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        vibrate(view, HapticFeedbackConstants.LONG_PRESS)
     }
 
     /** The cursor went on by a character. */
     fun step(view: View) {
-        if (preferences.vibrate) view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+        vibrate(view, HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+    }
+
+    /** Also for views that must not vibrate by themselves, because Android would do that without asking for the setting here. */
+    private fun vibrate(view: View, effect: Int) {
+        if (preferences.vibrate) view.performHapticFeedback(effect, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
     }
 
     /** Whether to show a pressed key enlarged above the finger. */
