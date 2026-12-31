@@ -111,11 +111,16 @@ internal class SettingsState(private val context: Context, val preferences: Pref
 
     fun takeLearned() {
         val learned = learned ?: return
+        if (isMerging) return // the question stays until the file before this one is done
+        isMerging = true
         dropLearned()
-        work(R.string.learned_not_added, { RimeEngine.importWords(context, learned.words) }) {
+        work(R.string.learned_not_added, { RimeEngine.importWords(context, learned.words) }, onFailure = { isMerging = false }) {
             preferences.addImported(learned.phrases) // the keyboard lets go of its engine before this returns
             // Without a keyboard in use nobody else would open the engine, which takes the words in
-            work(R.string.engine_failed, { RimeEngine.takeImports(context) { preferences.engineChoices } }) { say(R.string.learned_added) }
+            work(R.string.engine_failed, { RimeEngine.takeImports(context) { preferences.engineChoices } }, onFailure = { isMerging = false }) {
+                isMerging = false
+                say(R.string.learned_added)
+            }
         }
     }
 
@@ -130,11 +135,16 @@ internal class SettingsState(private val context: Context, val preferences: Pref
         worker.execute { files.clean(old, preferences.design) }
     }
 
-    private fun <T> work(@StringRes failure: Int, slow: () -> T, onDone: (T) -> Unit) = worker.execute {
+    private fun <T> work(@StringRes failure: Int, slow: () -> T, onFailure: () -> Unit = {}, onDone: (T) -> Unit) = worker.execute {
         // Any app can stand behind the address, with anything in it. What takes too much memory or is nested too deeply
         // counts as unreadable: an error would end the process, and with it the keyboard.
         val result = runCatching(slow)
-        context.mainExecutor.execute { result.fold(onDone) { say(failure) } }
+        context.mainExecutor.execute {
+            result.fold(onDone) {
+                onFailure()
+                say(failure)
+            }
+        }
     }
 
     private fun say(@StringRes message: Int) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -142,6 +152,9 @@ internal class SettingsState(private val context: Context, val preferences: Pref
     private companion object {
         /** Outlives the page: a picture may still be on its way when that is closed. */
         val worker = Executors.newSingleThreadExecutor()
+
+        /** For the main thread. A second import could close the engine that the keyboard has just been given for the first. */
+        var isMerging = false
     }
 }
 
