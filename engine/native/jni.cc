@@ -41,6 +41,7 @@ void Commit(JNIEnv*, jclass, jlong handle) { From(handle)->Commit(); }
 void Clear(JNIEnv*, jclass, jlong handle) { From(handle)->Clear(); }
 void Close(JNIEnv*, jclass, jlong handle) { delete From(handle); }
 void SetPrivate(JNIEnv*, jclass, jlong handle, jboolean on) { From(handle)->SetPrivate(on); }
+void SetTraditional(JNIEnv*, jclass, jlong handle, jboolean on) { From(handle)->SetTraditional(on); }
 void Flush(JNIEnv*, jclass, jlong handle) { From(handle)->Flush(); }
 jbyteArray Words(JNIEnv* env, jclass, jlong handle) {
   try {
@@ -68,6 +69,7 @@ const JNINativeMethod kMethods[] = {
     {"commit", "(J)V", reinterpret_cast<void*>(Commit)},
     {"clear", "(J)V", reinterpret_cast<void*>(Clear)},
     {"setPrivate", "(JZ)V", reinterpret_cast<void*>(SetPrivate)},
+    {"setTraditional", "(JZ)V", reinterpret_cast<void*>(SetTraditional)},
     {"flush", "(J)V", reinterpret_cast<void*>(Flush)},
     {"words", "(J)[B", reinterpret_cast<void*>(Words)},
     {"output", "(JI)[B", reinterpret_cast<void*>(Output)},

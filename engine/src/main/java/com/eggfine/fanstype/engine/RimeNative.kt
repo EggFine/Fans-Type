@@ -17,6 +17,7 @@ internal object RimeNative {
     @JvmStatic external fun commit(handle: Long)
     @JvmStatic external fun clear(handle: Long)
     @JvmStatic external fun setPrivate(handle: Long, isPrivate: Boolean)
+    @JvmStatic external fun setTraditional(handle: Long, isTraditional: Boolean)
     @JvmStatic external fun flush(handle: Long)
 
     /** The one function that may be called while another thread uses the handle. Empty when the words cannot be read. */

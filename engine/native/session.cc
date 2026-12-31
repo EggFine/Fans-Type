@@ -1,5 +1,7 @@
 #include "session.h"
 
+#include "dates.h"
+
 #include <rime/algo/algebra.h>
 #include <rime/algo/dynamics.h>
 #include <rime/candidate.h>
@@ -303,6 +305,7 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   if (!is_set_up) api->setup(&traits);
   is_set_up = true;
   api->initialize(&traits);
+  RegisterDates();
   MergeAll(std::filesystem::path(user_dir) / "import");
   RimeSessionId id = api->create_session();
   if (!id || !api->select_schema(id, schema)) return nullptr;
@@ -371,7 +374,9 @@ bool Session::IsLearned(int index) {
   if (!context || context->composition().empty()) return false;
   auto candidate = context->composition().back().GetCandidateAt(index);
   auto phrase = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(candidate));
-  if (!phrase || phrase->text() != candidate->text()) return false;  // an emoji stands for a word, but is not learned
+  if (!phrase) return false;
+  // An emoji stands for a word, but is not learned. Traditional characters do as well, but have the word as their comment.
+  if (phrase->text() != candidate->text() && candidate->comment() != "〔" + phrase->text() + "〕") return false;
   if (phrase->type() == "user_table") return false;  // a phrase from custom_phrase.txt, which is only read
   // A word learned as a part of a sentence has no count of its own yet. A completion may be from either dictionary.
   return phrase->type() == "user_phrase" || phrase->entry().commit_count > 0;
@@ -520,6 +525,17 @@ void Session::Clear() {
 }
 
 void Session::SetPrivate(bool is_private) { api_->set_option(id_, "private_mode", is_private); }
+
+void Session::SetTraditional(bool is_traditional) {
+  if (is_traditional == static_cast<bool>(api_->get_option(id_, "traditional"))) return;
+  api_->set_option(id_, "traditional", is_traditional);
+  const rime::Context* context = ContextOf(id_);
+  if (!is_traditional || !context || !context->composition().empty()) return;
+  // The first word loads the characters, which takes as long as dozens of keys: better now than while typing
+  Process('n');
+  Candidates(0, 1);
+  Clear();
+}
 
 void Session::Flush() { Process(kNoKey); }
 

@@ -28,6 +28,8 @@ class InputControllerTest {
         var typed = ""
         var learns = true
         var learned = 1
+        private var isTraditional = false
+        private val words get() = if (isTraditional) listOf("妳", "尼") else listOf("你", "尼")
         override fun process(key: EngineKey): EngineOutput {
             when (key) {
                 is EngineKey.Character -> {
@@ -45,7 +47,7 @@ class InputControllerTest {
                 }
             }
             return EngineOutput(
-                handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else listOf("你", "尼"),
+                handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else words,
                 readings = if (key is EngineKey.Letters) listOf("m", "n", "o") else emptyList(),
             )
         }
@@ -64,6 +66,10 @@ class InputControllerTest {
         override fun candidates(from: Int, count: Int) = listOf("你", "尼").drop(from)
         override fun reset() { typed = "" }
         override fun setPrivate(isPrivate: Boolean) { learns = !isPrivate }
+        override fun setTraditional(isTraditional: Boolean): EngineOutput {
+            this.isTraditional = isTraditional
+            return EngineOutput(handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else words)
+        }
         private fun take(index: Int = 0) = if (typed.isEmpty()) "" else "你尼"[index].toString().also { typed = "" }
     }
 
@@ -219,6 +225,23 @@ class InputControllerTest {
         assertEquals(false, engine.learns)
         controller.start(bypassEngine = false)
         assertEquals(true, engine.learns)
+    }
+
+    @Test
+    fun traditionalCharactersComeAtOnceAndStay() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.traditional = true
+        assertEquals("nothing is typed yet", "", editor.composing + editor.candidates.joinToString(""))
+        controller.traditional = false
+        controller.type("ni")
+        controller.traditional = true
+        assertEquals("ni", editor.composing)
+        assertEquals(listOf("妳", "尼"), editor.candidates)
+        controller.engine = FakePinyin() // it starts again after some changes in the settings
+        controller.type("ni")
+        assertEquals(listOf("妳", "尼"), editor.candidates)
+        controller.traditional = false
+        assertEquals(listOf("你", "尼"), editor.candidates)
     }
 
     @Test

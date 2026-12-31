@@ -97,6 +97,11 @@ class RimeEngine private constructor(private val handle: Long, private val choic
 
     override fun setPrivate(isPrivate: Boolean) = RimeNative.setPrivate(handle, isPrivate)
 
+    override fun setTraditional(isTraditional: Boolean): EngineOutput {
+        RimeNative.setTraditional(handle, isTraditional)
+        return output(handled = true)
+    }
+
     private fun finishWord(): EngineOutput {
         RimeNative.commit(handle)
         return output(handled = false)

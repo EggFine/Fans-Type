@@ -55,6 +55,10 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     var chinese = false
         set(value) = relabel(field != value) { field = value }
 
+    /** Whether Chinese comes in traditional characters, which only the key for that shows. */
+    var traditional = false
+        set(value) = relabel(field != value) { field = value }
+
     /** Which sounds the letters stand for, shown below them while they type Chinese. */
     var spelling = Spelling.FULL
         set(value) {
@@ -504,6 +508,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             },
         )
         KeyAction.SWITCH_LANGUAGE -> context.getString(if (chinese) R.string.chinese else R.string.english)
+        KeyAction.TRADITIONAL -> context.getString(if (traditional) R.string.shift_on else R.string.shift_off)
         else -> null
     }
 
@@ -703,6 +708,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         key.action == KeyAction.ENTER -> enterLabel ?: key.label
         key.action == KeyAction.SPACE && moveCursor != null -> "←  →"
         key.action == KeyAction.SWITCH_LANGUAGE -> if (chinese) "中" else "英"
+        key.action == KeyAction.TRADITIONAL -> labelOfTraditional(traditional)
         key.action == KeyAction.SYMBOLS && isVisitingDigits -> context.getString(R.string.back)
         key.action == KeyAction.CLEAR -> context.getString(R.string.key_clear)
         key.action == KeyAction.SEPARATOR && composing -> context.getString(R.string.key_separator)
@@ -774,5 +780,9 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.SETTINGS -> R.string.key_settings
     KeyAction.EMOJI -> R.string.key_emoji
     KeyAction.CLIPBOARD -> R.string.key_clipboard
+    KeyAction.TRADITIONAL -> R.string.traditional
     else -> null
 }
+
+/** Which characters are typed at the moment, as the key between 中 and 英 does it. */
+internal fun labelOfTraditional(isOn: Boolean) = if (isOn) "繁" else "简"

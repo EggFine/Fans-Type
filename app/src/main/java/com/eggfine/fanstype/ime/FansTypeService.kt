@@ -61,12 +61,14 @@ class FansTypeService : InputMethodService(), Editor {
                 Setting.ENGINE -> startEngine()
                 Setting.DESIGN -> redesign()
                 Setting.OTHER -> {
+                    showTraditional()
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
                 }
             }
         }
         clipboard.addPrimaryClipChangedListener(onCopy)
+        showTraditional()
         startEngine()
     }
 
@@ -77,7 +79,8 @@ class FansTypeService : InputMethodService(), Editor {
         showMode()
         val start = ++engineStarts
         engineStarter.execute {
-            val engine = runCatching { RimeEngine.open(applicationContext) { preferences.engineChoices } }
+            // The traditional characters are loaded here as well, as that is slow the first time
+            val engine = runCatching { RimeEngine.open(applicationContext) { preferences.engineChoices }.also { it.setTraditional(preferences.traditional) } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
             mainExecutor.execute {
@@ -118,6 +121,7 @@ class FansTypeService : InputMethodService(), Editor {
             feedback = Feedback(this, preferences, design),
         )
         view.oneHanded = preferences.oneHanded
+        view.traditional = preferences.traditional
         view.keyboard.onKey = ::onKey
         view.keyboard.onSymbol = ::typeSymbol
         view.keyboard.onSlide = ::slideCursor
@@ -145,6 +149,11 @@ class FansTypeService : InputMethodService(), Editor {
         controller.finish()
         setInputView(onCreateInputView())
         if (isInputViewShown) currentInputEditorInfo?.let { onStartInputView(it, false) }
+    }
+
+    private fun showTraditional() {
+        controller.traditional = preferences.traditional
+        inputView?.traditional = preferences.traditional
     }
 
     private fun showMode() {
@@ -265,6 +274,7 @@ class FansTypeService : InputMethodService(), Editor {
                 controller.finish()
                 inputView?.showClips()
             }
+            KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
             KeyAction.SETTINGS -> {

@@ -51,6 +51,14 @@ class InputView(
             applyInsets()
         }
 
+    /** Whether Chinese comes in traditional characters. */
+    var traditional = false
+        set(value) {
+            field = value
+            keyboard.traditional = value
+            tools.traditional = value
+        }
+
     private val bar = CandidateBar(context, look, onSelect, ::askToForget, onMore, feedback)
     private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::showKeys, feedback)
     private val emoji by lazy { EmojiPanel(context, look, { preferences.recentEmoji }, onEmoji, onBackspace, onCollapse = ::showKeys, feedback) }

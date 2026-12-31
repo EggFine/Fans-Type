@@ -25,6 +25,10 @@
     <string name="spelling_abc">智能 ABC 双拼</string>
     <string name="spelling_ziguang">紫光双拼</string>
     <string name="spelling_jiajia">拼音加加双拼</string>
+    <string name="traditional">输出繁体</string>
+    <string name="traditional_summary">照常打拼音就出繁体，自己存的短语不变</string>
+    <string name="dates_hint">打 rq、sj、xq，前几个候选里就有今天的日期、现在的时间和星期几。</string>
+    <string name="parts_hint">不会读的字可以拆开打：先打 u，再打每个部件的拼音，例如 uniuniuniu 找到「犇」。</string>
     <string name="fuzzy">模糊音</string>
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
     <string name="phrases">短语缩写</string>

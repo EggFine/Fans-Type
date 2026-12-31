@@ -26,6 +26,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             finish()
             field = value
             value.setPrivate(isPrivate)
+            value.setTraditional(traditional)
         }
 
     /** Whether the user wants Chinese; otherwise keys are typed as they are. */
@@ -34,6 +35,15 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             // What is being composed was meant as letters, or the user would have chosen a candidate
             if (!value && composing) apply(engine.process(EngineKey.Enter))
             field = value
+        }
+
+    /** Whether Chinese comes in traditional characters. */
+    var traditional = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val output = engine.setTraditional(value)
+            if (composing) apply(output)
         }
 
     /** Whether keys currently go to the engine. */

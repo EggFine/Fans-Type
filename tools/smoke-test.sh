@@ -170,6 +170,17 @@ press CLIP 0
 expect "世界"
 clear_field
 
+# The date of today, in the second of its ways of writing: the first candidate is a word
+letters rq; sleep 1; shot date
+press CANDIDATE 2
+expect "$(adb shell date +%Y-%m-%d | tr -d '\r')"
+clear_field
+
+# A character by its parts
+letters uniuniuniu; press SPACE
+expect "犇"
+clear_field
+
 # Held keys finish the word and offer more symbols than fit on the keys
 letters ni; hold 0 TEXT ,
 hold 0 TEXT q; press TEXT .
@@ -232,6 +243,23 @@ expect "on my way"
 letters nihao; press SPACE
 expect "on my way你好"
 clear_field
+
+# Traditional characters, turned on in the settings and off again
+traditional_is() { find_field 'text="Traditional characters"' || { swipe_page 1000 600; return 1; }; tap_field; sleep 1; }
+adb shell input keyevent 4; sleep 1
+wait_for "the switch for traditional characters" traditional_is
+shot traditional-switch
+wait_for "the keyboard for traditional characters" back_to_field
+letters toufa; sleep 1; shot traditional; press SPACE
+expect "頭髮"
+clear_field
+adb shell input keyevent 4; sleep 1
+wait_for "the switch for traditional characters again" traditional_is
+wait_for "the keyboard for simplified characters" back_to_field
+letters toufa; press SPACE
+expect "头发"
+clear_field
+echo "ok after ${SECONDS}s: traditional characters"
 
 # Another way of spelling, chosen in the settings. The engine starts again for it.
 choose_spelling() { on_screen "text=\"$1\"" || tap_on 'text="Pinyin typing"'; find_field "text=\"$1\"" && tap_on "text=\"$1\""; }

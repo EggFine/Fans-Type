@@ -1,0 +1,16 @@
+{
+  "name": "Simplified to traditional Chinese, as s2t.json of OpenCC, in the forms that are common today: 為 and 裡 instead of 爲 and 裏",
+  "conversion_chain": [
+    {
+      "dict": {
+        "type": "group",
+        "match_policy": "short_circuit",
+        "dicts": [
+          { "type": "ocd2", "file": "STPhrases.ocd2" },
+          { "type": "ocd2", "file": "STCharacters.ocd2" }
+        ]
+      }
+    },
+    { "dict": { "type": "ocd2", "file": "TWVariants.ocd2" } }
+  ]
+}
