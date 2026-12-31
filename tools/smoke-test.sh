@@ -101,6 +101,24 @@ slide() {
   # Events within 20 ms of each other make Android guess where the finger is, which can cost a step
   adb shell "input motionevent DOWN $x $y; sleep 0.2; input motionevent MOVE $start $y; sleep 0.2; input motionevent MOVE $end $y; sleep 0.2; input motionevent UP $end $y"
 }
+# swipe_up <label>: a finger from a key up by most of its height. In one command, or the key would count as held.
+swipe_up() {
+  local at x y row
+  at=$(key_at TEXT "$1"); x=${at% *} y=${at#* }
+  row=$(($(key_at TEXT a | cut -d' ' -f2) - $(key_at TEXT q | cut -d' ' -f2)))
+  adb shell input swipe "$x" "$y" "$x" $((y - row * 3 / 4)) 200
+}
+# swipe_to_clear [screenshot]: a finger from Backspace to the left by the width of two and a half letters. With a
+# screenshot it takes so long that Backspace repeats.
+swipe_to_clear() {
+  local at x y to
+  at=$(key_at BACKSPACE); x=${at% *} y=${at#* }
+  to=$((x - ($(key_at TEXT w | cut -d' ' -f1) - $(key_at TEXT q | cut -d' ' -f1)) * 5 / 2))
+  if [ -z "${1:-}" ]; then adb shell input swipe "$x" "$y" "$to" "$y" 200; return; fi
+  adb shell "input motionevent DOWN $x $y; sleep 0.2; input motionevent MOVE $to $y"
+  sleep 1; shot "$1"
+  adb shell input motionevent UP "$to" "$y"
+}
 # navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
 navigation_bar_is() {
   local width height y keys bar shade raw=$out/screen.raw
@@ -136,6 +154,21 @@ letters ni; sleep 1; adb shell input keyevent 4; sleep 1
 wait_for "the keyboard to come back" open_keyboard
 letters hao; press SPACE
 expect "ni好"
+clear_field
+
+# What may follow a word, one after the other, and what a sum comes to
+letters jintian; press SPACE
+wait_for "what follows a word" key_known NO_SUGGESTIONS
+sleep 1; shot suggestions
+press CANDIDATE 0; sleep 1
+followed=$(field_text)
+[[ $followed = 今天?* ]] || fail "nothing follows 今天 (reads '$followed')"
+clear_field
+press SYMBOLS; wait_for "the signs" key_known TEXT +
+press TEXT 6; press TEXT +; press TEXT 7; press LETTERS; sleep 1
+hold 1 TEXT j; sleep 1
+press CANDIDATE 0
+expect "6+7=13"
 clear_field
 
 # All candidates: one far beyond the row above the keys, and the keys are back once it is chosen
@@ -175,7 +208,8 @@ press SYMBOLS; sleep 1; press SIGNS; sleep 1; press KEYS; press LETTERS; sleep 1
 
 # The cursor and the clipboard without touching the text: the first word goes to the end
 letters nihao; press SPACE; letters shijie; press SPACE
-press TOOL 3
+sleep 1; press NO_SUGGESTIONS # what follows 世界 is in the place of the buttons
+sleep 1; press TOOL 3
 wait_for "the arrows" key_known EDIT CUT
 sleep 1; shot editing
 press EDIT LEFT; press EDIT LEFT; press EDIT SELECT; press EDIT LEFT; press EDIT LEFT; press EDIT CUT
@@ -189,6 +223,7 @@ press TOOL 2; sleep 1; shot clips-off
 press CLIPS_ON; press KEYS; sleep 1
 letters shijie; press SPACE
 adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
+sleep 1; press NO_SUGGESTIONS # the text is on offer above the keys as well
 sleep 1; press TOOL 2
 wait_for "the copied text" key_known CLIP 0
 sleep 1; shot clips
@@ -201,6 +236,24 @@ letters ni; hold 0 TEXT ,
 hold 0 TEXT q; press TEXT .
 hold 1 TEXT k held
 expect "你、1.《"
+clear_field
+
+# Sliding up on a key types the sign in its corner
+letters ni; swipe_up q; swipe_up k
+expect "你1（"
+# Sliding from Backspace to the left clears the text, together with what Backspace has deleted by then, and all of it can come back
+swipe_to_clear clearing
+wait_for "the offer to restore the text" key_known RESTORE
+no_text() { local text; text=$(field_text) && [[ $text != *你* ]]; }
+wait_for "the text to be cleared" no_text
+shot cleared
+press RESTORE
+expect "你1（"
+swipe_to_clear; letters ni; press SPACE
+expect "你"
+# What is being composed goes alone
+letters hao; swipe_to_clear
+expect "你"
 clear_field
 
 # Fuzzy sounds are turned on in the settings and work at once
@@ -382,8 +435,12 @@ press FORGET; sleep 1; press SPACE; sleep 1
 echo "ok after ${SECONDS}s: forgotten"
 clear_field
 
-# English
+# English, with the rest of a word on offer
 press SWITCH_LANGUAGE
+letters keyb; sleep 1; shot english
+press CANDIDATE 0; press TEXT ,
+expect "keyboard,"
+clear_field
 press SHIFT; press TEXT h; press TEXT i; press SPACE; press TEXT x
 expect "Hi x"
 shot letters

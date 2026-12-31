@@ -56,6 +56,7 @@ rime=$out/assets/rime
 mkdir -p "$rime/build" "$rime/opencc"
 cp "$data"/build/{default.yaml,fanstype*.schema.yaml,*.bin} "$rime/build/"
 cp "$data"/opencc/{emoji.json,emoji.txt,others.txt} "$rime/opencc/"
+./next_words.sh src/rime-ice/cn_dicts/base.dict.yaml "$out/assets/next_words.txt"
 mkdir -p "$out/assets/licenses"
 cp src/rime-ice/LICENSE "$out/assets/licenses/rime-ice.txt"
 cp src/librime/LICENSE "$out/assets/licenses/librime.txt"

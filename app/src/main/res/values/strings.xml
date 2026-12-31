@@ -16,6 +16,13 @@
     <string name="forget_question">Forget that “%1$s” was chosen before?</string>
     <string name="forget">Forget</string>
     <string name="keep">Keep</string>
+    <string name="clear_text">Clear</string>
+    <plurals name="cleared">
+        <item quantity="one">Cleared %d character</item>
+        <item quantity="other">Cleared %d characters</item>
+    </plurals>
+    <string name="restore">Restore</string>
+    <string name="close">Close</string>
     <string name="spelling">Pinyin typing</string>
     <string name="spelling_full">Full Pinyin</string>
     <string name="spelling_nine">Nine keys</string>
@@ -28,6 +35,9 @@
     <string name="spelling_jiajia">Double: Jiajia</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="suggestions_summary">The next word in Chinese, the rest of an English one, today\'s date behind 今天, the result behind 12*3=, and what you have just copied</string>
+    <string name="drop_suggestions">Hide the suggestions</string>
     <string name="phrases">Phrase shortcuts</string>
     <string name="phrases_summary">A few letters for a whole address or sentence</string>
     <string name="phrases_intro">In Chinese mode, type the letters and the phrase is the first candidate. Phrases stay on this phone: an exported design does not contain them.</string>
@@ -61,7 +71,7 @@
     <string name="vibrate">Vibrate on key press</string>
     <string name="sound">Sound on key press</string>
     <string name="enlarge">Enlarge the pressed key</string>
-    <string name="slide_hint">Slide along the space bar to move the cursor.</string>
+    <string name="slide_hint">Slide along the space bar to move the cursor, up on a key for the sign in its corner, and from Backspace to the left to clear the text.</string>
     <string name="letters_only">This field takes no Chinese</string>
     <string name="action_go">Go</string>
     <string name="action_search">Search</string>
@@ -188,6 +198,10 @@
     <string name="vibration">Strength</string>
     <string name="volume">Volume</string>
     <string name="as_system">As the system</string>
+    <string name="swipe_up">Slide up on a key for the sign in its corner</string>
+    <string name="swipe_up_hint">Slide up on Q, for example, to type 1. Slide back before you lift the finger to get the letter.</string>
+    <string name="swipe_to_clear">Slide left from Backspace to clear the text</string>
+    <string name="swipe_to_clear_hint">Deletes everything in front of the cursor. Tap Restore right after it to bring that back.</string>
     <string name="hold_delay">Hold a key for</string>
     <string name="slide_step">Slide for each character</string>
     <string name="numbers">Digits</string>

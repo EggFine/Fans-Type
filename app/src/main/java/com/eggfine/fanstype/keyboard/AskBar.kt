@@ -10,9 +10,9 @@ import android.widget.TextView
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 
-/** Covers the candidate bar to ask whether to forget a learned word. */
+/** Covers the candidate bar to ask whether to forget a learned word, or to offer back the text that was cleared. */
 @SuppressLint("ViewConstructor") // Created in code by InputView only
-class ForgetBar(
+class AskBar(
     context: Context,
     look: Look,
     private val feedback: Feedback,
@@ -21,8 +21,11 @@ class ForgetBar(
 ) : LinearLayout(context) {
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
     private val question = label(look.text)
-    private val forget = button(R.string.forget, look.first)
-    private val keep = button(R.string.keep, look.text)
+    private val yes = button(look.first)
+    private val no = button(look.text)
+
+    /** What tools/smoke-test.sh knows the first button by. */
+    private var name = ""
 
     init {
         setBackgroundColor(look.background)
@@ -30,21 +33,38 @@ class ForgetBar(
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         question.ellipsize = TextUtils.TruncateAt.MIDDLE
         addView(question, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(forget, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
-        addView(keep, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        addView(yes, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        addView(no, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         visibility = GONE
     }
 
-    fun ask(word: String, onForget: () -> Unit) {
-        question.text = context.getString(R.string.forget_question, word)
-        forget.onTap {
+    fun askToForget(word: String, onForget: () -> Unit) {
+        ask("FORGET", context.getString(R.string.forget_question, word), R.string.forget, R.string.keep) { if (it) onForget() }
+        feedback.hold(this)
+    }
+
+    /**
+     * @param count how many characters were cleared
+     * @param onAnswer whether the user wants them back
+     */
+    fun offerBack(count: Int, onAnswer: (Boolean) -> Unit) =
+        ask("RESTORE", resources.getQuantityString(R.plurals.cleared, count, count), R.string.restore, R.string.close, onAnswer)
+
+    private fun ask(name: String, text: String, yesText: Int, noText: Int, onAnswer: (Boolean) -> Unit) {
+        this.name = name
+        question.text = text
+        yes.setText(yesText)
+        yes.onTap {
             hide()
-            onForget()
+            onAnswer(true)
         }
-        keep.onTap(::hide)
+        no.setText(noText)
+        no.onTap {
+            hide()
+            onAnswer(false)
+        }
         visibility = VISIBLE
         onCover(true)
-        feedback.hold(this)
     }
 
     fun hide() {
@@ -57,13 +77,10 @@ class ForgetBar(
         isSingleLine = true
         setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.keyboard_label_size))
         setTextColor(color)
-        setPadding(this@ForgetBar.padding, 0, this@ForgetBar.padding, 0)
+        setPadding(this@AskBar.padding, 0, this@AskBar.padding, 0)
     }
 
-    private fun button(text: Int, color: Int) = label(color).apply {
-        setText(text)
-        background = context.selectableBackground()
-    }
+    private fun button(color: Int) = label(color).apply { background = context.selectableBackground() }
 
     private fun TextView.onTap(action: () -> Unit) = setOnClickListener {
         feedback.press(it)
@@ -72,6 +89,6 @@ class ForgetBar(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        if (visibility == VISIBLE) forget.logAsKey("FORGET")
+        if (visibility == VISIBLE) yes.logAsKey(name)
     }
 }

@@ -37,6 +37,21 @@ class Preferences(context: Context) {
         get() = store.getBoolean("enlarge", true)
         set(on) = store.edit().putBoolean("enlarge", on).apply()
 
+    /** Whether to offer the next word, and what a sum comes to. */
+    var suggests: Boolean
+        get() = store.getBoolean("suggest", true)
+        set(on) = store.edit().putBoolean("suggest", on).apply()
+
+    /** Whether sliding up on a key types the sign in its corner. */
+    var swipeUp: Boolean
+        get() = store.getBoolean("swipe_up", true)
+        set(on) = store.edit().putBoolean("swipe_up", on).apply()
+
+    /** Whether sliding from Backspace to the left clears the text. */
+    var swipeToClear: Boolean
+        get() = store.getBoolean("swipe_to_clear", true)
+        set(on) = store.edit().putBoolean("swipe_to_clear", on).apply()
+
     var oneHanded: OneHanded
         get() = store.getString("one_handed", null).let { name -> OneHanded.entries.find { it.name == name } } ?: OneHanded.OFF
         set(side) = store.edit().putString("one_handed", side.name).apply()

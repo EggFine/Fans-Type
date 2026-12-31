@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.ime
 
+import android.app.KeyguardManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
@@ -16,6 +17,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.DirectEngine
 import com.eggfine.fanstype.engine.EngineKey
+import com.eggfine.fanstype.engine.NextWords
 import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.EditAction
@@ -28,6 +30,7 @@ import com.eggfine.fanstype.keyboard.Panel
 import com.eggfine.fanstype.keyboard.PanelListener
 import com.eggfine.fanstype.keyboard.Picks
 import com.eggfine.fanstype.keyboard.isPair
+import com.eggfine.fanstype.settings.Clip
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Page
 import com.eggfine.fanstype.settings.Preferences
@@ -50,6 +53,12 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private var engineStarts = 0
     private var stopObserving = {}
 
+    /** Offered above the keys until the user has done something with it. */
+    private var justCopied: Clip? = null
+
+    @Volatile private var nextWords: NextWords? = null
+    @Volatile private var english: English? = null
+
     /** Why there is no Chinese yet, or null when the engine runs. */
     private var engineMessage: Int? = R.string.engine_starting
 
@@ -60,6 +69,13 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private var selectionStart = -1
     private var selectionEnd = -1
 
+    /** Since Backspace went down, unless a word was being composed then or the field keeps its text secret. */
+    private var clearing: Clearing? = null
+    private var wasComposing = false
+
+    /** What the user has just cleared and can bring back, until they go on with something else. */
+    private var cleared: String? = null
+
     override fun onCreate() {
         super.onCreate()
         preferences = Preferences(this)
@@ -68,6 +84,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 Setting.ENGINE -> startEngine()
                 Setting.DESIGN -> redesign()
                 Setting.OTHER -> {
+                    changeSuggester()
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
                 }
@@ -87,13 +104,22 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             val engine = runCatching { RimeEngine.open(applicationContext) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
+            // Read once. The suggestions can do without, and offer dates and sums
+            nextWords = nextWords ?: runCatching { NextWords.load(applicationContext) }.getOrNull()
+            english = english ?: runCatching { English.load(applicationContext) }.getOrNull()
             mainExecutor.execute {
                 if (start != engineStarts) return@execute
+                changeSuggester(isLoaded = true)
                 engine?.let { controller.engine = it }
                 engineMessage = if (engine == null) R.string.engine_failed else null
                 showMode()
             }
         }
+    }
+
+    /** @param isLoaded whether there are more words to suggest than before */
+    private fun changeSuggester(isLoaded: Boolean = false) {
+        if (isLoaded || preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords, english) else null
     }
 
     override fun onDestroy() {
@@ -113,10 +139,17 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             this,
             look,
             preferences,
-            onSelect = controller::selectCandidate,
+            onSelect = {
+                justCopied = null // it is either this, or not wanted
+                controller.selectCandidate(it)
+            },
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
             onForget = controller::forgetCandidate,
+            onDropSuggestions = {
+                justCopied = null
+                controller.dropSuggestions()
+            },
             onBackspace = { controller.onKey(EngineKey.Backspace) },
             onOneHanded = { preferences.oneHanded = it },
             onPanel = this,
@@ -128,6 +161,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         view.keyboard.onSymbol = ::typeSymbol
         view.keyboard.onSlide = ::slideCursor
         view.keyboard.onReading = controller::pickReading
+        view.keyboard.onBackspaceDown = ::prepareToClear
+        view.keyboard.onClear = ::clearText
         inputView = view
         blendNavigationBar(look)
         showMode()
@@ -148,6 +183,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     /** The keyboard may be open while the user changes it, as the settings have a field to try it. */
     private fun redesign() {
         if (inputView == null) return
+        dropCleared()
         controller.finish()
         setInputView(onCreateInputView())
         if (isInputViewShown) currentInputEditorInfo?.let { onStartInputView(it, false) }
@@ -180,12 +216,16 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         // The text may be another, though: some empty the field that way after sending a message.
         if (restarting && info.inputType == shownInputType) {
             inputView?.keyboard?.suggestShift(false) // what the user made of the last suggestion belongs to the old text
+            offerCopied()
+            if (cleared != null && selectionEnd <= 0) offerBack() else dropCleared() // the app may do so because of the empty field
             return suggestShift()
         }
+        dropCleared()
         shownInputType = info.inputType
         inputView?.showKeys()
         inputView?.keyboard?.reset(padFor(info.inputType))
         suggestShift()
+        offerCopied()
     }
 
     /** A capital where the field asks for one, but only in English: Pinyin has none. */
@@ -199,6 +239,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         if (controller.composing) return null
         val connection = currentInputConnection ?: return null
         val (start, end) = selectionIn(connection) ?: return null
+        controller.dropSuggestions() // they are for the old place
         return CursorSlide(connection, start, end)::move
     }
 
@@ -218,6 +259,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
     override fun onFinishInputView(finishingInput: Boolean) {
+        dropCleared()
+        clearing = null
         controller.finish()
         inputView?.showKeys()
         dropOldClips()
@@ -236,8 +279,15 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selectionStart = newSelStart
         selectionEnd = newSelEnd
+        if (oldSelStart == 0 && newSelStart > 0) dropCleared() // it would come back in another place
         suggestShift()
-        if (!controller.composing) return
+        if (!controller.composing) {
+            if (newSelEnd == 0 && oldSelEnd > 0) { // some apps empty the field after sending a message
+                controller.dropSuggestions()
+                offerCopied() // it may have been cut out of there
+            }
+            return
+        }
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         // Without composing text this may be a late report about the previous word, unless the app has emptied the field
         val emptied = candidatesEnd < 0 && newSelEnd == 0 && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
@@ -248,6 +298,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     override fun onEvaluateFullscreenMode() = false
 
     private fun onKey(key: Key, text: String) {
+        if (key.action.typesLabel) justCopied = null
+        dropCleared()
         when (key.action) {
             KeyAction.TEXT -> controller.onKey(EngineKey.Character(text))
             KeyAction.SPACE -> controller.onKey(EngineKey.Space)
@@ -280,6 +332,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     }
 
     private fun typeSymbol(text: String) {
+        justCopied = null
+        dropCleared()
         controller.onKey(EngineKey.Symbol(text))
         suggestShift()
     }
@@ -310,6 +364,49 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         }
     }
 
+    /** Before Backspace deletes something, as that belongs to what may be cleared. */
+    private fun prepareToClear() {
+        wasComposing = controller.composing
+        clearing = null
+        val connection = currentInputConnection ?: return
+        if (wasComposing || isSecret()) return
+        clearing = Clearing(connection, if (selectionStart != selectionEnd) connection.getSelectedText(0) else null)
+    }
+
+    /** A word that is being composed goes first, alone. */
+    private fun clearText() {
+        if (wasComposing) return controller.clear()
+        controller.dropSuggestions()
+        if (isSecret()) {
+            currentInputConnection?.deleteSurroundingText(Clearing.MOST, 0)
+            return
+        }
+        val text = clearing?.clear().orEmpty()
+        clearing = null
+        if (text.isNotEmpty()) {
+            cleared = text
+            offerBack()
+        }
+        suggestShift()
+    }
+
+    private fun isSecret() = currentInputEditorInfo?.let { isPassword(it.inputType) } != false
+
+    private fun offerBack() {
+        val text = cleared ?: return
+        inputView?.offerBack(countCharacters(text)) { isWanted ->
+            cleared = null
+            if (isWanted) commitText(text)
+            suggestShift()
+        }
+    }
+
+    private fun dropCleared() {
+        if (cleared == null) return
+        cleared = null
+        inputView?.hideOffer()
+    }
+
     override fun onPaste(text: String) {
         typeSymbol(text)
         inputView?.showKeys()
@@ -319,12 +416,24 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     /** The system tells the chosen keyboard whenever something is copied. */
     private fun keepClip() {
-        if (!preferences.keepsClips || controller.isPrivate) return // also what is copied out of a password field
+        justCopied = null // whatever comes instead of it
+        if (!preferences.keepsClips && !preferences.suggests || controller.isPrivate) return // also what is copied out of a password field
         val clip = runCatching { clipboard.primaryClip }.getOrNull() ?: return
         if (clip.description.extras?.getBoolean(IS_SENSITIVE) == true) return
-        val text = clip.getItemAt(0).text ?: return // a picture or a file
-        preferences.clips = preferences.clips.adding(text.toString(), System.currentTimeMillis())
-        inputView?.clipsChanged()
+        val text = clip.getItemAt(0).text?.toString() ?: return // a picture or a file
+        if (preferences.keepsClips) {
+            preferences.clips = preferences.clips.adding(text, System.currentTimeMillis())
+            inputView?.clipsChanged()
+        }
+        if (text.isNotBlank() && text.length <= LONGEST_OFFER) justCopied = Clip(text, System.currentTimeMillis())
+        if (isInputViewShown) offerCopied()
+    }
+
+    /** Most of the time what was just copied is about to be pasted. Not on the lock screen, where anyone could read it. */
+    private fun offerCopied() {
+        val clip = justCopied?.takeIf { System.currentTimeMillis() - it.time in 0 until OFFERED_FOR } ?: return
+        if (!preferences.suggests || controller.isPrivate || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        controller.offer(clip.text)
     }
 
     private fun dropOldClips() {
@@ -339,6 +448,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     }
 
     override fun onEdit(action: EditAction, selects: Boolean) {
+        dropCleared()
         controller.finish()
         val connection = currentInputConnection ?: return
         val arrows = CursorKeys(connection, selects)
@@ -367,6 +477,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     /** What the menu of the text field does as well. A word that is being composed stays as it is. */
     private fun edit(menuItem: Int) {
+        if (menuItem == android.R.id.paste) justCopied = null // need not be offered any more
         controller.finish()
         currentInputConnection?.performContextMenuAction(menuItem)
     }
@@ -398,6 +509,20 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         inputView?.keyboard?.composing = controller.composing
     }
 
+    override fun showSuggestions(suggestions: List<String>) {
+        inputView?.showSuggestions(suggestions)
+    }
+
+    override fun replaceBefore(length: Int, text: String) {
+        val connection = currentInputConnection ?: return
+        connection.beginBatchEdit()
+        connection.deleteSurroundingText(length, 0)
+        connection.commitText(text, 1)
+        connection.endBatchEdit()
+    }
+
+    override fun textBefore(length: Int) = currentInputConnection?.getTextBeforeCursor(length, 0)?.toString().orEmpty()
+
     override fun showReadings(readings: List<String>) {
         inputView?.keyboard?.readings = readings
     }
@@ -412,6 +537,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private companion object {
         /** ClipDescription.EXTRA_IS_SENSITIVE, which some apps set before Android 13 as well: for passwords and the like. */
         const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+        const val LONGEST_OFFER = 1000
+        const val OFFERED_FOR = 2 * 60 * 1000L
 
         /** More would be too much to ask the app for at once. */
         const val LONGEST_TEXT = 100_000

@@ -15,6 +15,12 @@
     <string name="forget_question">不再记住「%1$s」？</string>
     <string name="forget">忘掉</string>
     <string name="keep">保留</string>
+    <string name="clear_text">清空</string>
+    <plurals name="cleared">
+        <item quantity="other">已清空 %d 字</item>
+    </plurals>
+    <string name="restore">恢复</string>
+    <string name="close">关闭</string>
     <string name="spelling">拼音输入方式</string>
     <string name="spelling_full">全拼</string>
     <string name="spelling_nine">九键</string>
@@ -27,6 +33,9 @@
     <string name="spelling_jiajia">拼音加加双拼</string>
     <string name="fuzzy">模糊音</string>
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
+    <string name="suggestions">联想</string>
+    <string name="suggestions_summary">提示接下来的词、英文单词、刚复制的内容，打「今天」提示日期，打「12*3=」提示结果</string>
+    <string name="drop_suggestions">收起联想</string>
     <string name="phrases">短语缩写</string>
     <string name="phrases_summary">打几个字母就出整句，如邮箱、地址</string>
     <string name="phrases_intro">输入中文时打出缩写，短语会排在候选词第一个。短语只存在这部手机上，导出方案时不会带上。</string>
@@ -59,7 +68,7 @@
     <string name="vibrate">按键震动</string>
     <string name="sound">按键声音</string>
     <string name="enlarge">按下时放大显示按键</string>
-    <string name="slide_hint">按住空格左右滑动，可以移动光标。</string>
+    <string name="slide_hint">按住空格左右滑动，可以移动光标；在按键上往上滑，打出角上的符号；从退格键往左滑，清空文字。</string>
     <string name="letters_only">这个输入框不能输入中文</string>
     <string name="action_go">前往</string>
     <string name="action_search">搜索</string>
@@ -184,6 +193,10 @@
     <string name="vibration">震动强度</string>
     <string name="volume">声音大小</string>
     <string name="as_system">跟随系统</string>
+    <string name="swipe_up">按键上滑打出角上的符号</string>
+    <string name="swipe_up_hint">例如在 Q 键上往上滑，就打出 1。松手前滑回来，还是打字母。</string>
+    <string name="swipe_to_clear">退格键左滑清空文字</string>
+    <string name="swipe_to_clear_hint">清空光标前的所有文字。清空后马上点「恢复」，可以放回来。</string>
     <string name="hold_delay">长按多久出符号</string>
     <string name="slide_step">滑动多远移动一格光标</string>
     <string name="numbers">数字</string>
