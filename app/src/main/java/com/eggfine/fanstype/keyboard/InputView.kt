@@ -82,7 +82,6 @@ class InputView(
     fun showCandidates(candidates: List<String>) {
         this.candidates = candidates
         bar.show(candidates)
-        keyboard.composing = candidates.isNotEmpty()
         expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
         when {
             candidates.isEmpty() -> collapse()

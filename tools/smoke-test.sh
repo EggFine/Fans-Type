@@ -87,21 +87,24 @@ shot() { adb exec-out screencap -p > "$out/$1.png"; }
 # slide <characters>: a finger along the space bar, to the left when negative
 slide() {
   local at x y step start end
-  at=$(key_at SPACE); x=${at% *} y=${at#* }
+  at=$(key_at SPACE ""); x=${at% *} y=${at#* }
   step=$(($(adb shell wm density | grep -o '[0-9]*' | tail -1) * 10 / 160)) # keyboard_slide_step
   if [ "$1" -lt 0 ]; then step=$((-step)); fi
   start=$((x + step * 5 / 4)) end=$((x + step * 5 / 4 + step * ${1#-} + step / 4))
   adb shell "input motionevent DOWN $x $y; input motionevent MOVE $start $y; input motionevent MOVE $end $y; input motionevent UP $end $y"
 }
-# The bar with the navigation buttons looks like a part of the keyboard: the same colour at the left edge of both
-navigation_bar_blends() {
-  local width height y keys bar raw=$out/screen.raw
+# navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
+navigation_bar_is() {
+  local width height y keys bar shade raw=$out/screen.raw
   adb exec-out screencap > "$raw"
+  [ "$(stat -c %s "$raw")" -gt 1000 ] || { echo "no screenshot yet" >&2; return 1; }
   read -r width height < <(od -An -tu4 -N 8 "$raw")
   pixel() { od -An -tu1 -j $((16 + 4 * ($2 * width + $1))) -N 3 "$raw"; }
   y=$(key_at TEXT q | cut -d' ' -f2)
   keys=$(pixel 1 "$y") bar=$(pixel 1 $((height - 3)))
   rm "$raw"
+  shade=$(awk '{ print ($1 > 128 ? "light" : "dark") }' <<< "$keys")
+  [ "$shade" = "$1" ] || { echo "the keyboard is$keys, not $1" >&2; return 1; }
   [ "$keys" = "$bar" ] || { echo "the keyboard is$keys, the bar below it$bar" >&2; return 1; }
 }
 clear_field() { adb shell input keycombination 113 29 && adb shell input keyevent 67; } # Ctrl+A, Backspace
@@ -112,7 +115,7 @@ wait_for "the dictionary" engine_ready
 press BACKSPACE; press BACKSPACE
 letters niha; press TEXT o
 sleep 1; shot pinyin
-wait_for "a navigation bar like the keyboard" navigation_bar_blends
+wait_for "a navigation bar like the keyboard" navigation_bar_is light
 press CANDIDATE 0
 expect "你好"
 letters shijie; press TEXT ,
@@ -258,5 +261,5 @@ tap_field
 sleep 2
 press SWITCH_LANGUAGE; letters zhongwen
 sleep 1; shot dark
-wait_for "a dark navigation bar" navigation_bar_blends
+wait_for "a dark navigation bar" navigation_bar_is dark
 echo "PASS after ${SECONDS}s"
