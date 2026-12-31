@@ -135,11 +135,51 @@ turn_on_fuzzy() {
 }
 wait_for "the switch for fuzzy sounds" turn_on_fuzzy
 shot fuzzy
-swipe_page 400 1100; swipe_page 400 1100
-wait_for "the keyboard after the settings" open_keyboard
+back_to_field() { swipe_page 400 1100; find_field && open_keyboard; }
+wait_for "the keyboard after the settings" back_to_field
 letters zongguo; sleep 1; press SPACE
 expect "中国"
 clear_field
+
+# One-handed: the keys move to one side, and the button beside them brings the full width back
+key_x() { key_at TEXT p | cut -d' ' -f1; }
+keys_at_the_left() { [ "$(key_x)" -lt "$1" ]; }
+turn_on_left() {
+  node 'resource-id="com.eggfine.fanstype:id/one_handed_left"' | grep -q 'checked="true"' && return
+  find_field 'resource-id="com.eggfine.fanstype:id/one_handed_left"' || { swipe_page 900 600; return 1; }
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
+  node 'resource-id="com.eggfine.fanstype:id/one_handed_left"' | grep -q 'checked="true"'
+}
+full=$(key_x)
+adb shell input keyevent 4; sleep 1
+wait_for "the switch for one hand" turn_on_left
+wait_for "the keyboard for one hand" back_to_field
+wait_for "the keys to move to the left" keys_at_the_left $((full - 40))
+letters nihao; sleep 1; shot onehanded; press CANDIDATE 0
+expect "你好"
+press FULL_WIDTH
+wait_for "the keys to use the full width" eval '[ "$(key_x)" = "$full" ]'
+clear_field
+
+# Sideways the keys are lower, and everything still works
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 3
+wait_for "the keyboard sideways" open_keyboard
+letters nihao; sleep 1; shot landscape; press CANDIDATE 0
+expect "你好"
+clear_field
+adb shell settings put system user_rotation 0
+sleep 3
+wait_for "the keyboard upright again" open_keyboard
+
+# What a screen reader finds: every key as a button with a name
+adb shell uiautomator dump --windows /sdcard/windows.xml > /dev/null
+windows=$(adb shell cat /sdcard/windows.xml)
+for name in q Space Backspace Enter "Switch between Chinese and English"; do
+  grep -q "content-desc=\"$name\"" <<< "$windows" || fail "a screen reader finds no key '$name'"
+done
+echo "ok after ${SECONDS}s: keys have names"
 
 # A chosen word moves to the front and is remembered by a new process
 letters shishi; sleep 1; press CANDIDATE 3; sleep 1

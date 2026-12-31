@@ -9,12 +9,15 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.RadioGroup
 import android.widget.Switch
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.engine.FuzzyPinyin
 
 /** Walks the user through the two steps Android requires before a new keyboard can be used. */
 class SettingsActivity : Activity() {
+    private var stopObserving = {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
@@ -25,19 +28,39 @@ class SettingsActivity : Activity() {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
         findViewById<Button>(R.id.licenses).setOnClickListener { showLicenses() }
-        showFuzzySounds()
+        showChoices()
     }
 
-    private fun showFuzzySounds() {
+    private fun showChoices() {
         val preferences = Preferences(this)
-        val rows = findViewById<LinearLayout>(R.id.fuzzy)
+        val keys = findViewById<LinearLayout>(R.id.keys)
+        addSwitch(keys, getString(R.string.vibrate), preferences.vibrate) { preferences.vibrate = it }
+        addSwitch(keys, getString(R.string.sound), preferences.sound) { preferences.sound = it }
+
+        val sides = findViewById<RadioGroup>(R.id.one_handed)
+        val buttons = mapOf(R.id.one_handed_off to OneHanded.OFF, R.id.one_handed_left to OneHanded.LEFT, R.id.one_handed_right to OneHanded.RIGHT)
+        fun showSide() = sides.check(buttons.entries.first { it.value == preferences.oneHanded }.key)
+        showSide()
+        sides.setOnCheckedChangeListener { _, button -> buttons[button]?.let { if (it != preferences.oneHanded) preferences.oneHanded = it } }
+        stopObserving = preferences.observe { isFuzzy -> if (!isFuzzy) showSide() } // the keyboard can change it as well
+
+        val fuzzy = findViewById<LinearLayout>(R.id.fuzzy)
         for (sound in FuzzyPinyin.entries) {
-            val switch = layoutInflater.inflate(R.layout.setting_switch, rows, false) as Switch
-            switch.text = sound.label
-            switch.isChecked = preferences.isFuzzy(sound)
-            switch.setOnCheckedChangeListener { _, on -> preferences.setFuzzy(sound, on) }
-            rows.addView(switch)
+            addSwitch(fuzzy, sound.label, preferences.isFuzzy(sound)) { preferences.setFuzzy(sound, it) }
         }
+    }
+
+    private fun addSwitch(rows: LinearLayout, label: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
+        val switch = layoutInflater.inflate(R.layout.setting_switch, rows, false) as Switch
+        switch.text = label
+        switch.isChecked = isOn
+        switch.setOnCheckedChangeListener { _, on -> onChange(on) }
+        rows.addView(switch)
+    }
+
+    override fun onDestroy() {
+        stopObserving()
+        super.onDestroy()
     }
 
     /** The files engine/native/build.sh collects from what it compiles. */

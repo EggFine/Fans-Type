@@ -15,4 +15,25 @@
     <string name="backspace">退格</string>
     <string name="fuzzy">模糊音</string>
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
+    <string name="space">空格</string>
+    <string name="enter">回车</string>
+    <string name="shift">大写</string>
+    <string name="symbols">符号</string>
+    <string name="letters">字母</string>
+    <string name="switch_keyboard">切换输入法</string>
+    <string name="other_side">把键盘移到另一边</string>
+    <string name="full_width">恢复全宽</string>
+    <string name="keys">按键</string>
+    <string name="vibrate">按键震动</string>
+    <string name="sound">按键声音</string>
+    <string name="one_handed">单手模式</string>
+    <string name="one_handed_off">关闭</string>
+    <string name="one_handed_left">靠左</string>
+    <string name="one_handed_right">靠右</string>
+    <string name="shift_off">已关闭</string>
+    <string name="shift_on">已打开</string>
+    <string name="shift_locked">已锁定</string>
+    <string name="switch_language">切换中英文</string>
+    <string name="chinese">当前中文</string>
+    <string name="english">当前英文</string>
 </resources>

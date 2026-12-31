@@ -1,6 +1,5 @@
 package com.eggfine.fanstype.ime
 
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
 import android.util.Log
@@ -12,6 +11,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.engine.DirectEngine
 import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.RimeEngine
+import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
@@ -27,7 +27,7 @@ class FansTypeService : InputMethodService(), Editor {
 
     /** Counts the starts of the engine: only the last one may be used, as it closes those before it. */
     private var engineStarts = 0
-    private val onPreferenceChange = OnSharedPreferenceChangeListener { _, _ -> startEngine() }
+    private var stopObserving = {}
 
     /** Why there is no Chinese yet, or null when the engine runs. */
     private var engineMessage: Int? = R.string.engine_starting
@@ -38,7 +38,9 @@ class FansTypeService : InputMethodService(), Editor {
     override fun onCreate() {
         super.onCreate()
         preferences = Preferences(this)
-        preferences.observe(onPreferenceChange)
+        stopObserving = preferences.observe { isFuzzy ->
+            if (isFuzzy) startEngine() else inputView?.oneHanded = preferences.oneHanded
+        }
         startEngine()
     }
 
@@ -62,7 +64,7 @@ class FansTypeService : InputMethodService(), Editor {
     }
 
     override fun onDestroy() {
-        preferences.stopObserving(onPreferenceChange)
+        stopObserving()
         engineStarts++
         engineStarter.shutdownNow()
         super.onDestroy()
@@ -76,7 +78,10 @@ class FansTypeService : InputMethodService(), Editor {
             onSelect = controller::selectCandidate,
             onMore = controller::moreCandidates,
             onBackspace = { controller.onKey(EngineKey.Backspace) },
+            onOneHanded = { preferences.oneHanded = it },
+            feedback = Feedback(this, preferences),
         )
+        view.oneHanded = preferences.oneHanded
         view.keyboard.onKey = ::onKey
         view.keyboard.onSymbol = { controller.onKey(EngineKey.Symbol(it)) }
         inputView = view

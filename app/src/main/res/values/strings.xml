@@ -16,4 +16,25 @@
     <string name="backspace">Backspace</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
+    <string name="space">Space</string>
+    <string name="enter">Enter</string>
+    <string name="shift">Shift</string>
+    <string name="symbols">Symbols</string>
+    <string name="letters">Letters</string>
+    <string name="switch_keyboard">Switch keyboard</string>
+    <string name="other_side">Move the keys to the other side</string>
+    <string name="full_width">Use the full width</string>
+    <string name="keys">Keys</string>
+    <string name="vibrate">Vibrate on key press</string>
+    <string name="sound">Sound on key press</string>
+    <string name="one_handed">One-handed keyboard</string>
+    <string name="one_handed_off">Off</string>
+    <string name="one_handed_left">Left</string>
+    <string name="one_handed_right">Right</string>
+    <string name="shift_off">Off</string>
+    <string name="shift_on">On</string>
+    <string name="shift_locked">Locked</string>
+    <string name="switch_language">Switch between Chinese and English</string>
+    <string name="chinese">Chinese</string>
+    <string name="english">English</string>
 </resources>

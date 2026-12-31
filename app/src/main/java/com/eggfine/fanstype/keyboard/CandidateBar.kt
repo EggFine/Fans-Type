@@ -3,7 +3,6 @@ package com.eggfine.fanstype.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -17,6 +16,7 @@ class CandidateBar(
     private val onSelect: (Int) -> Unit,
     /** Asked for more candidates when the user scrolls towards the end. */
     private val onMore: (Int, Int) -> List<String>,
+    private val feedback: Feedback,
 ) : HorizontalScrollView(context) {
     /** Shown while there are no candidates. */
     var message = ""
@@ -82,9 +82,11 @@ class CandidateBar(
             cell.setPadding(padding, 0, padding, 0)
             cell.background = context.selectableBackground()
             cell.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                feedback.press(it)
                 onSelect(index)
             }
+            // Spoken while typing, so that the user knows what the space bar will choose
+            if (index == 0) cell.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
             row.addView(cell, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
 

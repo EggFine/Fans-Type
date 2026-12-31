@@ -6,7 +6,6 @@ import android.graphics.Paint
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -25,6 +24,7 @@ class CandidatePanel(
     private val onMore: (Int, Int) -> List<String>,
     onBackspace: () -> Unit,
     onCollapse: () -> Unit,
+    private val feedback: Feedback,
 ) : LinearLayout(context) {
     private val candidates = ArrayList<String>()
     private val rows = ArrayList<IntRange>()
@@ -57,10 +57,12 @@ class CandidatePanel(
         addView(list, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         val buttons = LinearLayout(context)
         buttons.orientation = VERTICAL
-        val collapse = panelButton(context, R.drawable.ic_expand, R.string.hide_all_candidates, onCollapse)
+        val collapse = panelButton(context, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
         collapse.rotation = 180f
         buttons.addView(collapse, rowHeight, rowHeight)
-        buttons.addView(panelButton(context, R.drawable.ic_backspace, R.string.backspace, onBackspace), rowHeight, rowHeight)
+        val backspace =
+            panelButton(context, R.drawable.ic_backspace, R.string.backspace, feedback, KeyAction.BACKSPACE, onBackspace)
+        buttons.addView(backspace, rowHeight, rowHeight)
         addView(buttons, rowHeight, LayoutParams.MATCH_PARENT)
     }
 
@@ -145,7 +147,7 @@ class CandidatePanel(
                 ceil((paint.measureText(text) + 2 * cellPadding) / columnWidth).coerceIn(1f, columns.toFloat())
             view.requestLayout()
             view.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                feedback.press(it)
                 onSelect(index)
             }
         }
