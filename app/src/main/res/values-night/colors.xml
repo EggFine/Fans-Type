@@ -4,4 +4,5 @@
     <color name="keyboard_key_special">#2A2C31</color>
     <color name="keyboard_key_pressed">#4A6FB0</color>
     <color name="keyboard_text">#F1F2F4</color>
+    <color name="candidate_first">#8AB4FF</color>
 </resources>

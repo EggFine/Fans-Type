@@ -16,11 +16,38 @@ permissions:
   contents: read
 
 jobs:
+  # librime and the dictionary: slow to build, so kept until something in engine/native changes
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        run: echo "key=native-${{ hashFiles('engine/native/**') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: engine/native/out
+          key: ${{ steps.key.outputs.key }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" > /dev/null
+          command -v ninja || { sudo apt-get update -q && sudo apt-get install -qy ninja-build; }
+          ANDROID_NDK_HOME= engine/native/build.sh
+
   build:
+    needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: engine/native/out
+          key: ${{ needs.native.outputs.key }}
+          fail-on-cache-miss: true
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -38,6 +65,7 @@ jobs:
 
   # Types on the real keyboard in an emulator. Runs beside the build job instead of after it to finish sooner.
   emulator:
+    needs: native
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -46,6 +74,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: engine/native/out
+          key: ${{ needs.native.outputs.key }}
+          fail-on-cache-miss: true
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -72,7 +105,7 @@ jobs:
           emulator-boot-timeout: 180
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: timeout 240 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
+          script: timeout 480 tools/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk smoke-test
       - uses: actions/upload-artifact@v7
         id: upload
         if: always()

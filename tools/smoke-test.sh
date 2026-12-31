@@ -65,19 +65,60 @@ open_keyboard() { find_field && tap_field && sleep 2 && key_known TEXT q; }
 wait_for "the keyboard" open_keyboard
 sleep 1 # the keyboard slides in
 
+letters() { local i; for ((i = 0; i < ${#1}; i++)); do press TEXT "${1:i:1}"; done; }
+shot() { adb exec-out screencap -p > "$out/$1.png"; }
+clear_field() { adb shell input keycombination 113 29 && adb shell input keyevent 67; } # Ctrl+A, Backspace
+
+# Chinese. The dictionary is copied out of the app at the first start; until then letters are typed as they are.
+engine_ready() { letters ni; sleep 1; key_known CANDIDATE 0 || { clear_field; return 1; }; }
+wait_for "the dictionary" engine_ready
+press BACKSPACE; press BACKSPACE
+letters niha; press TEXT o
+sleep 1; shot pinyin
+press CANDIDATE 0
+expect "你好"
+letters shijie; press TEXT ,
+expect "你好世界，"
+letters ceshi; press ENTER
+expect "你好世界，ceshi"
+clear_field
+
+# A chosen word moves to the front and is remembered by a new process
+letters shishi; sleep 1; press CANDIDATE 3; sleep 1
+chosen=$(field_text)
+[ -n "$chosen" ] || fail "nothing was chosen"
+letters shishi; press SPACE
+expect "$chosen$chosen"
+shot learned
+press ENTER # closes the word, so that it is written
+adb shell am force-stop com.eggfine.fanstype
+wait_for "the system to accept the keyboard again" adb shell ime enable "$ime"
+wait_for "the keyboard to be selected again" adb shell ime set "$ime"
+adb logcat -c
+adb shell am start -W -n "$activity" > /dev/null
+wait_for "the keyboard after a restart" open_keyboard
+wait_for "the dictionary after a restart" engine_ready
+press BACKSPACE; press BACKSPACE
+letters shishi; press SPACE
+expect "$chosen"
+clear_field
+
+# English
+press SWITCH_LANGUAGE
 press SHIFT; press TEXT h; press TEXT i; press SPACE; press TEXT x
 expect "Hi x"
-adb exec-out screencap -p > "$out/letters.png"
+shot letters
 press BACKSPACE
 expect "Hi "
 press SYMBOLS
 wait_for "the symbols" key_known TEXT 1
 press TEXT 1; press TEXT @
 expect "Hi 1@"
-adb exec-out screencap -p > "$out/symbols.png"
+shot symbols
 adb shell cmd uimode night yes > /dev/null
 sleep 2
 tap_field
 sleep 2
-adb exec-out screencap -p > "$out/dark.png"
+press SWITCH_LANGUAGE; letters zhongwen
+sleep 1; shot dark
 echo "PASS after ${SECONDS}s"

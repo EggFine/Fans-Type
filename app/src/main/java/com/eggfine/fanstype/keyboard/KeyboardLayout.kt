@@ -2,7 +2,7 @@ package com.eggfine.fanstype.keyboard
 
 import kotlin.math.abs
 
-enum class KeyAction { TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME }
+enum class KeyAction { TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME, SWITCH_LANGUAGE }
 
 /** @property weight width in units of one letter key; a full row is [KeyboardLayout.COLUMNS] units wide. */
 data class Key(val action: KeyAction, val label: String, val weight: Float = 1f)
@@ -34,8 +34,9 @@ class KeyboardLayout(private val rows: List<List<Key>>) {
         private fun bottomRow(toggle: Key) = listOf(
             toggle,
             Key(KeyAction.SWITCH_IME, "🌐"),
+            Key(KeyAction.SWITCH_LANGUAGE, "中"),
             Key(KeyAction.TEXT, ","),
-            Key(KeyAction.SPACE, "", 4f),
+            Key(KeyAction.SPACE, "", 3f),
             Key(KeyAction.TEXT, "."),
             Key(KeyAction.ENTER, "⏎", 1.5f),
         )

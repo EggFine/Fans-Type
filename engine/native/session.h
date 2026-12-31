@@ -1,0 +1,39 @@
+#pragma once
+
+#include <rime_api.h>
+
+#include <string>
+
+// One Pinyin session. Free of Android code, so that session_test.cc can run it on the computer that builds it.
+// Not thread-safe: the caller stays on one thread at a time.
+class Session {
+ public:
+  // shared_dir holds the compiled dictionary and is only read; learned words go to user_dir.
+  // Returns null when the dictionary cannot be loaded.
+  static Session* Open(const char* shared_dir, const char* user_dir);
+  ~Session();
+  Session(const Session&) = delete;
+  Session& operator=(const Session&) = delete;
+
+  // key is an X11 key code. Returns whether the engine used it.
+  bool Process(int key);
+  // Picks a candidate counted from the first one, whatever page librime thinks it shows.
+  void Select(int index);
+  // Commits the best candidate for what is being composed.
+  void Commit();
+  void Clear();
+  // While private, chosen words are not learned.
+  void SetPrivate(bool is_private);
+  // Writes the last choice to disk. librime otherwise keeps it in memory until the next key, to be able to undo it.
+  void Flush();
+
+  // The text to commit, which is handed out once, then the text being composed, then up to count candidates.
+  // Each is followed by a zero byte.
+  std::string Output(int count);
+  std::string Candidates(int from, int count);
+
+ private:
+  Session(RimeApi* api, RimeSessionId id) : api_(api), id_(id) {}
+  RimeApi* api_;
+  RimeSessionId id_;
+};

@@ -12,8 +12,11 @@ class InputControllerTest {
         var text = ""
         var composing = ""
         var enters = 0
+        var candidates = emptyList<String>()
         override fun commitText(text: String) { this.text += text; composing = "" }
         override fun setComposingText(text: String) { composing = text }
+        override fun finishComposing() { text += composing; composing = "" }
+        override fun showCandidates(candidates: List<String>) { this.candidates = candidates }
         override fun deleteBackward() { text = text.dropLast(1) }
         override fun performEnter() { enters++ }
     }
@@ -21,6 +24,7 @@ class InputControllerTest {
     /** Behaves like a Pinyin engine: letters are composed, and Space turns them into the candidate. */
     private class FakePinyin : InputEngine {
         var typed = ""
+        var learns = true
         override fun process(key: EngineKey): EngineOutput {
             when (key) {
                 is EngineKey.Character -> {
@@ -29,14 +33,19 @@ class InputControllerTest {
                 }
                 EngineKey.Backspace -> if (typed.isEmpty()) return EngineOutput(false) else typed = typed.dropLast(1)
                 EngineKey.Space -> return if (typed.isEmpty()) EngineOutput(false) else selectCandidate(0)
-                EngineKey.Enter -> return EngineOutput(handled = false, composition = typed)
+                EngineKey.Enter -> {
+                    if (typed.isEmpty()) return EngineOutput(false)
+                    return EngineOutput(handled = true, commit = typed).also { typed = "" }
+                }
             }
-            return EngineOutput(handled = true, composition = typed)
+            return EngineOutput(handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else listOf("你", "尼"))
         }
 
-        override fun selectCandidate(index: Int) = EngineOutput(handled = true, commit = take())
+        override fun selectCandidate(index: Int) = EngineOutput(handled = true, commit = take(index))
+        override fun candidates(from: Int, count: Int) = listOf("你", "尼").drop(from)
         override fun reset() { typed = "" }
-        private fun take() = if (typed.isEmpty()) "" else "你".also { typed = "" }
+        override fun setPrivate(isPrivate: Boolean) { learns = !isPrivate }
+        private fun take(index: Int = 0) = if (typed.isEmpty()) "" else "你尼"[index].toString().also { typed = "" }
     }
 
     private val editor = FakeEditor()
@@ -85,12 +94,60 @@ class InputControllerTest {
     }
 
     @Test
-    fun aKeyTheEngineIgnoresLeavesTheCompositionAlone() {
+    fun enterTypesTheLettersAndOnlyThenActsOnTheField() {
         val controller = InputController(FakePinyin(), editor)
         controller.type("ni")
         controller.onKey(EngineKey.Enter)
-        assertEquals("ni", editor.composing)
+        assertEquals("ni", editor.text)
+        assertEquals(0, editor.enters)
+        controller.onKey(EngineKey.Enter)
         assertEquals(1, editor.enters)
+    }
+
+    @Test
+    fun aChosenCandidateIsTypedAndTheOthersDisappear() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.type("ni")
+        assertEquals(listOf("你", "尼"), editor.candidates)
+        controller.selectCandidate(1)
+        assertEquals("尼", editor.text)
+        assertEquals(emptyList<String>(), editor.candidates)
+        controller.selectCandidate(0) // a second tap while the row is being emptied
+        assertEquals("尼", editor.text)
+    }
+
+    @Test
+    fun switchingToEnglishKeepsTheLettersAndSkipsTheEngine() {
+        val engine = FakePinyin()
+        val controller = InputController(engine, editor)
+        controller.type("ni")
+        controller.chinese = false
+        controller.type("x ")
+        assertEquals("nix ", editor.text)
+        assertEquals("", engine.typed)
+        controller.chinese = true
+        controller.type("ni")
+        assertEquals("ni", editor.composing)
+    }
+
+    @Test
+    fun aMovedCursorLeavesTheLettersInTheField() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.type("ni")
+        controller.finish()
+        assertEquals("ni", editor.text)
+        assertEquals(emptyList<String>(), editor.candidates)
+    }
+
+    @Test
+    fun anEngineThatStartsLaterKnowsThatTheFieldIsPrivate() {
+        val controller = InputController(DirectEngine, editor)
+        controller.start(bypassEngine = false, isPrivate = true)
+        val engine = FakePinyin()
+        controller.engine = engine
+        assertEquals(false, engine.learns)
+        controller.start(bypassEngine = false)
+        assertEquals(true, engine.learns)
     }
 
     @Test

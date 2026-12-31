@@ -1,6 +1,7 @@
 package com.eggfine.fanstype.settings
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -20,6 +21,19 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.select).setOnClickListener {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
+        findViewById<Button>(R.id.licenses).setOnClickListener { showLicenses() }
+    }
+
+    /** The files engine/native/build.sh collects from what it compiles. */
+    private fun showLicenses() {
+        val files = assets.list("licenses").orEmpty()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.licenses_intro)
+            .setItems(files.map { it.removeSuffix(".txt") }.toTypedArray()) { _, which ->
+                val text = assets.open("licenses/${files[which]}").bufferedReader().use { it.readText() }
+                AlertDialog.Builder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).show()
+            }
+            .show()
     }
 
     /** The keyboard picker is a dialog: closing it returns the focus without resuming the activity. */

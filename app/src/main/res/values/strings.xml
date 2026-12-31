@@ -1,10 +1,14 @@
 <resources>
     <string name="app_name" translatable="false">Fan\'s Type</string>
     <string name="keyboard">Keyboard</string>
-    <string name="intro">Two steps and the keyboard is ready. This early version types letters and symbols; Pinyin is next.</string>
+    <string name="intro">Two steps and the keyboard is ready. Type Pinyin and pick from the row above the keys; the 中 key switches to English.</string>
     <string name="enable">1. Turn on Fan\'s Type</string>
     <string name="enable_done">1. Turned on</string>
     <string name="select">2. Switch to Fan\'s Type</string>
     <string name="select_done">2. In use</string>
     <string name="try_it">Try typing here</string>
+    <string name="engine_starting">Preparing the dictionary; letters only until then</string>
+    <string name="engine_failed">The dictionary could not be opened. Free some storage and restart the phone.</string>
+    <string name="licenses">Open-source licences</string>
+    <string name="licenses_intro">Fan\'s Type is free software under GPL-3.0. It contains:</string>
 </resources>
