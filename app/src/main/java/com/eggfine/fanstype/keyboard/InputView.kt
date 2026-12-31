@@ -28,7 +28,7 @@ import com.eggfine.fanstype.settings.Preferences
 class InputView(
     context: Context,
     private val look: Look,
-    preferences: Preferences,
+    private val preferences: Preferences,
     /** The user chose the candidate at this position. */
     onSelect: (Int) -> Unit,
     /** Asked for candidates beyond those shown: from which position on, and how many. */
@@ -136,8 +136,10 @@ class InputView(
         // up, Android 14 now and then would leave it where it was, with the last row behind the navigation bar.
         if (context is InputMethodService) {
             val screen = context.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
-            systemInsets = Insets.of(0, 0, 0, screen.getInsetsIgnoringVisibility(IN_THE_WAY).bottom)
-            hasGestureLine = hasFreeGestureLine(context, WindowInsets.CONSUMED)
+            // With gestures the system may keep more room below a keyboard than the screen says, or leave it to the footer
+            val (last, hadLine) = if (isUpright) preferences.spaceBelow else 0 to false
+            systemInsets = Insets.of(0, 0, 0, maxOf(screen.getInsetsIgnoringVisibility(IN_THE_WAY).bottom, last))
+            hasGestureLine = hadLine || hasFreeGestureLine(context, WindowInsets.CONSUMED)
         }
         applyInsets()
     }
@@ -264,8 +266,16 @@ class InputView(
     override fun onApplyWindowInsets(windowInsets: WindowInsets): WindowInsets {
         val before = systemInsets
         val insets = windowInsets.getInsets(IN_THE_WAY)
-        systemInsets = if (wasLaidOut) insets else Insets.max(insets, before) // a window without a height has nothing in the way
-        hasGestureLine = hasFreeGestureLine(context, windowInsets)
+        if (wasLaidOut || insets.bottom >= before.bottom) {
+            systemInsets = insets
+            hasGestureLine = hasFreeGestureLine(context, windowInsets)
+        } else {
+            systemInsets = Insets.max(insets, before) // a window without a height has nothing in the way
+        }
+        if (wasLaidOut && isUpright && isShown && context is InputMethodService) {
+            val space = insets.bottom to hasGestureLine
+            if (space != preferences.spaceBelow) preferences.spaceBelow = space
+        }
         applyInsets()
         // Android 14 says so only after it has decided how high the window is, and keeps to that until something else changes
         if (systemInsets != before) post(keyboard::requestLayout)
