@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -169,10 +170,60 @@ int main(int, char* argv[]) {
   session.reset(Session::Open(argv[1], argv[2], 0));
   Expect("off again", offers("zongguo", "中国"), "missing");
 
+  // The user's own phrases, in a file like the one that RimeEngine.kt writes
+  const auto file = std::filesystem::path(argv[2]) / "custom_phrase.txt";
+  const std::string mail = "me@example.com", road = "#1 在路上，马上到 👋", again = " 稍后回复你";
+  session.reset();
+  std::ofstream(file) << "# no comment\n"
+                      << mail << "\tyx\t4\n" << road << "\tyx\t3\n" << again << "\tyx\t2\n" << "你好呀\tnihao\t1\n";
+  session.reset(Session::Open(argv[1], argv[2], 1));
+  out = Type(*session, "yx");
+  Expect("a phrase comes first", out.at(2), mail);
+  Expect("then the others in their order", out.at(3) + "|" + out.at(4), road + "|" + again);
+  Expect("and what else begins with the letters", out.size() > 6 ? "offered" : "missing", "offered");
+  Expect("a phrase is not learned", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Process(' ');
+  Expect("Space commits it", Split(session->Output(1)).at(0), mail);
+  Expect("a comma as well", Type(*session, "yx,").at(0), mail + "，");
+  for (int i = 0; i < 3; i++) {
+    Type(*session, "yx");
+    session->Select(1);
+    Expect("another one chosen", Split(session->Output(1)).at(0), road);
+  }
+  Expect("the order stays", Type(*session, "yx").at(2), mail);
+  session->Clear();
+  Expect("not for a part of the letters", offers("y", mail), "missing");
+  Expect("nor for more", offers("yxy", mail), "missing");
+  out = Type(*session, "nihao");
+  Expect("before a word with the same letters", out.at(2) + "|" + out.at(3), "你好呀|你好");
+  session->Clear();
+  Expect("other words as before", Type(*session, "jintiantianqizhenbucuo").at(2), "今天天气真不错");
+  session->Clear();
+  Expect("fuzzy sounds as well", offers("zongguo", "中国"), "offered");
+  session->SetPrivate(true);
+  Expect("also in private", offers("yx", mail), "offered");
+  session->SetPrivate(false);
+  session->Flush();
+  session.reset();
+  std::filesystem::remove(file);
+  session.reset(Session::Open(argv[1], argv[2], 0));
+  Expect("gone without the file", offers("yx", mail), "missing");
+  Expect("and nothing learned from it", offers("yx", road), "missing");
+
   // The prism cannot be written: a directory is in its place
   session.reset();
   const auto prism = std::filesystem::path(argv[2]) / "build" / "rime_ice.prism.bin";
   std::filesystem::create_directories(prism);
   session.reset(Session::Open(argv[1], argv[2], 1));
   Expect("without a prism", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
+
+  // Without its dictionary the engine must not start, whatever phrases there are: the app copies the dictionary anew then
+  session.reset();
+  std::ofstream(file) << "你\tni\t1\n";
+  const auto broken = std::filesystem::path(argv[2]) / "broken", from = std::filesystem::path(argv[1]) / "build";
+  std::filesystem::create_directories(broken / "build");
+  for (const char* name : {"default.yaml", "fanstype.schema.yaml"})
+    std::filesystem::copy_file(from / name, broken / "build" / name);
+  session.reset(Session::Open(broken.c_str(), argv[2], 0));
+  Expect("no dictionary", session ? "started" : "not started", "not started");
 }

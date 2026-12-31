@@ -18,6 +18,18 @@
     <string name="keep">Keep</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
+    <string name="phrases">Phrase shortcuts</string>
+    <string name="phrases_summary">A few letters for a whole address or sentence</string>
+    <string name="phrases_intro">In Chinese mode, type the letters and the phrase is the first candidate. Phrases stay on this phone: an exported design does not contain them.</string>
+    <string name="add_phrase">Add a phrase</string>
+    <string name="remove_phrase">Remove %1$s</string>
+    <string name="change_phrase">Change the phrase</string>
+    <string name="phrase_text">Phrase: up to 100 characters</string>
+    <string name="phrase_shortcut">Shortcut: 1 to 12 letters</string>
+    <plurals name="phrases_count">
+        <item quantity="one">%d phrase</item>
+        <item quantity="other">%d phrases</item>
+    </plurals>
     <string name="space">Space</string>
     <string name="enter">Enter</string>
     <string name="shift">Shift</string>

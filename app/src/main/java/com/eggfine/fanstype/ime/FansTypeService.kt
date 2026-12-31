@@ -51,7 +51,7 @@ class FansTypeService : InputMethodService(), Editor {
         preferences = Preferences(this)
         stopObserving = preferences.observe { setting ->
             when (setting) {
-                Setting.FUZZY -> startEngine()
+                Setting.ENGINE -> startEngine()
                 Setting.DESIGN -> redesign()
                 Setting.OTHER -> inputView?.oneHanded = preferences.oneHanded
             }
@@ -59,14 +59,14 @@ class FansTypeService : InputMethodService(), Editor {
         startEngine()
     }
 
-    /** Also when the engine runs already: it takes the fuzzy sounds only at its start. */
+    /** Also when the engine runs already: it takes the [Preferences.engineChoices] only at its start. */
     private fun startEngine() {
         controller.engine = DirectEngine
         engineMessage = R.string.engine_starting
         showMode()
         val start = ++engineStarts
         engineStarter.execute {
-            val engine = runCatching { RimeEngine.open(applicationContext) { preferences.fuzzy } }
+            val engine = runCatching { RimeEngine.open(applicationContext) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
             mainExecutor.execute {

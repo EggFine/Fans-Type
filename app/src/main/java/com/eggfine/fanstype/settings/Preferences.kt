@@ -5,14 +5,16 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.designOf
 import com.eggfine.fanstype.design.toJson
+import com.eggfine.fanstype.engine.EngineChoices
 import com.eggfine.fanstype.engine.FuzzyPinyin
+import com.eggfine.fanstype.engine.Phrase
 import org.json.JSONObject
 
 /** Where the keys go when one hand has to reach them all. */
 enum class OneHanded { OFF, LEFT, RIGHT }
 
 /** What a changed setting is about. */
-enum class Setting { FUZZY, DESIGN, OTHER }
+enum class Setting { ENGINE, DESIGN, OTHER }
 
 /** What the user has chosen on the settings page. The page and the keyboard run in the same process. */
 class Preferences(context: Context) {
@@ -45,13 +47,26 @@ class Preferences(context: Context) {
 
     fun setFuzzy(sound: FuzzyPinyin, on: Boolean) = store.edit().putBoolean(FUZZY + sound.id, on).apply()
 
+    /** Apart from the design, as that is passed on to others: a phrase may be an address or a number of an account. */
+    var phrases: List<Phrase>
+        get() = phrasesOf(store.getString(PHRASES, null))
+        set(phrases) = store.edit().putString(PHRASES, phrases.toJson()).apply()
+
+    val engineChoices get() = EngineChoices(fuzzy, phrases)
+
     /**
      * Calls back on the main thread after every change.
      * Stops when the returned function is called.
      */
     fun observe(onChange: (Setting) -> Unit): () -> Unit {
         val listener = OnSharedPreferenceChangeListener { _, key ->
-            onChange(if (key == null || key.startsWith(FUZZY)) Setting.FUZZY else if (key == DESIGN) Setting.DESIGN else Setting.OTHER)
+            onChange(
+                when {
+                    key == null || key.startsWith(FUZZY) || key == PHRASES -> Setting.ENGINE
+                    key == DESIGN -> Setting.DESIGN
+                    else -> Setting.OTHER
+                },
+            )
         }
         store.registerOnSharedPreferenceChangeListener(listener)
         // This function also keeps the listener alive, to which the store has only a weak reference
@@ -61,5 +76,6 @@ class Preferences(context: Context) {
     private companion object {
         const val FUZZY = "fuzzy_"
         const val DESIGN = "design"
+        const val PHRASES = "phrases"
     }
 }

@@ -1,6 +1,6 @@
 # Fan's Type
 
-Android 中文输入法。目前能做的：全拼输入、整句转换、候选栏和全部候选面板、中英文切换、长按出符号、模糊音、单手模式、数字键盘，按住空格滑动可移动光标；选过的词会排到前面，长按候选词可以忘掉。配色、背景图片、外形、大小、每个按键和候选栏按钮都能自定义，还能导出成文件。
+Android 中文输入法。目前能做的：全拼输入、整句转换、候选栏和全部候选面板、中英文切换、长按出符号、模糊音、单手模式、数字键盘、短语缩写（打几个字母就出整句），按住空格滑动可移动光标；选过的词会排到前面，长按候选词可以忘掉。配色、背景图片、外形、大小、每个按键和候选栏按钮都能自定义，还能导出成文件。
 
 GitHub 仓库名不能带撇号，所以仓库叫 `Fans-Type`；应用显示名是 Fan's Type，包名是 `com.eggfine.fanstype`。
 
@@ -31,7 +31,7 @@ app/      应用：输入法服务、键盘、设置页
   design/    用户自定义的部分：Design 是一份键盘方案，DesignJson 读写它，DesignFiles 管图片和字体，
              Look 按当前屏幕算出颜色和像素
   settings/  应用界面：SettingsActivity 切换页面，HomePage 首页，LookPages 配色、大小、手感，
-             KeyPages 按键布局和候选栏按钮，Parts 共用控件和键盘预览，Preferences 保存选择
+             KeyPages 按键布局和候选栏按钮，Phrases 短语缩写，Parts 共用控件和键盘预览，Preferences 保存选择
 engine/   输入引擎：接口、librime 的 Kotlin 封装
   native/    JNI 桥、输入方案，以及下载并编译 librime 和词库的脚本
 tools/    smoke-test.sh：在设备上真实点按键盘并核对结果
