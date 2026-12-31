@@ -7,7 +7,10 @@ enum class KeyAction {
     TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME, SWITCH_LANGUAGE,
 
     // Not on the usual keyboard, for those who add keys of their own
-    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL,
+    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL, PHRASES,
+
+    /** Everything that has no button of its own above the keys. */
+    MORE,
 
     /** Three or four letters, of which the engine finds the right one. The label is one of [Spelling.NINE]. */
     NINE,

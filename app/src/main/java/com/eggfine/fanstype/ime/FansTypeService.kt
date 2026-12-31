@@ -351,6 +351,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.CLIPBOARD -> showPanel(Panel.CLIPS)
             KeyAction.SIGNS -> showPanel(Panel.SIGNS)
             KeyAction.EDITING -> showPanel(Panel.EDITING)
+            KeyAction.PHRASES -> showPanel(Panel.PHRASES)
+            KeyAction.MORE -> Unit
             KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
