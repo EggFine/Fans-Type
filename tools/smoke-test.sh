@@ -109,7 +109,7 @@ clear_field
 # All candidates: one far beyond the row above the keys, and the keys are back once it is chosen
 letters shi; sleep 1; press EXPAND
 wait_for "the panel with all candidates" key_known PANEL 20
-shot panel
+sleep 1; shot panel
 press PANEL 20; sleep 1
 chosen=$(field_text)
 [ -n "$chosen" ] && [ "$chosen" != shi ] || fail "nothing was chosen in the panel (reads '$chosen')"

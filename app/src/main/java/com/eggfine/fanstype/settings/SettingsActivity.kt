@@ -6,10 +6,13 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.Switch
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.engine.FuzzyPinyin
@@ -28,7 +31,18 @@ class SettingsActivity : Activity() {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
         findViewById<Button>(R.id.licenses).setOnClickListener { showLicenses() }
+        keepFieldInView()
         showChoices()
+    }
+
+    /** The keyboard may cover the field, for one when the screen is turned while typing. */
+    private fun keepFieldInView() {
+        val page = findViewById<ScrollView>(R.id.page)
+        val field = findViewById<EditText>(R.id.try_it)
+        page.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val isTyping = field.hasFocus() && page.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+            if (isTyping && bottom - top != oldBottom - oldTop) page.post { page.scrollToDescendant(field) }
+        }
     }
 
     private fun showChoices() {
