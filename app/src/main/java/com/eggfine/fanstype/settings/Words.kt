@@ -49,14 +49,16 @@ internal class Words(private val text: String, boundaries: (String) -> List<Int>
     private fun isInvisible(piece: String) = piece.all { it.isWhitespace() || it.isISOControl() || it.category == CharCategory.FORMAT }
 }
 
-// Without \w, \d and \s, which know more than ASCII on Android but not in unit tests
-private const val START = "(?<![A-Za-z0-9])"
+// Without \w, \d and \s, which know more than ASCII on Android but not in unit tests. Nothing is looked for without a limit,
+// or a long text without spaces takes a second: each place in it may be the beginning of an address.
+private const val ACCENTED = "\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F"
+private const val START = "(?<![A-Za-z0-9$ACCENTED])"
 private const val END = "(?![A-Za-z0-9])"
-private const val MAIL = "$START[A-Za-z0-9][A-Za-z0-9._%+-]*+@[A-Za-z0-9-]++(?:\\.[A-Za-z0-9-]++)++"
+private const val MAIL = "$START[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}+@[A-Za-z0-9-]{1,63}+(?:\\.[A-Za-z0-9-]{1,63}+){1,8}+"
 private const val IN_LINK = "[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%-]*(?<![.,;:!?'()\\[\\]])"
 
 /** With or without https://, up to the first Chinese character, and not with the full stop behind it. */
-private const val LINK = "$START(?:[A-Za-z][A-Za-z0-9+.-]*+://$IN_LINK|(?:[A-Za-z0-9-]++\\.){1,8}(?:[a-z]{2,}|[A-Z]{2,})$END(?:[/:?#]$IN_LINK)?)"
+private const val LINK = "$START(?:[A-Za-z][A-Za-z0-9+.-]{0,20}+://$IN_LINK|(?:[A-Za-z0-9-]{1,63}+\\.){1,8}(?:[a-z]{2,}|[A-Z]{2,})$END(?:[/:?#]$IN_LINK)?)"
 
 /** 138 0000 0000, +86 13800000000, 0571-88888888, 400-800-8888, or the number of a bank card in groups of four. */
 private const val SPACED_NUMBER =
@@ -71,11 +73,17 @@ private val whole = Pattern.compile("($MAIL)|($LINK)|$SPACED_NUMBER|$CODE")
 
 private class Part(val start: Int, val end: Int, val text: String, val isMail: Boolean, val isLink: Boolean)
 
+/** Whether there is an accent, or what makes an emoji of a digit. */
+private fun goesOn(text: String, end: Int): Boolean {
+    val next = text.getOrNull(end) ?: return false
+    return next.category == CharCategory.NON_SPACING_MARK || next.category == CharCategory.ENCLOSING_MARK || next in '\u00C0'..'\u024F' && next.isLetter()
+}
+
 /** One matcher for all of them: Regex.findAll makes a new one each time, and copies the text for it on Android. */
 private fun wholeParts(text: String) = sequence {
     val matcher = whole.matcher(text)
     while (matcher.find()) yield(Part(matcher.start(), matcher.end(), matcher.group(), matcher.start(1) >= 0, matcher.start(2) >= 0))
-}.filter { part -> part.isMail || part.isLink || part.text.any { it in '0'..'9' } }
+}.filter { !goesOn(text, it.end) }.filter { part -> part.isMail || part.isLink || part.text.any { it in '0'..'9' } }
 
 /** Whether it is worth a button: not for a single number, link or word. */
 internal fun canTakeApart(text: String): Boolean {
