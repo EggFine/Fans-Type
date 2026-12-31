@@ -73,7 +73,7 @@ constexpr const char* kNineKeys = "fanstype_nine";
 constexpr int kBackSpace = 0xff08;
 constexpr int kLikely = 30;  // candidates, to look at their Pinyin
 constexpr size_t kMostReadings = 24;
-constexpr size_t kMostShort = 4;  // keys that may be the first letters of syllables, as in the schema
+constexpr size_t kMostShort = 4;  // syllables of which some are only first letters, as in the schema
 
 bool IsKey(char c) { return c >= 'A' && c <= 'Z'; }
 
@@ -296,13 +296,15 @@ std::vector<std::string> Session::Readings() {
   size_t length = 0;
   while (at + length < input.size() && IsKey(input[at + length])) length++;
   const auto keys = input.substr(at, length);
+  auto& segment = context->composition().back();
+  const size_t picked = SplitAtDelimiters(input.substr(segment.start, at - segment.start)).size();
   auto has = [&](const std::map<std::string, std::vector<std::string>>& all, size_t from, const std::string& reading) {
     const auto found = all.find(keys.substr(from, reading.size()));
     return found != all.end() && std::find(found->second.begin(), found->second.end(), reading) != found->second.end();
   };
-  // Whether the keys from there on spell something. Those for abbreviations do only while there are few of them.
+  // Whether the keys behind a first letter spell something. First letters again do only in a short word.
   auto spells = [&](size_t from) {
-    if (keys.size() - from <= kMostShort) return true;
+    if (from == keys.size() || picked + 1 + std::count_if(input.begin() + at + from, input.end(), IsKey) <= kMostShort) return true;
     for (size_t count = 1; count <= keys.size() - from; count++) {
       if (syllables_.count(keys.substr(from, count))) return true;
     }
@@ -314,8 +316,6 @@ std::vector<std::string> Session::Readings() {
       readings.push_back(reading);
     }
   };
-  auto& segment = context->composition().back();
-  const size_t picked = SplitAtDelimiters(input.substr(segment.start, at - segment.start)).size();
   for (int i = 0; i < kLikely; i++) {
     const auto candidate = segment.GetCandidateAt(i);
     if (!candidate) break;
@@ -370,19 +370,14 @@ void Session::Commit() {
   rime::Context* context = syllables_.empty() ? nullptr : ContextOf(id_);
   if (context && !context->composition().empty()) {
     // librime would commit what the candidate leaves over as it is in the input, by the names of the keys
-    auto& composition = context->composition();
-    while (composition.back().GetSelectedCandidate() &&
-           composition.back().GetSelectedCandidate()->end() < context->input().size()) {
-      const size_t start = composition.back().start;
-      context->ConfirmCurrentSelection();
-      if (composition.empty() || composition.back().start <= start) break;
-    }
-    const size_t start = composition.empty() ? 0 : composition.back().start;
-    if ((composition.empty() || !composition.back().GetSelectedCandidate()) && start < context->input().size()) {
-      for (char c : context->input().substr(start)) {
+    const auto candidate = context->composition().back().GetSelectedCandidate();
+    const size_t end = candidate ? candidate->end() : context->composition().back().start;
+    if (end < context->input().size()) {
+      for (char c : context->input().substr(end)) {
         if (c != '\'') rest += static_cast<char>(std::tolower(c));
       }
-      context->set_input(context->input().substr(0, start));
+      if (candidate) context->ConfirmCurrentSelection();  // or fewer keys could bring another to the front
+      context->set_input(context->input().substr(0, end));
     }
   }
   api_->commit_composition(id_);

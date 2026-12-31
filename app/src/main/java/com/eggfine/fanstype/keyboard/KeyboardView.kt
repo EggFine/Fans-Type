@@ -157,6 +157,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private var moveCursor: ((Int) -> Unit)? = null
     private var slideX = 0f
     private var slideY = 0f
+    private var mayScroll = false
     private var hasMovedReadings = false
     private var hasMovedCursor = false
 
@@ -527,6 +528,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 // Fast typists press the next key before lifting the last: type in the order of pressing.
                 releaseAll()
                 slideY = event.getY(index)
+                mayScroll = true
                 press(event.getPointerId(index), event.getX(index), event.getY(index) + newRows) // not before the last key is released
             }
 
@@ -581,7 +583,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
         val from = pressed[pointer] ?: return
         if (from.key.action == KeyAction.SPACE && pointer == holding && slideCursor(x)) return
-        if (from.key.action == KeyAction.READING && pointer == holding && slideReadings(from, y - newRows)) return
+        if (from.key.action == KeyAction.READING && pointer == holding && mayScroll && slideReadings(from, y - newRows)) return
         val to = keys.keyAt(x, y) ?: return
         if (from.key.action == KeyAction.BACKSPACE || to.key.action == KeyAction.BACKSPACE) return
         pressed[pointer] = to
@@ -590,7 +592,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             holdingX = x
             return
         }
-        slideY = y - newRows
+        mayScroll = false // it is on its way to the right key
         hold(pointer, x)
     }
 

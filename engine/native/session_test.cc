@@ -346,6 +346,7 @@ int main(int, char* argv[]) {
   Expect("are committed as such", Split(session->Output(1)).at(0), "你好wwwwww");
   Expect("before a semicolon too", Type(*session, "MGGAMWWWWWW;").at(0), "你好wwwwww；");
   Expect("and a comma", Type(*session, "MGGAMWWWWWW,").at(0), "你好wwwwww，");
+  Expect("letters that could be a word of their own", Type(*session, "MGGAMJJ,").at(0), "你好jj，");
   Expect("nothing left over", Type(*session, "MGGAM,").at(0), "你好，");
   Expect("letters only", Type(*session, "WWWWWW,").at(0), "wwwwww，");
   // Only the beginning of a syllable picked
@@ -357,7 +358,7 @@ int main(int, char* argv[]) {
   Expect("and another", std::find(out.begin() + 2, out.end(), "微信") != out.end() ? "offered" : "missing", "offered");
   session->Clear();
   // Whatever is offered must lead to a candidate for all keys
-  for (const char* keys : {"M", "WW", "JJ", "MGGAM", "WGMMG", "WGMM", "MGWGAMWAG", "GGAMWAGWAG", "PGWGTP"}) {
+  for (const char* keys : {"M", "WW", "JJ", "MGGAM", "WGMMG", "WGMM", "MGWGAMWAG", "GGAMWAGWAG", "PGWGTP", "WWPJ", "WWPJW", "WW'PJ"}) {
     for (size_t i = 0;; i++) {
       Type(*session, keys);
       const auto all = session->Readings();
@@ -369,6 +370,9 @@ int main(int, char* argv[]) {
     }
     session->Clear();
   }
+  out = Type(*session, "W'W");
+  Expect("first letters with a delimiter", std::find(out.begin() + 2, out.end(), "微信") != out.end() ? "offered" : "missing", "offered");
+  session->Clear();
   Type(*session, "MGGAM'");
   session->Process(kBackSpace);
   Expect("Backspace takes only a delimiter of the user's own", Split(session->Output(1)).at(1), "ni hao");
