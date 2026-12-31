@@ -138,6 +138,21 @@ letters hao; press SPACE
 expect "ni好"
 clear_field
 
+# What may follow a word, one after the other, and what a sum comes to
+letters jintian; press SPACE
+wait_for "what follows a word" key_known NO_SUGGESTIONS
+sleep 1; shot suggestions
+press CANDIDATE 0; sleep 1
+followed=$(field_text)
+[[ $followed = 今天?* ]] || fail "nothing follows 今天 (reads '$followed')"
+clear_field
+press SYMBOLS; wait_for "the signs" key_known TEXT +
+press TEXT 6; press TEXT +; press TEXT 7; press LETTERS; sleep 1
+hold 1 TEXT j; sleep 1
+press CANDIDATE 0
+expect "6+7=13"
+clear_field
+
 # All candidates: one far beyond the row above the keys, and the keys are back once it is chosen
 letters shi; sleep 1; press EXPAND
 wait_for "the panel with all candidates" key_known PANEL 20

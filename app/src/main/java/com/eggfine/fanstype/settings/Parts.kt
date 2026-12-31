@@ -261,8 +261,8 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
             shown = wanted
             val look = if (isDark == null) Look(context, design) else Look(context, design, isDark)
             val input = InputView(
-                context, look, preferences, onSelect = {}, onMore = { _, _ -> emptyList() }, isLearned = { false }, onForget = {}, onBackspace = {},
-                onOneHanded = {}, onEmoji = {}, onClip = {}, onTool = {}, Feedback(context, preferences, design),
+                context, look, preferences, onSelect = {}, onMore = { _, _ -> emptyList() }, isLearned = { false }, onForget = {},
+                onDropSuggestions = {}, onBackspace = {}, onOneHanded = {}, onEmoji = {}, onClip = {}, onTool = {}, Feedback(context, preferences, design),
             )
             input.keyboard.chinese = !board.isPad
             input.keyboard.showPage(board)

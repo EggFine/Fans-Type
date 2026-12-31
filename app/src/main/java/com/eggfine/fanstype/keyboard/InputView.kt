@@ -31,6 +31,8 @@ class InputView(
     /** Whether the user can make the engine forget the candidate at this position, and the wish to do so. */
     private val isLearned: (Int) -> Boolean,
     private val onForget: (Int) -> Unit,
+    /** The user would rather see the buttons than what could come next. */
+    onDropSuggestions: () -> Unit,
     onBackspace: () -> Unit,
     /** The user moved the keys to the other side, or back to the full width. */
     onOneHanded: (OneHanded) -> Unit,
@@ -67,6 +69,9 @@ class InputView(
     private val expand =
         panelButton(context, look, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
 
+    private val dropSuggestions =
+        panelButton(context, look, R.drawable.ic_close, R.string.drop_suggestions, feedback) { onDropSuggestions() }
+
     /** Beside the keys while they are at one side. */
     private val strip = LinearLayout(context)
     private val otherSide = panelButton(context, look, R.drawable.ic_other_side, R.string.other_side, feedback) {
@@ -85,6 +90,7 @@ class InputView(
         barRow.addView(tools, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(bar, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(expand, barHeight, barHeight)
+        barRow.addView(dropSuggestions, barHeight, barHeight)
         main.orientation = LinearLayout.VERTICAL
         main.clipChildren = false // what a held key offers is drawn above it, for the first row over the bar
         main.addView(barRow, LinearLayout.LayoutParams.MATCH_PARENT, barHeight)
@@ -122,11 +128,22 @@ class InputView(
         bar.show(candidates)
         showTools()
         expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
+        dropSuggestions.visibility = GONE
         when {
             cover != panel -> Unit
             candidates.isEmpty() -> showKeys()
             else -> panel.show(candidates)
         }
+    }
+
+    /** In the row of the candidates, but Space does not choose one. */
+    fun showSuggestions(suggestions: List<String>) {
+        showCandidates(emptyList())
+        if (suggestions.isEmpty()) return
+        bar.show(suggestions, hasFirst = false)
+        tools.visibility = GONE
+        bar.visibility = VISIBLE
+        dropSuggestions.visibility = VISIBLE
     }
 
     private fun askToForget(index: Int, word: String): Boolean {
@@ -193,6 +210,7 @@ class InputView(
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (expand.visibility == VISIBLE) expand.logAsKey("EXPAND")
+        if (dropSuggestions.visibility == VISIBLE) dropSuggestions.logAsKey("NO_SUGGESTIONS")
         if (strip.visibility == VISIBLE) bothHands.logAsKey("FULL_WIDTH")
     }
 

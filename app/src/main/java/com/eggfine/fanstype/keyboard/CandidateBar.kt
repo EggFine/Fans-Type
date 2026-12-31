@@ -33,6 +33,7 @@ class CandidateBar(
     private val row = LinearLayout(context)
     private var count = 0
     private var complete = true
+    private var hasFirst = true
 
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
 
@@ -46,7 +47,9 @@ class CandidateBar(
         addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, look.barHeight))
     }
 
-    fun show(candidates: List<String>) {
+    /** @param hasFirst whether Space chooses the first one, which then stands out */
+    fun show(candidates: List<String>, hasFirst: Boolean = true) {
+        this.hasFirst = hasFirst
         count = 0
         complete = candidates.isEmpty()
         append(candidates)
@@ -66,9 +69,9 @@ class CandidateBar(
     private fun append(candidates: List<String>) {
         for (candidate in candidates) {
             cell(count).apply {
-                text = candidate
+                text = candidate.take(MOST_SHOWN)
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, look.candidateSize)
-                setTextColor(if (count == 0) look.first else look.text)
+                setTextColor(if (count == 0 && hasFirst) look.first else look.text)
                 maxWidth = if (candidate.length > LONGEST_SENTENCE) phraseWidth else Int.MAX_VALUE
                 isEnabled = true
                 visibility = VISIBLE
@@ -125,5 +128,8 @@ class CandidateBar(
     private companion object {
         /** What is typed letter by letter has to be read to its end before it is chosen. */
         const val LONGEST_SENTENCE = 40
+
+        /** A copied text can be much longer than what there is room for. */
+        const val MOST_SHOWN = 200
     }
 }

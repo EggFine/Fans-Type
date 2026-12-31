@@ -3,6 +3,8 @@ package com.eggfine.fanstype.ime
 import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.EngineOutput
 import com.eggfine.fanstype.engine.InputEngine
+import com.eggfine.fanstype.engine.NextWords
+import java.time.LocalDateTime
 
 /** What the controller needs from the text field and the screen. Implemented by [FansTypeService], and by a fake in tests. */
 interface Editor {
@@ -15,8 +17,20 @@ interface Editor {
     fun performEnter()
     fun showCandidates(candidates: List<String>)
 
+    /** What the user may want to type next, while nothing is composed. */
+    fun showSuggestions(suggestions: List<String>)
+
     /** See [EngineOutput.readings]. */
     fun showReadings(readings: List<String>)
+
+    /** The text in front of the cursor, at most so many characters. */
+    fun textBefore(length: Int): String
+}
+
+/** What the keyboard offers behind a word or a sum. */
+class Suggester(private val nextWords: NextWords?, private val now: () -> LocalDateTime = LocalDateTime::now) {
+    /** @param text what was typed last */
+    fun after(text: String) = nextWords?.after(text).orEmpty().withDates(datesFor(text, now()))
 }
 
 /** Connects the engine and the text field. Contains no Android code, so it runs in plain unit tests. */
@@ -41,6 +55,17 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     var composing = false
         private set
+
+    /** Null when the user wants no suggestions. */
+    var suggester: Suggester? = null
+        set(value) {
+            field = value
+            suggest(emptyList())
+        }
+    private var suggestions = emptyList<String>()
+
+    /** What was typed last without a break, to look for what follows it. */
+    private var lately = ""
 
     /** Whether the field takes no Chinese, whatever the user wants. */
     var bypassEngine = false
@@ -67,6 +92,13 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         engine.reset()
         editor.showCandidates(emptyList())
         editor.showReadings(emptyList())
+        dropSuggestions()
+    }
+
+    /** For a text that has changed without the keyboard, or when the user wants to see something else. */
+    fun dropSuggestions() {
+        lately = ""
+        suggest(emptyList())
     }
 
     /** Drops the word that is being composed. */
@@ -79,8 +111,14 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         if (usesEngine) {
             val output = engine.process(key)
             apply(output)
-            if (output.handled) return
+            if (output.handled) return suggestAfter(output.commit)
         }
+        type(key)
+        suggestAfter(if (key is EngineKey.Character) key.text else (key as? EngineKey.Symbol)?.text.orEmpty())
+    }
+
+    /** Without the engine. */
+    private fun type(key: EngineKey) {
         when (key) {
             is EngineKey.Character -> editor.commitText(key.text)
             is EngineKey.Symbol -> editor.commitText(key.text)
@@ -91,8 +129,41 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         }
     }
 
+    /** Also one of the suggestions, when these are shown instead. */
     fun selectCandidate(index: Int) {
-        if (composing) apply(engine.selectCandidate(index))
+        if (composing) {
+            val output = engine.selectCandidate(index)
+            apply(output)
+            return suggestAfter(output.commit)
+        }
+        val suggestion = suggestions.getOrNull(index) ?: return
+        editor.commitText(suggestion)
+        suggestAfter(suggestion)
+    }
+
+    /** Something to type with one tap that has nothing to do with what is in the field, such as a text that was just copied. */
+    fun offer(text: String) {
+        if (!composing) suggest(listOf(text))
+    }
+
+    private fun suggestAfter(typed: String) {
+        lately = if (typed.isEmpty()) "" else (lately + typed).takeLast(LONGEST_CONTEXT)
+        val suggester = suggester
+        suggest(
+            when {
+                suggester == null || composing || typed.isEmpty() -> emptyList()
+                // A sum is typed key by key, maybe with the cursor moved in between, so the text field knows better
+                typed.last() in "=＝" && (usesEngine || !isPrivate) -> resultsFor(editor.textBefore(LONGEST_SUM))
+                usesEngine -> suggester.after(lately)
+                else -> emptyList()
+            },
+        )
+    }
+
+    private fun suggest(new: List<String>) {
+        if (new.isEmpty() && suggestions.isEmpty()) return
+        suggestions = new
+        editor.showSuggestions(new)
     }
 
     fun pickReading(index: Int) {
@@ -120,5 +191,10 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         }
         editor.showCandidates(output.candidates)
         editor.showReadings(output.readings)
+    }
+
+    private companion object {
+        const val LONGEST_CONTEXT = 12
+        const val LONGEST_SUM = 100
     }
 }

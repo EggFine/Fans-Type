@@ -1,5 +1,6 @@
 package com.eggfine.fanstype.ime
 
+import android.app.KeyguardManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
@@ -15,6 +16,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.DirectEngine
 import com.eggfine.fanstype.engine.EngineKey
+import com.eggfine.fanstype.engine.NextWords
 import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Feedback
@@ -22,6 +24,7 @@ import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardView
+import com.eggfine.fanstype.settings.Clip
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Preferences
 import com.eggfine.fanstype.settings.Setting
@@ -43,6 +46,11 @@ class FansTypeService : InputMethodService(), Editor {
     private var engineStarts = 0
     private var stopObserving = {}
 
+    /** Offered above the keys until the user has done something with it. */
+    private var justCopied: Clip? = null
+
+    @Volatile private var nextWords: NextWords? = null
+
     /** Why there is no Chinese yet, or null when the engine runs. */
     private var engineMessage: Int? = R.string.engine_starting
 
@@ -61,6 +69,7 @@ class FansTypeService : InputMethodService(), Editor {
                 Setting.ENGINE -> startEngine()
                 Setting.DESIGN -> redesign()
                 Setting.OTHER -> {
+                    changeSuggester()
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
                 }
@@ -80,13 +89,20 @@ class FansTypeService : InputMethodService(), Editor {
             val engine = runCatching { RimeEngine.open(applicationContext) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
+            // Read once. The suggestions can do without, and offer dates and sums
+            nextWords = nextWords ?: runCatching { NextWords.load(applicationContext) }.getOrNull()
             mainExecutor.execute {
                 if (start != engineStarts) return@execute
+                changeSuggester()
                 engine?.let { controller.engine = it }
                 engineMessage = if (engine == null) R.string.engine_failed else null
                 showMode()
             }
         }
+    }
+
+    private fun changeSuggester() {
+        if (preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords) else null
     }
 
     override fun onDestroy() {
@@ -106,10 +122,17 @@ class FansTypeService : InputMethodService(), Editor {
             this,
             look,
             preferences,
-            onSelect = controller::selectCandidate,
+            onSelect = {
+                justCopied = null // it is either this, or not wanted
+                controller.selectCandidate(it)
+            },
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
             onForget = controller::forgetCandidate,
+            onDropSuggestions = {
+                justCopied = null
+                controller.dropSuggestions()
+            },
             onBackspace = { controller.onKey(EngineKey.Backspace) },
             onOneHanded = { preferences.oneHanded = it },
             onEmoji = ::typeEmoji,
@@ -180,6 +203,7 @@ class FansTypeService : InputMethodService(), Editor {
         inputView?.showKeys()
         inputView?.keyboard?.reset(padFor(info.inputType))
         suggestShift()
+        offerCopied()
     }
 
     /** A capital where the field asks for one, but only in English: Pinyin has none. */
@@ -226,7 +250,10 @@ class FansTypeService : InputMethodService(), Editor {
         selectionStart = newSelStart
         selectionEnd = newSelEnd
         suggestShift()
-        if (!controller.composing) return
+        if (!controller.composing) {
+            if (newSelEnd == 0 && oldSelEnd > 0) controller.dropSuggestions() // some apps empty the field after sending a message
+            return
+        }
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         // Without composing text this may be a late report about the previous word, unless the app has emptied the field
         val emptied = candidatesEnd < 0 && newSelEnd == 0 && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
@@ -237,6 +264,7 @@ class FansTypeService : InputMethodService(), Editor {
     override fun onEvaluateFullscreenMode() = false
 
     private fun onKey(key: Key, text: String) {
+        if (key.action.typesLabel) justCopied = null
         when (key.action) {
             KeyAction.TEXT -> controller.onKey(EngineKey.Character(text))
             KeyAction.SPACE -> controller.onKey(EngineKey.Space)
@@ -276,6 +304,7 @@ class FansTypeService : InputMethodService(), Editor {
     }
 
     private fun typeSymbol(text: String) {
+        justCopied = null
         controller.onKey(EngineKey.Symbol(text))
         suggestShift()
     }
@@ -292,12 +321,24 @@ class FansTypeService : InputMethodService(), Editor {
 
     /** The system tells the chosen keyboard whenever something is copied. */
     private fun keepClip() {
-        if (!preferences.keepsClips || controller.isPrivate) return // also what is copied out of a password field
+        justCopied = null // whatever comes instead of it
+        if (!preferences.keepsClips && !preferences.suggests || controller.isPrivate) return // also what is copied out of a password field
         val clip = runCatching { clipboard.primaryClip }.getOrNull() ?: return
         if (clip.description.extras?.getBoolean(IS_SENSITIVE) == true) return
-        val text = clip.getItemAt(0).text ?: return // a picture or a file
-        preferences.clips = preferences.clips.adding(text.toString(), System.currentTimeMillis())
-        inputView?.clipsChanged()
+        val text = clip.getItemAt(0).text?.toString() ?: return // a picture or a file
+        if (preferences.keepsClips) {
+            preferences.clips = preferences.clips.adding(text, System.currentTimeMillis())
+            inputView?.clipsChanged()
+        }
+        if (text.isNotBlank() && text.length <= LONGEST_OFFER) justCopied = Clip(text, System.currentTimeMillis())
+        if (isInputViewShown) offerCopied()
+    }
+
+    /** Most of the time what was just copied is about to be pasted. Not on the lock screen, where anyone could read it. */
+    private fun offerCopied() {
+        val clip = justCopied?.takeIf { System.currentTimeMillis() - it.time in 0 until OFFERED_FOR } ?: return
+        if (!preferences.suggests || controller.isPrivate || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        controller.offer(clip.text)
     }
 
     private fun dropOldClips() {
@@ -344,6 +385,12 @@ class FansTypeService : InputMethodService(), Editor {
         inputView?.keyboard?.composing = controller.composing
     }
 
+    override fun showSuggestions(suggestions: List<String>) {
+        inputView?.showSuggestions(suggestions)
+    }
+
+    override fun textBefore(length: Int) = currentInputConnection?.getTextBeforeCursor(length, 0)?.toString().orEmpty()
+
     override fun showReadings(readings: List<String>) {
         inputView?.keyboard?.readings = readings
     }
@@ -358,6 +405,8 @@ class FansTypeService : InputMethodService(), Editor {
     private companion object {
         /** ClipDescription.EXTRA_IS_SENSITIVE, which some apps set before Android 13 as well: for passwords and the like. */
         const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+        const val LONGEST_OFFER = 1000
+        const val OFFERED_FOR = 2 * 60 * 1000L
 
         /** The settings may be open already. */
         const val OPEN_ONCE = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

@@ -27,6 +27,9 @@
     <string name="spelling_jiajia">拼音加加双拼</string>
     <string name="fuzzy">模糊音</string>
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
+    <string name="suggestions">联想</string>
+    <string name="suggestions_summary">提示接下来的词、刚复制的内容，打「今天」提示日期，打「12*3=」提示结果</string>
+    <string name="drop_suggestions">收起联想</string>
     <string name="phrases">短语缩写</string>
     <string name="phrases_summary">打几个字母就出整句，如邮箱、地址</string>
     <string name="phrases_intro">输入中文时打出缩写，短语会排在候选词第一个。短语只存在这部手机上，导出方案时不会带上。</string>

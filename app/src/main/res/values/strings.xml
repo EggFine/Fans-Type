@@ -28,6 +28,9 @@
     <string name="spelling_jiajia">Double: Jiajia</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="suggestions_summary">The next word, today\'s date behind 今天, the result behind 12*3=, and what you have just copied</string>
+    <string name="drop_suggestions">Hide the suggestions</string>
     <string name="phrases">Phrase shortcuts</string>
     <string name="phrases_summary">A few letters for a whole address or sentence</string>
     <string name="phrases_intro">In Chinese mode, type the letters and the phrase is the first candidate. Phrases stay on this phone: an exported design does not contain them.</string>
