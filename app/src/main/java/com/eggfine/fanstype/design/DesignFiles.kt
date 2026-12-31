@@ -24,10 +24,10 @@ class DesignFiles(private val context: Context) {
 
     private fun addPicture(source: ImageDecoder.Source, mostPixels: Int): String {
         val picture = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            // Only a JPEG can be decoded in a smaller size. All others take four bytes for every pixel first, outside of
-            // what counts as the memory of the app, and a tiny file can claim to be huge.
+            // Only a JPEG can be decoded in a smaller size, and even that may need three bytes for every pixel. All others
+            // take four, outside of what counts as the memory of the app, and a tiny file can claim to be huge.
             val pixels = info.size.width.toLong() * info.size.height
-            if (pixels > if (info.mimeType == "image/jpeg") mostPixels * 4 else mostPixels) throw IOException("the picture is too large")
+            if (pixels > if (info.mimeType == "image/jpeg") mostPixels * 2 else mostPixels) throw IOException("the picture is too large")
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.isMutableRequired = false
             // The keyboard is as wide as the screen; a photo is much larger

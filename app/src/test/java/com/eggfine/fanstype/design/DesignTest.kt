@@ -84,6 +84,7 @@ class DesignTest {
         val contrast = Design().with(Theme.CONTRAST)
         assertEquals(1, contrast[Amount.OUTLINE])
         assertEquals(Design(), contrast.with(Theme.PLAIN))
+        assertEquals("also after another colour", Design(), contrast.copy(light = contrast.light.with(Shade.KEY, 0xEEEEEE)).with(Theme.PLAIN))
         val own = Design().with(Amount.OUTLINE, 2)
         assertEquals("what the user has chosen stays", own, own.with(Theme.CONTRAST).with(Theme.PLAIN))
     }

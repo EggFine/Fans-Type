@@ -41,6 +41,10 @@ internal class SettingsState(private val context: Context, val preferences: Pref
     /** The preferences for a page to show: it is drawn again after a change. */
     val current: Preferences get() = changes.let { preferences }
 
+    init {
+        worker.execute { preferences.design.let { files.clean(it, it) } } // what an earlier page has left behind
+    }
+
     /** Shows a design without keeping it yet. The keyboard is only built anew once the finger is lifted. */
     fun preview(design: Design) {
         this.design = design

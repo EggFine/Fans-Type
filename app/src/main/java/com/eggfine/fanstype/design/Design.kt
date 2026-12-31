@@ -81,10 +81,10 @@ data class Design(
     fun with(amount: Amount, value: Int?) =
         copy(amounts = if (value == null) amounts - amount else amounts + (amount to value.coerceIn(amount.range)))
 
-    /** The colours of [theme], and the outline that one of them needs to tell the keys from the background. */
+    /** The colours of [theme], and the outline that one of them needs to tell the keys from the background. A thin outline goes with that theme. */
     fun with(theme: Theme): Design {
         val colored = copy(light = theme.light, dark = theme.dark)
-        val cameWithOutline = light == Theme.CONTRAST.light && dark == Theme.CONTRAST.dark && get(Amount.OUTLINE) == 1
+        val cameWithOutline = (light == Theme.CONTRAST.light || dark == Theme.CONTRAST.dark) && get(Amount.OUTLINE) == 1
         return when {
             theme == Theme.CONTRAST -> colored.with(Amount.OUTLINE, maxOf(1, get(Amount.OUTLINE)))
             cameWithOutline -> colored.with(Amount.OUTLINE, null)

@@ -71,7 +71,7 @@ class Look(context: Context, val design: Design, isDark: Boolean = design.isDark
     private companion object {
         const val LANDSCAPE_BAR = 38f / 46
 
-        /** How much of the screen the keyboard may take. */
+        /** How much of the screen the keyboard may take, without the navigation bar below it. */
         const val MOST = 0.65f
         const val MOST_LANDSCAPE = 0.75f
 

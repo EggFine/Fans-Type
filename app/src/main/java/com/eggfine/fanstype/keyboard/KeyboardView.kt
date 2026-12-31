@@ -41,6 +41,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     /** The position of the key that is being changed, or -1. */
     var picked = -1
         set(value) {
+            if (field == value) return
             field = value
             invalidate()
             accessibility.labelsChanged()
@@ -62,9 +63,11 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /**
      * What a held key offers, in a row above it. The first is over the key and the others go to the side with more room,
-     * in [direction]. The finger picks one by how far it moves, from where it was when the popup opened.
+     * in [direction]. The finger picks one by how far it moves, from where it was when the popup opened: by [step] for each.
      */
-    private class Popup(val key: PlacedKey, val options: List<String>, val direction: Int, val startX: Float, val cellWidth: Float) {
+    private class Popup(
+        val key: PlacedKey, val options: List<String>, val direction: Int, val startX: Float, val cellWidth: Float, val step: Float,
+    ) {
         var selected = 0
     }
 
@@ -173,9 +176,14 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         val key = pressed[holding] ?: return@Runnable
         val centre = (key.left + key.right) / 2
         val options = heldOf(key.key)
-        popup = Popup(key, options, if (centre < width / 2) 1 else -1, holdingX, cellWidthFor(options)).also {
+        val direction = if (centre < width / 2) 1 else -1
+        // The finger cannot leave the screen, so with many wide cells it goes on to the next one sooner
+        val room = if (direction > 0) width - holdingX else holdingX
+        val cellWidth = cellWidthFor(options)
+        val step = minOf(cellWidth, room / maxOf(1, options.lastIndex)).coerceAtLeast(1f)
+        popup = Popup(key, options, direction, holdingX, cellWidth, step).also {
             for (i in it.options.indices) {
-                logAsKey("HELD $i", (holdingX + i * it.direction * popupCellWidth).toInt(), ((key.top + key.bottom) / 2).toInt())
+                logAsKey("HELD $i", (holdingX + i * it.direction * it.step).toInt(), ((key.top + key.bottom) / 2).toInt())
             }
         }
         enlarged = null
@@ -394,7 +402,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 // Fast typists press the next key before lifting the last: type in the order of pressing.
                 releaseAll()
-                press(event.getPointerId(index), event.getX(index), event.getY(index))
+                // That may bring up a page of another height. Its keys are placed from the bottom, but this view still has the old top.
+                val shift = if (isLayoutRequested) wantedHeight - height else 0
+                press(event.getPointerId(index), event.getX(index), event.getY(index) + shift)
             }
 
             MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
@@ -443,7 +453,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         val open = popup
         if (open != null) {
             if (pointer != holding) return
-            open.selected = ((x - open.startX) * open.direction / popupCellWidth).roundToInt().coerceIn(open.options.indices)
+            open.selected = ((x - open.startX) * open.direction / open.step).roundToInt().coerceIn(open.options.indices)
             return
         }
         val from = pressed[pointer] ?: return

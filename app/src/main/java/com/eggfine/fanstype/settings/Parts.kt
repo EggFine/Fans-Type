@@ -31,17 +31,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.eggfine.fanstype.R
@@ -222,22 +219,15 @@ internal fun KeyboardPreview(
     onPick: ((Int) -> Unit)? = null,
 ) {
     val configuration = LocalConfiguration.current // its colours and sizes depend on it
-    AndroidView(
-        ::PreviewFrame,
-        modifier.fillMaxWidth().shrinkTo(configuration.screenHeightDp.dp * share).clip(RoundedCornerShape(16.dp)),
-        update = { it.show(settings.preferences, design, isDark, words, symbols, picked, onPick, Configuration(configuration)) },
-    )
-}
-
-private fun Modifier.shrinkTo(height: Dp) = layout { measurable, constraints ->
-    val whole = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-    val scale = minOf(1f, height.toPx() / whole.height)
-    layout(whole.width, (whole.height * scale).roundToInt()) {
-        if (scale == 1f) whole.place(0, 0) else whole.placeWithLayer(0, 0) {
-            scaleX = scale
-            scaleY = scale
-            transformOrigin = TransformOrigin(0.5f, 0f)
-        }
+    val highest = with(LocalDensity.current) { (configuration.screenHeightDp.dp * share).roundToPx() }
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        AndroidView(
+            ::PreviewFrame, Modifier.clip(RoundedCornerShape(16.dp)),
+            update = {
+                it.highest = highest
+                it.show(settings.preferences, design, isDark, words, symbols, picked, onPick, Configuration(configuration))
+            },
+        )
     }
 }
 
@@ -245,6 +235,13 @@ private val SAMPLE = listOf("你好", "👋", "拟好", "你", "尼", "泥", "�
 
 private class PreviewFrame(context: Context) : FrameLayout(context) {
     private var shown: List<Any?>? = null
+
+    /** In pixels. */
+    var highest = Int.MAX_VALUE
+        set(value) {
+            if (field != value) requestLayout()
+            field = value
+        }
 
     fun show(
         preferences: Preferences, design: Design, isDark: Boolean?, words: List<String>, symbols: Boolean, picked: Int,
@@ -267,6 +264,23 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
         val keyboard = (getChildAt(0) as InputView).keyboard
         keyboard.picked = picked
         keyboard.onPick = onPick
+    }
+
+    /** Shrinks the keyboard here and not in Compose, which would pass on touches as if it had its full size. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val keyboard = getChildAt(0) ?: return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        keyboard.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val scale = minOf(1f, highest.toFloat() / keyboard.measuredHeight.coerceAtLeast(1))
+        keyboard.pivotX = 0f
+        keyboard.pivotY = 0f
+        keyboard.scaleX = scale
+        keyboard.scaleY = scale
+        setMeasuredDimension((width * scale).roundToInt(), (keyboard.measuredHeight * scale).roundToInt())
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        getChildAt(0)?.run { layout(0, 0, measuredWidth, measuredHeight) }
     }
 
     /** The keys make room for the navigation bar, which is not below them here. */
