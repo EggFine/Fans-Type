@@ -90,6 +90,51 @@ class InputControllerTest {
         private fun take(index: Int = 0) = if (typed.isEmpty()) "" else "你尼"[index].toString().also { typed = "" }
     }
 
+    /** Nine keys with many candidates, of which some are learned. Shows the keys as they are. */
+    private class FakeNineKeys(private var chinese: List<String> = List(60) { "字$it" }) : InputEngine {
+        var typed = ""
+        var selected = -1
+        var forgotten = -1
+        private fun output() = EngineOutput(
+            handled = true, composition = typed.lowercase(), candidates = if (typed.isEmpty()) emptyList() else chinese.take(InputEngine.FIRST_CANDIDATES),
+            nineKeys = typed, isPinyin = false,
+        )
+        override fun process(key: EngineKey): EngineOutput {
+            when (key) {
+                is EngineKey.Letters -> typed += key.letters.first()
+                EngineKey.Backspace -> typed = typed.dropLast(1)
+                EngineKey.Space -> return selectCandidate(0)
+                else -> return EngineOutput(handled = false, commit = if (typed.isEmpty()) "" else chinese[0]).also { typed = "" }
+            }
+            return output()
+        }
+        override fun selectCandidate(index: Int): EngineOutput {
+            selected = index
+            typed = ""
+            return EngineOutput(handled = true, commit = chinese[index])
+        }
+        override fun pickReading(index: Int) = output().copy(nineKeys = "")
+        override fun isLearned(index: Int) = index % 2 == 1
+        override fun forget(index: Int): EngineOutput {
+            forgotten = index
+            chinese = chinese - chinese[index]
+            return output()
+        }
+        override fun pinAt(index: Int) = Pin(typed, chinese[index])
+        override fun setPins(pins: List<Pin>): EngineOutput {
+            chinese = (pins.map { it.text } + chinese).distinct()
+            return output()
+        }
+        override fun candidates(from: Int, count: Int) = chinese.drop(from).take(count)
+        override fun reset() { typed = "" }
+        override fun setPrivate(isPrivate: Boolean) = Unit
+        override fun setTraditional(isTraditional: Boolean) = output()
+    }
+
+    private val hello = NineKeyEnglish("gekko 70\nhello 120\n".toByteArray())
+
+    private fun InputController.typeHello() = listOf("GHI", "DEF", "JKL", "JKL", "MNO").forEach { onKey(EngineKey.Letters(it)) }
+
     private val editor = FakeEditor()
 
     private fun InputController.type(text: String) = text.forEach { onKey(EngineKey.Character(it.toString())) }
@@ -582,4 +627,106 @@ class InputControllerTest {
         controller.chinese = false
         assertEquals("they were for Chinese", emptyList<String>(), editor.suggestions)
     }
+
+    @Test
+    fun anEnglishWordOnNineKeysIsTypedAndNotLearned() {
+        val engine = FakeNineKeys()
+        val controller = InputController(engine, editor).apply { english = hello }
+        controller.typeHello()
+        assertEquals(listOf("字0", "hello", "gekko", "字1"), editor.candidates.take(4))
+        controller.selectCandidate(1)
+        assertEquals("hello", editor.text)
+        assertEquals("", editor.composing + engine.typed)
+        assertEquals("the engine did not choose anything", -1, engine.selected)
+        assertEquals(emptyList<String>(), editor.candidates + editor.readings)
+        assertEquals(false, controller.composing)
+    }
+
+    @Test
+    fun theOthersKeepTheirPlaceInTheEngine() {
+        val engine = FakeNineKeys()
+        val controller = InputController(engine, editor).apply { english = hello }
+        for (index in listOf(0, 3, 20, 25)) {
+            controller.typeHello()
+            val shown = editor.candidates[index]
+            editor.text = ""
+            controller.selectCandidate(index)
+            assertEquals(shown, editor.text)
+            assertEquals(if (index == 0) 0 else index - 2, engine.selected)
+        }
+        controller.typeHello()
+        controller.onKey(EngineKey.Space)
+        assertEquals("字23字0", editor.text)
+    }
+
+    @Test
+    fun moreCandidatesGoOnWhereTheFirstOnesEnd() {
+        val controller = InputController(FakeNineKeys(), editor).apply { english = hello }
+        controller.typeHello()
+        val all = editor.candidates.toMutableList()
+        while (true) all += controller.moreCandidates(all.size, 24).ifEmpty { break }
+        assertEquals(List(60) { "字$it" }, all - listOf("hello", "gekko"))
+        assertEquals(62, all.size)
+        controller.selectCandidate(all.indexOf("字57"))
+        assertEquals("字57", editor.text)
+    }
+
+    @Test
+    fun forgettingFindsTheRightWordBehindAnEnglishOne() {
+        val engine = FakeNineKeys()
+        val controller = InputController(engine, editor).apply { english = hello }
+        controller.typeHello()
+        assertEquals(listOf(false, false, false, true, false, true), (0..5).map(controller::isLearned))
+        controller.forgetCandidate(1)
+        assertEquals("nothing is known about an English word", -1, engine.forgotten)
+        controller.forgetCandidate(3)
+        assertEquals(1, engine.forgotten)
+        assertEquals(listOf("字0", "hello", "gekko", "字2"), editor.candidates.take(4))
+    }
+
+    @Test
+    fun pinningFindsTheRightWordBehindAnEnglishOne() {
+        val controller = InputController(FakeNineKeys(), editor).apply { english = hello }
+        controller.typeHello()
+        assertEquals("an English word stays where it is", null, controller.pinAt(1))
+        val pin = controller.pinAt(4)!!
+        assertEquals(editor.candidates[4], pin.text)
+        controller.pins = listOf(pin)
+        assertEquals(listOf("字2", "hello", "gekko", "字0", "字1", "字3"), editor.candidates.take(6))
+        controller.selectCandidate(0)
+        assertEquals("字2", editor.text)
+    }
+
+    @Test
+    fun withoutChineseTheSpaceBarAndSignsTakeTheEnglishWord() {
+        val controller = InputController(FakeNineKeys(emptyList()), editor).apply { english = hello }
+        controller.typeHello()
+        assertEquals(listOf("hello", "gekko"), editor.candidates)
+        controller.onKey(EngineKey.Space)
+        assertEquals("hello", editor.text)
+        controller.typeHello()
+        controller.onKey(EngineKey.Symbol("！"))
+        assertEquals("hellohello！", editor.text)
+    }
+
+    @Test
+    fun aReadingTakesTheEnglishWordsAway() {
+        val controller = InputController(FakeNineKeys(), editor).apply { english = hello }
+        controller.typeHello()
+        controller.pickReading(0)
+        assertEquals(listOf("字0", "字1"), editor.candidates.take(2))
+        assertEquals(true, controller.isLearned(1))
+    }
+
+    @Test
+    fun spacesGoAroundAnEnglishWordOnNineKeys() {
+        val controller = InputController(FakeNineKeys(), editor).apply { english = hello; spacesOut = true }
+        controller.commitChinese()
+        controller.typeHello()
+        controller.selectCandidate(1)
+        controller.commitChinese()
+        assertEquals("好 hello 好", editor.text)
+    }
+
+    private fun InputController.commitChinese() = onKey(EngineKey.Symbol("好"))
 }

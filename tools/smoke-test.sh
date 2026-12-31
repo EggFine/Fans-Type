@@ -231,6 +231,19 @@ press CLIP 0
 expect "世界"
 clear_field
 
+# A longer one can be taken apart, to type only some of its words
+letters nihao; press SPACE; letters shijie; press SPACE; letters nihao; press SPACE
+adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
+sleep 1; press NO_SUGGESTIONS
+sleep 1; press TOOL CLIPBOARD
+wait_for "the button for its words" key_known SPLIT 0
+sleep 1; press SPLIT 0
+wait_for "the words" key_known WORD 1
+sleep 1; press WORD 1; sleep 1; shot clip-words
+press WORDS TYPE
+expect "世界"
+clear_field
+
 # Everything else is behind the first button. A switch there works at once.
 press TOOL MORE
 wait_for "the other functions" key_known BOX TRADITIONAL
@@ -281,10 +294,11 @@ clear_field
 adb shell input keyevent 4; sleep 1 # hides the keyboard
 swipe_page() { adb shell input swipe 300 "$1" 300 "$2" 300; sleep 1; }
 on_screen() { [ -n "$(node "$1")" ]; }
-# tap_on <attribute>: scrolls down until the element with it is there, clear of the navigation bar, which the page goes behind
+# reach [attribute]: scrolls down until the element with it is there, clear of the navigation bar, which the page goes behind
 bar_top=$(($(adb shell wm size | grep -o '[0-9]*' | tail -1) - $(adb shell wm density | grep -o '[0-9]*' | tail -1) * 48 / 160))
+reach() { find_field "$@" && [ $(((y1 + y2) / 2)) -lt $((bar_top - 10)) ] || { swipe_page 1000 600; return 1; }; }
 tap_on() {
-  find_field "$1" && [ $(((y1 + y2) / 2)) -lt $((bar_top - 10)) ] || { swipe_page 1000 600; return 1; }
+  reach "$1" || return 1
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
 }
 # open_page <title>: from the first page to the top of the one that the row with this title leads to
@@ -417,6 +431,8 @@ press TEXT 7; press SYMBOLS; sleep 1; press READING .
 expect "你好你好ni7."
 press SWITCH_LANGUAGE; letters ok; press SWITCH_LANGUAGE
 expect "你好你好ni7.ok"
+nine GHI DEF JKL JKL MNO; sleep 1; shot nine-english; press CANDIDATE 1 # behind the Chinese for the first keys
+expect "你好你好ni7.okhello"
 echo "ok after ${SECONDS}s: nine keys"
 clear_field
 adb shell input keyevent 4; sleep 1
@@ -483,9 +499,10 @@ press ENTER # closes the word, so that it is written
 adb shell am force-stop com.eggfine.fanstype
 adb logcat -c
 adb shell am start -W -n "$activity" > /dev/null
-# The system answers a force-stop by going back to its own keyboard, possibly only after ours was selected again
+# The system answers a force-stop by going back to its own keyboard, possibly only after ours was selected again. The page
+# then begins with the steps to turn ours on, which push the field down.
 reopen_keyboard() {
-  adb shell ime enable "$ime" > /dev/null && adb shell ime set "$ime" > /dev/null && open_keyboard &&
+  adb shell ime enable "$ime" > /dev/null && adb shell ime set "$ime" > /dev/null && reach && open_keyboard &&
     [ "$(adb shell settings get secure default_input_method | tr -d '\r')" = "$ime" ]
 }
 wait_for "the keyboard after a restart" reopen_keyboard
@@ -587,10 +604,11 @@ adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.
 sleep 3 # the page starts again, scrolled away from the field
 wait_for "the keyboard above the gesture line" back_to_field
 sleep 1; shot gestures
-# Plain Android puts its own there. Where it is told to leave that to the navigation bar, as some phones do, the space is ours.
+# Plain Android puts its own there. HyperOS does not, and says in a setting of its own that it uses gestures: then the space is ours.
 if ! key_known FOOT RIGHT && [[ $(adb root) != *cannot* ]]; then
   adb wait-for-device
   adb shell setprop persist.sys.ime.can_render_gestural_nav_buttons false
+  adb shell settings put global force_fsg_nav_bar 1
   adb shell am force-stop com.eggfine.fanstype
   adb logcat -c
   adb shell am start -W -n "$activity" > /dev/null

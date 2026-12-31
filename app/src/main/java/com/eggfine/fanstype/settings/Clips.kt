@@ -1,5 +1,7 @@
 package com.eggfine.fanstype.settings
 
+import androidx.annotation.StringRes
+import com.eggfine.fanstype.R
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -13,6 +15,9 @@ data class Clip(val text: String, val time: Long, val isPinned: Boolean = false)
 private const val MOST_CLIPS = 30
 private const val LONGEST_CLIP = 10_000
 private const val KEPT_FOR = 24 * 60 * 60 * 1000L
+
+/** About as many fit on the panel, so one more has to be looked for. */
+private const val ENOUGH_TO_FILTER = 5
 
 /** The latest first. A text that is there already moves to the front. */
 internal fun List<Clip>.adding(text: String, now: Long): List<Clip> {
@@ -35,4 +40,19 @@ internal fun clipsOf(json: String?): List<Clip> = try {
     (0 until all.length()).map { all.getJSONObject(it) }.map { Clip(it.getString("text"), it.getLong("time"), it.getBoolean("pinned")) }
 } catch (_: JSONException) {
     emptyList()
+}
+
+/** What the list of clips can be narrowed down to. */
+internal enum class ClipFilter(@param:StringRes val title: Int, val matches: (Clip) -> Boolean) {
+    ALL(R.string.clips_all, { true }),
+    PINNED(R.string.clips_pinned, { it.isPinned }),
+    LINKS(R.string.clips_links, { hasLink(it.text) }),
+    NUMBERS(R.string.clips_numbers, { hasNumber(it.text) }),
+}
+
+/** Those that would leave some of the clips. None while the list is so short that it can be seen at a glance. */
+internal fun List<Clip>.filters(): List<ClipFilter> {
+    if (size < ENOUGH_TO_FILTER) return emptyList()
+    val useful = ClipFilter.entries.filter { filter -> filter != ClipFilter.ALL && any(filter.matches) && !all(filter.matches) }
+    return if (useful.isEmpty()) emptyList() else listOf(ClipFilter.ALL) + useful
 }

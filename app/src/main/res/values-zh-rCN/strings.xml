@@ -261,6 +261,13 @@
     <string name="clips_turn_off">关闭剪贴板历史？</string>
     <string name="clips_turn_off_warning">已保存的文字会全部删除，包括固定的。</string>
     <string name="pin">固定</string>
+    <string name="clips_all">全部</string>
+    <string name="clips_pinned">已固定</string>
+    <string name="clips_links">链接</string>
+    <string name="clips_numbers">号码</string>
+    <string name="split_clip">拆词</string>
+    <string name="words_none">全不选</string>
+    <string name="words_type">输入</string>
     <string name="key_signs">符号</string>
     <string name="key_editing">编辑</string>
     <string name="key_phrases">常用语</string>
