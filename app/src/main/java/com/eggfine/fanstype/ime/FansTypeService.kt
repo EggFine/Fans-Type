@@ -199,12 +199,17 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         if (pin != null) preferences.pins -= pin
     }
 
-    /** By default the system lays a grey veil over the navigation bar below the keys, or gives it a colour of its own. */
+    /**
+     * The keyboard reaches behind the navigation bar, as it always does from Android 15 on. Before, the system would keep
+     * that space to itself without telling [InputView], which could not put its own buttons there.
+     * By default there is also a grey veil over the bar, or a colour of its own.
+     */
     private fun blendNavigationBar(look: Look) {
         val window = window.window ?: return
+        window.setDecorFitsSystemWindows(false)
         window.isNavigationBarContrastEnforced = false
         @Suppress("DEPRECATION") // from Android 15 on it is always transparent
-        window.navigationBarColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) Color.TRANSPARENT else look.background
+        window.navigationBarColor = Color.TRANSPARENT
         window.insetsController?.setSystemBarsAppearance(
             if (look.isBackgroundLight) APPEARANCE_LIGHT_NAVIGATION_BARS else 0, APPEARANCE_LIGHT_NAVIGATION_BARS,
         )
