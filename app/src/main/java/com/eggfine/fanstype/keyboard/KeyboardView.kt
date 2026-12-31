@@ -356,7 +356,14 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 // Inside the corner, which cannot be rounder than a half circle
                 val corner = minOf(radius, (placed.right - placed.left) / 2 - gapX(placed), (placed.bottom - placed.top) / 2 - gapY(placed))
                 val x = placed.right - gapX(placed) - maxOf(hintInset, corner * CORNER_X)
-                canvas.drawText(it, x, placed.top + gapY(placed) + maxOf(0f, corner * CORNER_Y - hintInset / 2) - hintPaint.ascent(), hintPaint)
+                hintPaint.textSize = look.hintSize
+                val top = placed.top + gapY(placed) + maxOf(0f, corner * CORNER_Y - hintInset / 2) - hintPaint.ascent()
+                // Beside a letter that has moved up there is no room for a dash of double width
+                if (showsSounds(key)) {
+                    val room = (placed.right - placed.left) * SOUNDS_CORNER_WIDTH
+                    hintPaint.textSize *= minOf(1f, room / hintPaint.measureText(it).coerceAtLeast(1f))
+                }
+                canvas.drawText(it, x, top, hintPaint)
             }
         }
         enlarged?.let { drawEnlarged(canvas, it) }
@@ -579,7 +586,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         if (from.key.action == KeyAction.BACKSPACE || to.key.action == KeyAction.BACKSPACE) return
         pressed[pointer] = to
         if (pointer != holding) return
-        if (to !== from) hold(pointer, x) else holdingX = x
+        if (to === from) {
+            holdingX = x
+            return
+        }
+        slideY = y - newRows
+        hold(pointer, x)
     }
 
     /** Returns whether the finger has begun to slide along the space bar. */
@@ -722,6 +734,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         private const val SOUNDS_SHARE = 0.42f
         private const val SOUNDS_MARGIN = 0.04f
         private const val SOUNDS_WIDTH = 0.92f
+
+        /** Of a key that shows its sounds: the part of its width for what is in the corner. */
+        private const val SOUNDS_CORNER_WIDTH = 0.3f
 
         /** How far the letter above the sounds is from the middle, as a part of the width of the key. */
         private const val SOUNDS_LETTER_X = 0.13f

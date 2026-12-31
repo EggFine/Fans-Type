@@ -33,7 +33,8 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     override fun process(key: EngineKey): EngineOutput {
         if (hasNineKeys && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
         val code = when (key) {
-            is EngineKey.Letters -> key.letters.first().code
+            // Such a key can be on any page of a design, but only one way of spelling knows it
+            is EngineKey.Letters -> if (hasNineKeys) key.letters.first().code else return output(handled = true)
             EngineKey.Separator -> if (composition.isEmpty()) return finishWord() else '\''.code
             is EngineKey.Character -> {
                 val character = key.text.singleOrNull()?.takeIf { it in ' '..'~' } ?: return finishWord()
@@ -102,7 +103,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
 
     private fun output(handled: Boolean): EngineOutput {
         val parts = parse(RimeNative.output(handle, InputEngine.FIRST_CANDIDATES))
-        // Keys that spell nothing are left as the engine calls them, in upper case
+        // Keys that spell nothing are shown as the engine calls them, in upper case
         composition = if (hasNineKeys) parts[1].lowercase() else parts[1]
         val candidates = parts.drop(2)
         hasCandidates = candidates.isNotEmpty()

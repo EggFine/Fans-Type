@@ -49,9 +49,11 @@ class Session {
  private:
   Session(RimeApi* api, RimeSessionId id) : api_(api), id_(id) {}
   void ShowPinyin();
+  std::string TakeCommit();
   RimeApi* api_;
   RimeSessionId id_;
-  // On nine keys: the syllables and their beginnings, by the keys they are typed with. Empty otherwise.
-  std::map<std::string, std::vector<std::string>> syllables_;
+  // On nine keys: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
+  std::map<std::string, std::vector<std::string>> syllables_, initials_;
+  std::string committed_;  // and not handed out yet
   std::string before_pick_;
 };

@@ -28,6 +28,8 @@ speller:
     - erase/^ng$/
     - derive/^(.+)$/\U$1/
     - xlit/BCEFHIKLNOQRSUVXYZ/AADDGGJJMMPPPTTWWW/
+    - abbrev/^([a-z]).+$/$1/ # only in lower case, for the first letters that the user has picked
+    - abbrev/^([zcs]h).+$/$1/
 translator:
   __include: rime_ice.schema:/translator
   max_sentences: 2
@@ -37,12 +39,14 @@ translator:
   always_show_comments: true
   comment_format: []
   preedit_format: []
-# WW for 微信, the first letters of wei xin. Only while there are few keys: for a sentence it finds nothing more, but takes
-# a hundred times as long.
+# WW for 微信, the first letters of wei xin. Only while there are few keys, or behind those that the user has picked: for a
+# sentence it finds nothing more, but takes a hundred times as long.
 recognizer:
   patterns:
-    short: "^[A-Z]{2,6}$"
+    short: "^([A-Z]{2,4}|([a-z]+')+[A-Z]{1,4})$"
 short:
   __include: fanstype_nine.schema:/translator
   prism: fanstype_nine_short
   tag: short
+  max_sentences: 1 # this and the next only for speed
+  enable_word_completion: false
