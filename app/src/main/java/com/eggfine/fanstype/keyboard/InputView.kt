@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Insets
+import android.inputmethodservice.InputMethodService
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -87,6 +88,7 @@ class InputView(
         addView(strip)
         collapse()
         showCandidates(emptyList())
+        applyInsets()
     }
 
     /** @param message shown while there are no candidates */
@@ -213,7 +215,7 @@ internal fun Context.selectableBackground() =
  * `setprop log.tag.FansType DEBUG`.
  */
 internal fun View.logAsKey(name: String, x: Int = width / 2, y: Int = height / 2) {
-    if (!Log.isLoggable(KeyboardView.TAG, Log.DEBUG)) return
+    if (context !is InputMethodService || !Log.isLoggable(KeyboardView.TAG, Log.DEBUG)) return // not the pictures in the settings
     val origin = IntArray(2).also(::getLocationOnScreen)
     Log.d(KeyboardView.TAG, "key $name ${origin[0] + x} ${origin[1] + y}")
 }

@@ -1,12 +1,19 @@
 [versions]
+activity = "1.13.0"
 agp = "9.5.2"
 json = "20261213"
 junit = "4.13.2"
+kotlin = "2.4.21"
+miuix = "0.9.5-rc08"
 
 [libraries]
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
 json = { group = "org.json", name = "json", version.ref = "json" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
+miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuix" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 android-library = { id = "com.android.library", version.ref = "agp" }

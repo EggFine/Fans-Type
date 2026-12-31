@@ -31,7 +31,7 @@ dump() {
   echo "$xml"
 }
 # node [attribute]: the first element with it on screen, by default the text field
-node() { dump | grep -o "<node[^>]*${1:-resource-id=\"com.eggfine.fanstype:id/try_it\"}[^>]*>" | head -1; }
+node() { dump | grep -o "<node[^>]*${1:-resource-id=\"try_it\"}[^>]*>" | head -1; }
 field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/'; }
 field_is() { [ "$(field_text)" = "$1" ]; }
 # Reading the screen fails now and then on a busy device, so the position is kept from the attempt that worked
@@ -152,15 +152,19 @@ clear_field
 # Fuzzy sounds are turned on in the settings and work at once
 adb shell input keyevent 4; sleep 1 # hides the keyboard
 swipe_page() { adb shell input swipe 300 "$1" 300 "$2" 300; sleep 1; }
-turn_on_fuzzy() {
-  node 'text="z c s = zh ch sh"' | grep -q 'checked="true"' && return
-  swipe_page 900 400
-  find_field 'text="z c s = zh ch sh"' && adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) && sleep 1
-  node 'text="z c s = zh ch sh"' | grep -q 'checked="true"'
+on_screen() { [ -n "$(node "$1")" ]; }
+# tap_on <attribute>: scrolls down until the element with it is there
+tap_on() {
+  find_field "$1" || { swipe_page 1000 600; return 1; }
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
 }
+shot home
+wait_for "the row for fuzzy sounds" tap_on 'text="Fuzzy Pinyin"'
+turn_on_fuzzy() { on_screen 'checked="true"' || { tap_on 'text="z c s = zh ch sh"' && on_screen 'checked="true"'; }; }
 wait_for "the switch for fuzzy sounds" turn_on_fuzzy
 shot fuzzy
-back_to_field() { swipe_page 400 1100; find_field && open_keyboard; }
+adb shell input keyevent 4; sleep 1 # to the first page
+back_to_field() { swipe_page 500 1100; find_field && open_keyboard; }
 wait_for "the keyboard after the settings" back_to_field
 # The engine starts again when the switch changes; until then letters are typed as they are
 fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
@@ -171,12 +175,7 @@ clear_field
 # One-handed: the keys move to one side, and the button beside them brings the full width back
 key_x() { key_at TEXT p | cut -d' ' -f1; }
 keys_at_the_left() { [ "$(key_x)" -lt "$1" ]; }
-turn_on_left() {
-  node 'resource-id="com.eggfine.fanstype:id/one_handed_left"' | grep -q 'checked="true"' && return
-  find_field 'resource-id="com.eggfine.fanstype:id/one_handed_left"' || { swipe_page 900 600; return 1; }
-  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
-  node 'resource-id="com.eggfine.fanstype:id/one_handed_left"' | grep -q 'checked="true"'
-}
+turn_on_left() { on_screen 'text="Left"' || tap_on 'text="One-handed keyboard"'; find_field 'text="Left"' && tap_on 'text="Left"'; }
 full=$(key_x)
 adb shell input keyevent 4; sleep 1
 wait_for "the switch for one hand" turn_on_left
@@ -275,4 +274,22 @@ sleep 2
 press SWITCH_LANGUAGE; letters zhongwen
 sleep 1; shot dark
 wait_for "a dark navigation bar" navigation_bar_is dark
+
+# The keyboard as the user wants it: other colours and a row of digits. The bar below it takes the new colour as well.
+press ENTER; clear_field
+adb shell input keyevent 4; sleep 1
+wait_for "the row for colours" tap_on 'text="Colours and background"'
+wait_for "a theme" tap_on 'text="Mint"'
+sleep 1; shot colours
+adb shell input keyevent 4; sleep 1
+wait_for "the row for the keys" tap_on 'text="Keys"'
+wait_for "the switch for digits" tap_on 'text="Digits above the letters"'
+sleep 1; shot keys
+adb shell input keyevent 4; sleep 1
+wait_for "the keyboard with its new keys" back_to_field
+wait_for "a row of digits" key_known TEXT 5
+press TEXT 5; letters nihao; press SPACE
+expect "5你好"
+sleep 1; shot diy
+wait_for "a navigation bar in the new colour" navigation_bar_is dark
 echo "PASS after ${SECONDS}s"

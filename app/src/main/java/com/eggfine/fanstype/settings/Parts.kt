@@ -1,0 +1,256 @@
+package com.eggfine.fanstype.settings
+
+import android.content.Context
+import android.content.res.Configuration
+import android.view.WindowInsets as ViewInsets
+import android.widget.FrameLayout
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Amount
+import com.eggfine.fanstype.design.Design
+import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.keyboard.Feedback
+import com.eggfine.fanstype.keyboard.InputView
+import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * A page that scrolls below its title. Dialogs belong inside [content]: the page draws them.
+ * @param onBack null on the first page, which has a large title instead
+ * @param pinned stays in view while the rest scrolls: above it, or beside it on a wide screen
+ */
+@Composable
+internal fun SettingsPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    onReset: (() -> Unit)? = null,
+    pinned: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior()
+    Scaffold(
+        Modifier.imePadding(),
+        topBar = {
+            if (onBack == null) {
+                TopAppBar(title, scrollBehavior = scrollBehavior)
+            } else {
+                SmallTopAppBar(
+                    title,
+                    navigationIcon = { PageButton(R.drawable.ic_expand, stringResource(R.string.back), Modifier.padding(start = 12.dp), rotation = 90f, onClick = onBack) },
+                    actions = {
+                        if (onReset != null) TextButton(
+                            stringResource(R.string.reset), onReset, Modifier.padding(end = 12.dp), minHeight = 32.dp, cornerRadius = 16.dp,
+                            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp), textStyle = MiuixTheme.textStyles.footnote1,
+                        )
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        val isWide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val page = @Composable { modifier: Modifier ->
+            Column(
+                modifier
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+            ) {
+                content()
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+        if (pinned != null && isWide) {
+            Row(Modifier.padding(padding)) {
+                Box(Modifier.weight(1f).padding(start = 12.dp)) { pinned() }
+                page(Modifier.weight(1f))
+            }
+        } else {
+            Column(Modifier.padding(padding)) {
+                if (pinned != null) Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp)) { pinned() }
+                page(Modifier)
+            }
+        }
+    }
+}
+
+/** A card with rows. */
+@Composable
+internal fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    if (title != null) SmallTitle(title, Modifier.padding(top = 8.dp)) else Spacer(Modifier.height(12.dp))
+    Card(Modifier.fillMaxWidth(), content = content)
+}
+
+@Composable
+internal fun Note(text: String) = Text(
+    text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+    color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.footnote1,
+)
+
+@Composable
+internal fun PageButton(
+    icon: Int, description: String, modifier: Modifier = Modifier, rotation: Float = 0f, enabled: Boolean = true, onClick: () -> Unit,
+) = IconButton(onClick, modifier, enabled) {
+    val color = MiuixTheme.colorScheme.onSurface
+    Icon(painterResource(icon), description, Modifier.rotate(rotation), tint = if (enabled) color else color.copy(alpha = 0.25f))
+}
+
+/** A choice between two sides of a page. On a card, or its frame would have the colour of the page. */
+@Composable
+internal fun Tabs(first: String, second: String, isSecond: Boolean, onSelect: (isSecond: Boolean) -> Unit) = TabRowWithContour(
+    listOf(first, second), if (isSecond) 1 else 0, { onSelect(it == 1) }, Modifier.fillMaxWidth().padding(12.dp), maxWidth = 600.dp,
+)
+
+/** Two buttons side by side, the second one being the usual choice. */
+@Composable
+internal fun Buttons(first: String, second: String, onFirst: () -> Unit, onSecond: () -> Unit, modifier: Modifier = Modifier, isEnabled: Boolean = true) =
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(first, onFirst, Modifier.weight(1f))
+        TextButton(second, onSecond, Modifier.weight(1f), enabled = isEnabled, colors = ButtonDefaults.textButtonColorsPrimary())
+    }
+
+/** A slider for a number of the design. Moves the preview at once, and the keyboard when the finger is lifted. */
+@Composable
+internal fun AmountRow(settings: SettingsState, amount: Amount, @StringRes title: Int, unit: String, @StringRes unset: Int? = null, enabled: Boolean = true) {
+    val design = settings.design
+    val range = amount.range.first.toFloat()..amount.range.last.toFloat()
+    SliderPreference(
+        design[amount].toFloat(),
+        { settings.preview(settings.design.with(amount, it.roundToInt())) },
+        title = stringResource(title),
+        valueText = if (unset != null && !design.isSet(amount)) stringResource(unset) else "${design[amount]}$unit",
+        enabled = enabled,
+        valueRange = range,
+        onValueChangeFinished = settings::keepPreview,
+    )
+}
+
+/** Asks for a line of text. Only the finished text is stored, as every change builds the keyboard anew that is typing it. */
+@Composable
+internal fun TextDialog(title: String, summary: String?, text: String, onDismiss: () -> Unit, isValid: (String) -> Boolean = { true }, onText: (String) -> Unit) {
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(0, text.length))) }
+    val focus = remember { FocusRequester() }
+    OverlayDialog(true, title = title, summary = summary, onDismissRequest = onDismiss) {
+        Column {
+            TextField(value, { value = it }, Modifier.fillMaxWidth().focusRequester(focus).testTag("text"), singleLine = true)
+            Spacer(Modifier.height(16.dp))
+            Buttons(stringResource(R.string.cancel), stringResource(R.string.ok), onDismiss, { onText(value.text) }, isEnabled = isValid(value.text))
+        }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    }
+}
+
+@Composable
+internal fun ConfirmDialog(title: String, summary: String, onDismiss: () -> Unit, onConfirm: () -> Unit, content: @Composable () -> Unit = {}) =
+    OverlayDialog(true, title = title, summary = summary, onDismissRequest = onDismiss) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            content()
+            Buttons(stringResource(R.string.cancel), stringResource(R.string.ok), onDismiss, onConfirm)
+        }
+    }
+
+/**
+ * The keyboard itself, as the design makes it.
+ * @param isDark which colours to show, or null for those in use now
+ * @param words candidates to show; without them the bar has room for the tools
+ * @param onPick called with the position of the touched key. Without it the keys can be pressed, but type nothing.
+ */
+@Composable
+internal fun KeyboardPreview(
+    settings: SettingsState,
+    modifier: Modifier = Modifier,
+    design: Design = settings.design,
+    isDark: Boolean? = null,
+    words: List<String> = SAMPLE,
+    symbols: Boolean = false,
+    picked: Int = -1,
+    onPick: ((Int) -> Unit)? = null,
+) {
+    val configuration = LocalConfiguration.current // its colours and sizes depend on it
+    AndroidView(
+        ::PreviewFrame,
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+        update = { it.show(settings.preferences, design, isDark, words, symbols, picked, onPick, Configuration(configuration)) },
+    )
+}
+
+private val SAMPLE = listOf("你好", "👋", "拟好", "你", "尼", "泥", "逆", "拟")
+
+private class PreviewFrame(context: Context) : FrameLayout(context) {
+    private var shown: List<Any?>? = null
+
+    fun show(
+        preferences: Preferences, design: Design, isDark: Boolean?, words: List<String>, symbols: Boolean, picked: Int,
+        onPick: ((Int) -> Unit)?, configuration: Configuration,
+    ) {
+        val wanted = listOf(design, isDark, words, symbols, configuration)
+        if (wanted != shown) {
+            shown = wanted
+            val look = if (isDark == null) Look(context, design) else Look(context, design, isDark)
+            val input = InputView(
+                context, look, onSelect = {}, onMore = { _, _ -> emptyList() }, isLearned = { false }, onForget = {}, onBackspace = {},
+                onOneHanded = {}, onTool = {}, Feedback(context, preferences, design),
+            )
+            input.keyboard.chinese = true
+            input.keyboard.showPage(symbols)
+            input.showCandidates(words)
+            removeAllViews()
+            addView(input, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        }
+        val keyboard = (getChildAt(0) as InputView).keyboard
+        keyboard.picked = picked
+        keyboard.onPick = onPick
+    }
+
+    /** The keys make room for the navigation bar, which is not below them here. */
+    override fun dispatchApplyWindowInsets(insets: ViewInsets): ViewInsets = insets
+}

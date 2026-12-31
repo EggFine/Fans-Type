@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -16,6 +17,10 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    buildFeatures {
+        compose = true
     }
 
     buildTypes {
@@ -39,6 +44,9 @@ android {
 
 dependencies {
     implementation(project(":engine"))
+    implementation(libs.activity.compose)
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
     testImplementation(libs.junit)
     testImplementation(libs.json) // Android's own does nothing in unit tests
 }

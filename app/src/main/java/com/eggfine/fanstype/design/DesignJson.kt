@@ -2,6 +2,7 @@ package com.eggfine.fanstype.design
 
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
+import com.eggfine.fanstype.keyboard.nameOf
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -37,7 +38,7 @@ internal fun designOf(json: JSONObject): Design {
         font = fileName(json.optString("font")),
         letters = rowsOf(json.optJSONArray("letters")),
         symbols = rowsOf(json.optJSONArray("symbols")),
-        tools = keysOf(json.optJSONArray("tools"), Design.MAX_TOOLS),
+        tools = keysOf(json.optJSONArray("tools"), Design.MAX_TOOLS).filter { it.action == KeyAction.TEXT || nameOf(it.action) != null },
     )
     val amounts = json.optJSONObject("amounts") ?: JSONObject()
     for (amount in Amount.entries) if (amounts.optInt(amount.name, -1) >= 0) design = design.with(amount, amounts.getInt(amount.name))
