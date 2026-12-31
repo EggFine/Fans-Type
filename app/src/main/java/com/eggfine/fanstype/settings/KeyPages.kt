@@ -1,20 +1,21 @@
 package com.eggfine.fanstype.settings
 
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Box
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.cut
@@ -23,14 +24,18 @@ import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardLayout
+import com.eggfine.fanstype.keyboard.labelOfTraditional
 import com.eggfine.fanstype.keyboard.nameOf
 import com.eggfine.fanstype.keyboard.pictureOf
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** What a key can do, as it is called on the pages. */
 internal val KeyAction.title
@@ -288,7 +293,7 @@ internal fun ToolsPage(settings: SettingsState, onBack: () -> Unit) {
             for (action in TOOLS) {
                 if (tools.any { it.action == action }) continue
                 ArrowPreference(
-                    stringResource(action.title), startAction = { ToolPicture(action) }, enabled = !isFull, onClick = { change(tools + Key(action, "")) },
+                    stringResource(action.title), startAction = { ToolPicture(action, !isFull) }, enabled = !isFull, onClick = { change(tools + Key(action, "")) },
                 )
             }
             ArrowPreference(stringResource(R.string.phrase), summary = stringResource(R.string.phrase_summary), enabled = !isFull, onClick = { asksForPhrase = true })
@@ -303,10 +308,13 @@ internal fun ToolsPage(settings: SettingsState, onBack: () -> Unit) {
     }
 }
 
-/** What the button shows, or an empty place of the same width for one with words on it. */
+/** What the button shows, or an empty place of the same width for one with a phrase on it. */
 @Composable
-private fun ToolPicture(action: KeyAction) = Box(Modifier.size(24.dp)) {
-    pictureOf(action)?.let { Icon(painterResource(it), null, tint = MiuixTheme.colorScheme.onSurface) }
+private fun ToolPicture(action: KeyAction, enabled: Boolean = true) = Box(Modifier.padding(end = 14.dp).size(24.dp), contentAlignment = Alignment.Center) {
+    val color = MiuixTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.3f) }
+    val picture = pictureOf(action)
+    if (picture != null) Icon(painterResource(picture), null, tint = color)
+    if (action == KeyAction.TRADITIONAL) Text(labelOfTraditional(true), Modifier.clearAndSetSemantics {}, color = color, style = MiuixTheme.textStyles.body1)
 }
 
 private fun <T> List<T>.swapping(a: Int, b: Int) = toMutableList().also { it[a] = this[b]; it[b] = this[a] }
