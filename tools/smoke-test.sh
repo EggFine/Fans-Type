@@ -231,6 +231,19 @@ press CLIP 0
 expect "世界"
 clear_field
 
+# A longer one can be taken apart, to type only some of its words
+letters nihao; press SPACE; letters shijie; press SPACE; letters nihao; press SPACE
+adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
+sleep 1; press NO_SUGGESTIONS
+sleep 1; press TOOL CLIPBOARD
+wait_for "the button for its words" key_known SPLIT 0
+sleep 1; press SPLIT 0
+wait_for "the words" key_known WORD 1
+sleep 1; press WORD 1; sleep 1; shot clip-words
+press WORDS TYPE
+expect "世界"
+clear_field
+
 # Everything else is behind the first button. A switch there works at once.
 press TOOL MORE
 wait_for "the other functions" key_known BOX TRADITIONAL
