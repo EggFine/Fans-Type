@@ -318,4 +318,16 @@ class InputControllerTest {
         controller.selectCandidate(0)
         assertEquals("copied", editor.text)
     }
+
+    @Test
+    fun whatWasTypedBeforeCountsForTheNextWord() {
+        val controller = suggesting("你\t好", "你你\t们")
+        repeat(2) {
+            controller.type("n")
+            controller.onKey(EngineKey.Space)
+        }
+        assertEquals(listOf("们", "好"), editor.suggestions)
+        controller.chinese = false
+        assertEquals("they were for Chinese", emptyList<String>(), editor.suggestions)
+    }
 }

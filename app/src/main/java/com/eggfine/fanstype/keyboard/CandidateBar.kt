@@ -73,6 +73,8 @@ class CandidateBar(
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, look.candidateSize)
                 setTextColor(if (count == 0 && hasFirst) look.first else look.text)
                 maxWidth = if (candidate.length > LONGEST_SENTENCE) phraseWidth else Int.MAX_VALUE
+                // Spoken while typing, so that the user knows what the space bar will choose
+                accessibilityLiveRegion = if (count == 0 && hasFirst) ACCESSIBILITY_LIVE_REGION_POLITE else ACCESSIBILITY_LIVE_REGION_NONE
                 isEnabled = true
                 visibility = VISIBLE
             }
@@ -97,8 +99,6 @@ class CandidateBar(
             }
             cell.isHapticFeedbackEnabled = false // left to Feedback
             cell.setOnLongClickListener { onHold(index, cell.text.toString()) }
-            // Spoken while typing, so that the user knows what the space bar will choose
-            if (index == 0) cell.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
             row.addView(cell, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
 

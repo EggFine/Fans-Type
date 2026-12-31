@@ -178,6 +178,7 @@ press TOOL 1; sleep 1; shot clips-off
 press CLIPS_ON; press KEYS; sleep 1
 letters shijie; press SPACE
 adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
+sleep 1; press NO_SUGGESTIONS # the text is on offer above the keys as well
 sleep 1; press TOOL 1
 wait_for "the copied text" key_known CLIP 0
 sleep 1; shot clips

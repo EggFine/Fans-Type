@@ -83,6 +83,7 @@ class InputView(
     private val barRow = LinearLayout(context)
     private val main = LinearLayout(context)
     private var candidates = emptyList<String>()
+    private var suggestions = emptyList<String>()
 
     init {
         val barHeight = look.barHeight
@@ -111,24 +112,16 @@ class InputView(
 
     /** @param message shown while there are no candidates */
     fun showMessage(message: String) {
+        if (message.isNotEmpty()) suggestions = emptyList()
         bar.message = message
-        showTools()
-    }
-
-    /** In the place of the candidates while there are none. */
-    private fun showTools() {
-        val shows = candidates.isEmpty() && bar.message.isEmpty() && tools.childCount > 0
-        tools.visibility = if (shows) VISIBLE else GONE
-        bar.visibility = if (shows) GONE else VISIBLE
+        showBar()
     }
 
     fun showCandidates(candidates: List<String>) {
         this.candidates = candidates
+        if (candidates.isNotEmpty()) suggestions = emptyList()
         forgetBar.hide() // the positions have changed
-        bar.show(candidates)
-        showTools()
-        expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
-        dropSuggestions.visibility = GONE
+        showBar()
         when {
             cover != panel -> Unit
             candidates.isEmpty() -> showKeys()
@@ -136,14 +129,22 @@ class InputView(
         }
     }
 
-    /** In the row of the candidates, but Space does not choose one. */
+    /** In the row of the candidates while there are none, but Space does not choose one. */
     fun showSuggestions(suggestions: List<String>) {
-        showCandidates(emptyList())
-        if (suggestions.isEmpty()) return
-        bar.show(suggestions, hasFirst = false)
-        tools.visibility = GONE
-        bar.visibility = VISIBLE
-        dropSuggestions.visibility = VISIBLE
+        if (suggestions == this.suggestions) return
+        this.suggestions = suggestions
+        showBar()
+    }
+
+    /** The candidates, or else the suggestions, or else the message or the buttons. */
+    private fun showBar() {
+        val suggests = candidates.isEmpty() && suggestions.isNotEmpty()
+        bar.show(if (suggests) suggestions else candidates, hasFirst = !suggests)
+        val showsTools = candidates.isEmpty() && !suggests && bar.message.isEmpty() && tools.childCount > 0
+        tools.visibility = if (showsTools) VISIBLE else GONE
+        bar.visibility = if (showsTools) GONE else VISIBLE
+        expand.visibility = if (candidates.isEmpty()) GONE else VISIBLE
+        dropSuggestions.visibility = if (suggests) VISIBLE else GONE
     }
 
     private fun askToForget(index: Int, word: String): Boolean {

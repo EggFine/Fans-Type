@@ -16,7 +16,7 @@ internal fun datesFor(text: String, now: LocalDateTime): List<String> {
     val day = DAYS.entries.find { text.endsWith(it.key) }?.let { now.toLocalDate().plusDays(it.value) }
     return when {
         day != null -> listOf(day.format(MONTH_AND_DAY), day.format(WEEKDAY), day.format(FULL_DATE))
-        text.endsWith("现在") || text.endsWith("时间") -> listOf(now.format(TIME), now.format(TIME_IN_WORDS))
+        text.endsWith("现在") || text.endsWith("时间") -> listOf(now.format(TIME), now.format(if (now.minute == 0) HOUR_IN_WORDS else TIME_IN_WORDS))
         text.endsWith("日期") -> now.toLocalDate().let { listOf(it.format(FULL_DATE), it.toString(), it.format(MONTH_AND_DAY)) }
         text.endsWith("星期") -> listOf(weekdayOf(now.toLocalDate()))
         else -> emptyList()
@@ -29,7 +29,8 @@ private val MONTH_AND_DAY = format("M月d日")
 private val FULL_DATE = format("yyyy年M月d日")
 private val WEEKDAY = format("EEEE")
 private val TIME = format("HH:mm")
-private val TIME_IN_WORDS = format("H点m分")
+private val TIME_IN_WORDS = format("H点mm分")
+private val HOUR_IN_WORDS = format("H点整")
 private fun weekdayOf(day: LocalDate) = day.format(WEEKDAY).removePrefix("星期")
 
 /**
@@ -40,11 +41,13 @@ internal fun resultsFor(text: String): List<String> {
     if (!text.endsWith('=') && !text.endsWith('＝')) return emptyList()
     val before = text.dropLast(1)
     val end = before.takeLastWhile { it in "0123456789.+-*/()%×÷−（） ," }
+    if (end.length >= LONGEST_SUM - 1) return emptyList() // it may have begun even earlier
     val whole = end.replace(SPACE_AROUND_SIGN, "$1").replace(COMMA_IN_NUMBER, "").trim()
     val digits = whole.substringAfterLast(' ').substringAfterLast(',') // others may be about something else
     // It would be a part of something else, such as a name or a longer number in another writing
     val previous = before.dropLast(end.length).lastOrNull().takeIf { digits == whole && !end.startsWith(' ') }
     if (previous != null && (previous.isLetterOrDigit() && previous < '\u0100' || previous in "_=#$&")) return emptyList()
+    if (previous?.isLetter() == true && digits.firstOrNull() in "-−".toSet()) return emptyList() // 100元-20 has no number in front
     digits.toBigDecimalOrNull()?.let { number ->
         return if (digits.first().isDigit() && digits.last().isDigit()) listOfNotNull(amountInChinese(number), numberInChinese(number)) else emptyList()
     }
@@ -58,10 +61,14 @@ private val COMMA_IN_NUMBER = Regex("(?<=\\d),(?=\\d{3}(\\D|$))")
 
 private fun written(number: BigDecimal): String {
     val rounded = number.setScale(minOf(DECIMALS, maxOf(0, number.scale())), RoundingMode.HALF_UP).stripTrailingZeros()
-    return (if (rounded.signum() == 0) BigDecimal.ZERO else rounded).toPlainString()
+    return if (rounded.signum() != 0) rounded.toPlainString() else number.round(MathContext(DIGITS_OF_TINY)).stripTrailingZeros().toPlainString()
 }
 
 private const val DECIMALS = 8
+private const val DIGITS_OF_TINY = 6
+
+/** How much of the text in front of the equals sign is looked at. */
+internal const val LONGEST_SUM = 100
 
 /** Puts them behind the most likely words, which are wanted more often. */
 internal fun List<String>.withDates(dates: List<String>) = (take(BEFORE_DATES) + dates + drop(BEFORE_DATES)).distinct()
@@ -152,6 +159,7 @@ private fun wholeInChinese(number: String, digits: String, units: String): Strin
     var skipped = false // a zero is said once, however many there are, and not at the end
     for (index in groups.indices.reversed()) {
         val group = groups[index]
+        if (index < groups.lastIndex && groups[index + 1].any { it != '0' }) skipped = false // 十万七千
         var isEmpty = true
         for ((i, digit) in group.withIndex()) {
             if (digit == '0') {

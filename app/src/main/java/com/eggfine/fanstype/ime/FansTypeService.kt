@@ -93,7 +93,7 @@ class FansTypeService : InputMethodService(), Editor {
             nextWords = nextWords ?: runCatching { NextWords.load(applicationContext) }.getOrNull()
             mainExecutor.execute {
                 if (start != engineStarts) return@execute
-                changeSuggester()
+                changeSuggester(isLoaded = true)
                 engine?.let { controller.engine = it }
                 engineMessage = if (engine == null) R.string.engine_failed else null
                 showMode()
@@ -101,8 +101,9 @@ class FansTypeService : InputMethodService(), Editor {
         }
     }
 
-    private fun changeSuggester() {
-        if (preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords) else null
+    /** @param isLoaded whether there are more words to suggest than before */
+    private fun changeSuggester(isLoaded: Boolean = false) {
+        if (isLoaded || preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords) else null
     }
 
     override fun onDestroy() {
@@ -197,6 +198,7 @@ class FansTypeService : InputMethodService(), Editor {
         // The text may be another, though: some empty the field that way after sending a message.
         if (restarting && info.inputType == shownInputType) {
             inputView?.keyboard?.suggestShift(false) // what the user made of the last suggestion belongs to the old text
+            offerCopied()
             return suggestShift()
         }
         shownInputType = info.inputType
@@ -226,6 +228,7 @@ class FansTypeService : InputMethodService(), Editor {
             }
         }
         if (start < 0 || end < 0) return null
+        controller.dropSuggestions() // they are for the old place
         return CursorSlide(connection, minOf(start, end), maxOf(start, end))::move
     }
 
@@ -251,7 +254,10 @@ class FansTypeService : InputMethodService(), Editor {
         selectionEnd = newSelEnd
         suggestShift()
         if (!controller.composing) {
-            if (newSelEnd == 0 && oldSelEnd > 0) controller.dropSuggestions() // some apps empty the field after sending a message
+            if (newSelEnd == 0 && oldSelEnd > 0) { // some apps empty the field after sending a message
+                controller.dropSuggestions()
+                offerCopied() // it may have been cut out of there
+            }
             return
         }
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
