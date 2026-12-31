@@ -98,7 +98,8 @@ slide() {
   step=$(($(adb shell wm density | grep -o '[0-9]*' | tail -1) * 10 / 160)) # keyboard_slide_step
   if [ "$1" -lt 0 ]; then step=$((-step)); fi
   start=$((x + step * 5 / 4)) end=$((x + step * 5 / 4 + step * ${1#-} + step / 4))
-  adb shell "input motionevent DOWN $x $y; input motionevent MOVE $start $y; input motionevent MOVE $end $y; input motionevent UP $end $y"
+  # Events within 20 ms of each other make Android guess where the finger is, which can cost a step
+  adb shell "input motionevent DOWN $x $y; sleep 0.2; input motionevent MOVE $start $y; sleep 0.2; input motionevent MOVE $end $y; sleep 0.2; input motionevent UP $end $y"
 }
 # navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
 navigation_bar_is() {
@@ -360,8 +361,8 @@ expect "Hi 1@"
 shot symbols
 adb shell cmd uimode night yes > /dev/null
 sleep 2
-tap_field
-sleep 2
+# Where the field was found last may be a button above the keys by now
+wait_for "the keyboard in the dark" open_keyboard
 press SWITCH_LANGUAGE; letters zhongwen
 sleep 1; shot dark
 wait_for "a dark navigation bar" navigation_bar_is dark
