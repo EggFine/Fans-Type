@@ -281,10 +281,11 @@ clear_field
 adb shell input keyevent 4; sleep 1 # hides the keyboard
 swipe_page() { adb shell input swipe 300 "$1" 300 "$2" 300; sleep 1; }
 on_screen() { [ -n "$(node "$1")" ]; }
-# tap_on <attribute>: scrolls down until the element with it is there, clear of the navigation bar, which the page goes behind
+# reach [attribute]: scrolls down until the element with it is there, clear of the navigation bar, which the page goes behind
 bar_top=$(($(adb shell wm size | grep -o '[0-9]*' | tail -1) - $(adb shell wm density | grep -o '[0-9]*' | tail -1) * 48 / 160))
+reach() { find_field "$@" && [ $(((y1 + y2) / 2)) -lt $((bar_top - 10)) ] || { swipe_page 1000 600; return 1; }; }
 tap_on() {
-  find_field "$1" && [ $(((y1 + y2) / 2)) -lt $((bar_top - 10)) ] || { swipe_page 1000 600; return 1; }
+  reach "$1" || return 1
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1
 }
 # open_page <title>: from the first page to the top of the one that the row with this title leads to
@@ -483,9 +484,10 @@ press ENTER # closes the word, so that it is written
 adb shell am force-stop com.eggfine.fanstype
 adb logcat -c
 adb shell am start -W -n "$activity" > /dev/null
-# The system answers a force-stop by going back to its own keyboard, possibly only after ours was selected again
+# The system answers a force-stop by going back to its own keyboard, possibly only after ours was selected again. The page
+# then begins with the steps to turn ours on, which push the field down.
 reopen_keyboard() {
-  adb shell ime enable "$ime" > /dev/null && adb shell ime set "$ime" > /dev/null && open_keyboard &&
+  adb shell ime enable "$ime" > /dev/null && adb shell ime set "$ime" > /dev/null && reach && open_keyboard &&
     [ "$(adb shell settings get secure default_input_method | tr -d '\r')" = "$ime" ]
 }
 wait_for "the keyboard after a restart" reopen_keyboard
