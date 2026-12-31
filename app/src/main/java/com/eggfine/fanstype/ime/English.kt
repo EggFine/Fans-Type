@@ -76,8 +76,8 @@ class English(private val table: ByteArray) {
     }
 
     private fun String.withCapitalsOf(typed: String) = when {
-        typed.length > 1 && typed.none { it.isLowerCase() } -> uppercase()
-        typed.first().isUpperCase() -> replaceFirstChar { it.uppercase() }
+        typed.count { it.isLetter() } > 1 && typed.none { it.isLowerCase() } -> uppercase()
+        typed.first().isUpperCase() && none { it.isUpperCase() } -> replaceFirstChar { it.uppercase() } // iPhone stays as it is
         else -> this
     }
 

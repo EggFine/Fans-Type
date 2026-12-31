@@ -441,6 +441,9 @@ letters keyb; sleep 1; shot english
 press CANDIDATE 0; press TEXT ,
 expect "keyboard,"
 clear_field
+letters keyb; sleep 1; press CANDIDATE 0; swipe_up m # a question mark
+expect "keyboard?"
+clear_field
 press SHIFT; press TEXT h; press TEXT i; press SPACE; press TEXT x
 expect "Hi x"
 shot letters

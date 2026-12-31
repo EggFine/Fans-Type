@@ -23,6 +23,8 @@ class EnglishTest {
         assertTrue(english.completions("th").containsAll(listOf("the", "this", "that")))
         assertEquals("Hello", english.completions("Hell").first { it.startsWith("Hello") })
         assertEquals("KEYBOARD", english.completions("KEYB").first())
+        assertTrue("iPhone" in english.completions("Iph"))
+        assertTrue("I'm" in english.completions("I'"))
     }
 
     @Test

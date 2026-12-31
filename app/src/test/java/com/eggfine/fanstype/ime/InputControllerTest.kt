@@ -24,6 +24,8 @@ class InputControllerTest {
         override fun showSuggestions(suggestions: List<String>) { this.suggestions = suggestions }
         override fun replaceBefore(length: Int, text: String) { this.text = this.text.dropLast(length) + text }
         override fun textBefore(length: Int) = text.takeLast(length)
+        var after = ""
+        override fun textAfter(length: Int) = after.take(length)
         override fun showReadings(readings: List<String>) { this.readings = readings }
         override fun deleteBackward() { text = text.dropLast(1) }
         override fun performEnter() { enters++ }
@@ -356,6 +358,50 @@ class InputControllerTest {
         controller.start(bypassEngine = true)
         controller.type("hel")
         assertEquals("an address is no English", emptyList<String>(), editor.suggestions)
+    }
+
+    @Test
+    fun followsACursorThatWasMovedByATap() {
+        val controller = suggesting()
+        controller.chinese = false
+        controller.type("wor")
+        editor.text = "say he"
+        controller.type("l")
+        assertEquals(listOf("help", "hello", "Helsinki"), editor.suggestions)
+        controller.selectCandidate(1)
+        assertEquals("say hello ", editor.text)
+        editor.text = "foo "
+        controller.type(",")
+        assertEquals("another space stays", "foo ,", editor.text)
+    }
+
+    @Test
+    fun leavesWhatFollowsTheWordAlone() {
+        val controller = suggesting()
+        controller.chinese = false
+        editor.after = "o"
+        controller.type("hel")
+        assertEquals("in the middle of a word", emptyList<String>(), editor.suggestions)
+        controller.finish()
+        editor.text = ""
+        editor.after = " world"
+        controller.type("hel")
+        controller.selectCandidate(0)
+        assertEquals("there is a space already", "help", editor.text)
+    }
+
+    @Test
+    fun signsFromHeldKeysCountAsWellInEnglish() {
+        val controller = suggesting()
+        controller.chinese = false
+        controller.type("hel")
+        controller.selectCandidate(0)
+        controller.onKey(EngineKey.Symbol("?"))
+        assertEquals("help?", editor.text)
+        controller.onKey(EngineKey.Space)
+        controller.type("he")
+        controller.onKey(EngineKey.Symbol("l"))
+        assertEquals(listOf("help", "hello", "Helsinki"), editor.suggestions)
     }
 
     @Test
