@@ -10,7 +10,7 @@ class DoublePinyinTest {
 
     @Test
     fun theSchemesOfTheAppAreWholeAndHaveNoConflicts() {
-        assertEquals("all but these", 4, Spelling.entries.size - DoublePinyin.BUILT_IN.size)
+        assertEquals("all but full Pinyin, 9 and 14 keys, one's own, strokes, Wubi, Zhuyin", 7, Spelling.entries.size - DoublePinyin.BUILT_IN.size)
         for ((scheme, keys) in DoublePinyin.BUILT_IN) {
             assertEquals(scheme.name, emptyMap<String, List<String>>(), keys.conflicts)
             assertEquals(scheme.name, DoublePinyin.SOUNDS.toSet(), keys.keys.keys)

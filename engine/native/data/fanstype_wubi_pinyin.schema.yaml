@@ -1,0 +1,16 @@
+# For fanstype_wubi, which looks up a character by z and its Pinyin. Only its index is used.
+schema:
+  schema_id: fanstype_wubi_pinyin
+  name: 拼音
+  version: "1"
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyz
+  algebra:
+    - erase/^[A-Z].*$/
+    - derive/^([jqxy])u/$1v/
+    - derive/^([nl])ve$/$1ue/
+    - xform/^/z/
+translator:
+  dictionary: rime_ice
+  prism: fanstype_wubi_pinyin
+  enable_user_dict: false

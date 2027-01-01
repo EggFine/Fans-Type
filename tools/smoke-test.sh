@@ -355,7 +355,7 @@ to_first_page() {
 }
 shot home
 # The pages below the first one move with the finger as well
-row_y() { find_field 'text="Pinyin typing"' && [ -n "$y1" ] && echo "$y1"; }
+row_y() { find_field 'text="Chinese typing"' && [ -n "$y1" ] && echo "$y1"; }
 moves_up() {
   local before after
   swipe_page 500 1100
@@ -461,7 +461,7 @@ wait_for "the keyboard after the statistics" back_to_field
 echo "ok after ${SECONDS}s: traditional characters"
 
 # Another way of spelling, chosen in the settings. The engine starts again for it.
-choose_spelling() { on_screen "text=\"$1\"" || tap_on 'text="Pinyin typing"'; find_field "text=\"$1\"" && tap_on "text=\"$1\""; }
+choose_spelling() { on_screen "text=\"$1\"" || tap_on 'text="Chinese typing"'; find_field "text=\"$1\"" && tap_on "text=\"$1\""; }
 # spells <letters> <word>
 spells() { letters "$1"; sleep 1; press SPACE; sleep 1; field_is "$2" || { clear_field; return 1; }; }
 adb shell input keyevent 4; sleep 1
@@ -478,8 +478,8 @@ echo "ok after ${SECONDS}s: double Pinyin"
 # A scheme of one's own, which begins as the one before. The engine makes the index for it on the phone.
 choose_own() {
   on_screen 'text="My double Pinyin"' && return
-  on_screen 'text="Double: Sogou"' || tap_on 'text="Pinyin typing"'
-  find_field 'text="Double: Sogou"' && { adb shell input swipe "$x1" "$y1" "$x1" $((y1 - 500)) 300; sleep 1; } # the last one in the list
+  on_screen 'text="Double: Sogou"' || tap_on 'text="Chinese typing"'
+  find_field 'text="Double: Sogou"' && { adb shell input swipe "$x1" "$y1" "$x1" $((y1 - 500)) 300; sleep 1; } # further down in the list
   find_field 'text="Double: my own"' && tap_on 'text="Double: my own"'
   return 1
 }
@@ -530,6 +530,19 @@ wait_for "BN UI GH AS OP to become 你好" fourteen_works
 nine BN UI GH AS OP; sleep 1; shot fourteen; press ENTER
 expect "你好nihao"
 echo "ok after ${SECONDS}s: fourteen keys"
+clear_field
+
+# Strokes have keys of their own
+strokes_work() { press TEXT 一; press TEXT 丨; sleep 1; press SPACE; sleep 1; field_is "十" || { clear_field; return 1; }; }
+adb shell input keyevent 4; sleep 1
+open_page "Typing"
+list_x=$(($(adb shell wm size | grep -o '[0-9]*' | tail -2 | head -1) * 7 / 10)) # the list opens at the right
+choose_below() { choose_spelling "$1" || { adb shell input swipe $list_x 1000 $list_x 600 300; sleep 1; return 1; }; }
+wait_for "strokes" choose_below "Strokes"
+wait_for "the keyboard for strokes" back_to_field
+wait_for "一丨 to become 十" strokes_work
+shot strokes
+echo "ok after ${SECONDS}s: strokes"
 clear_field
 adb shell input keyevent 4; sleep 1
 open_page "Typing"

@@ -89,6 +89,8 @@ private val Board.id
         Board.LETTERS -> "letters"
         Board.NINE_KEYS -> "nineKeys"
         Board.FOURTEEN_KEYS -> "fourteenKeys"
+        Board.STROKE -> "stroke"
+        Board.ZHUYIN -> "zhuyin"
         Board.SYMBOLS -> "symbols"
         Board.NUMBER -> "number"
         Board.PHONE -> "phone"

@@ -102,6 +102,14 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             changeLetters()
         }
 
+    /** The page with signs that takes the place of the letters, see [signBoard]. */
+    var signs: Board? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            changeLetters()
+        }
+
     /** Whether the key for other keyboards is left out, as there is a button for that below the keys. */
     var hidesGlobe = false
         set(value) {
@@ -271,6 +279,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         textSize = look.hintSize
         textAlign = Paint.Align.RIGHT
     }
+    private val signBounds = Rect()
     private val soundPaint = Paint(hintPaint).apply { textAlign = Paint.Align.CENTER }
     private val popupPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = look.popup
@@ -329,6 +338,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         val old = letters
         letters = when {
             nineKeys -> layoutOf(if (spelling == Spelling.FOURTEEN_KEYS) Board.FOURTEEN_KEYS else Board.NINE_KEYS)
+            signs != null -> layoutOf(signs!!)
             Spelling.SEMICOLON in sounds -> layoutOf(Board.LETTERS).withSemicolon()
             else -> layoutOf(Board.LETTERS)
         }
@@ -441,8 +451,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                     // The letter moves out of the way, also of what is in the corner
                     val height = placed.bottom - placed.top - 2 * gapY(placed)
                     val left = centre - (placed.right - placed.left - 2 * gapX(placed)) * SOUNDS_LETTER_X
-                    drawLabel(canvas, label, left, placed.top, placed.bottom - gapY(placed) - height * SOUNDS_SHARE, labelWidth(placed) * SOUNDS_LETTER_WIDTH, letterSize * SOUNDS_LETTER_SIZE)
+                    val bottom = placed.bottom - gapY(placed) - height * soundsShare
+                    if (isSign(key)) drawSign(canvas, label, centre, (placed.top + gapY(placed) + bottom) / 2)
+                    else drawLabel(canvas, label, left, placed.top, bottom, labelWidth(placed) * SOUNDS_LETTER_WIDTH, letterSize * SOUNDS_LETTER_SIZE)
                     drawSounds(canvas, placed, centre, height)
+                } else if (isSign(key)) {
+                    drawSign(canvas, label, centre, (placed.top + placed.bottom) / 2)
                 } else if (key.action == KeyAction.SPACE && moveCursor == null) {
                     drawSpace(canvas, placed, centre)
                 } else if (key.action == KeyAction.SWITCH_LANGUAGE) {
@@ -525,6 +539,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         val name = when {
             !chinese -> R.string.space_english
             nineKeys -> if (spelling == Spelling.FOURTEEN_KEYS) R.string.space_fourteen else R.string.space_nine
+            spelling == Spelling.STROKE -> R.string.stroke
+            spelling == Spelling.WUBI -> R.string.space_wubi
+            spelling == Spelling.ZHUYIN -> R.string.zhuyin
             spelling == Spelling.FULL -> R.string.space_pinyin
             else -> R.string.space_double
         }
@@ -544,10 +561,22 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private fun showsSounds(key: Key) = chinese && look.hintSize > 0 && sounds.isNotEmpty() &&
         key.action == KeyAction.TEXT && (key.label in sounds || key.label.singleOrNull() in 'a'..'z')
 
+    /** Of the height of a key. Less where no key has two lines. */
+    private val soundsShare get() = if (sounds.values.any { it.size > 1 }) SOUNDS_SHARE else SOUND_SHARE
+
+    /** A stroke or a tone, which is small in its font and not in the middle of a line. */
+    private fun isSign(key: Key) = signs != null && key.action == KeyAction.TEXT && nameOfSign(key.label) != null
+
+    private fun drawSign(canvas: Canvas, sign: String, x: Float, y: Float) {
+        textPaint.textSize = letterSize * if (sign.single() in TONES) TONE_SIZE else SIGN_SIZE
+        textPaint.getTextBounds(sign, 0, sign.length, signBounds)
+        canvas.drawText(sign, x + textPaint.measureText(sign) / 2 - signBounds.exactCenterX(), y - signBounds.exactCenterY(), textPaint)
+    }
+
     /** What the key stands for in double Pinyin, at its lower edge: two sounds below each other where it is high enough. */
     private fun drawSounds(canvas: Canvas, key: PlacedKey, centre: Float, height: Float) {
         val sounds = sounds[key.key.label] ?: return
-        val room = height * SOUNDS_SHARE
+        val room = height * soundsShare
         val isHighEnough = room / 2 >= look.hintSize * LEAST_LINE
         val lines = if (isHighEnough) sounds else listOf(sounds.joinToString(" "))
         val size = minOf(look.hintSize, if (isHighEnough) room / 2 else room)
@@ -616,7 +645,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** What a screen reader says for a key. Punctuation speaks for itself. */
     internal fun describe(key: Key): String = when (key.action) {
-        KeyAction.TEXT, KeyAction.NINE, KeyAction.READING, KeyAction.SEPARATOR, KeyAction.CLEAR -> labelOf(key)
+        KeyAction.TEXT -> nameOfSign(key.label)?.takeIf { signs != null }?.let(context::getString) ?: labelOf(key)
+        KeyAction.NINE, KeyAction.READING, KeyAction.SEPARATOR, KeyAction.CLEAR -> labelOf(key)
         KeyAction.DIGITS -> context.getString(R.string.numbers)
         KeyAction.SPACE -> context.getString(R.string.space)
         KeyAction.BACKSPACE -> context.getString(R.string.backspace)
@@ -966,8 +996,13 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
         // Of a key: the lower part that shows its sounds, the space below them, and the width they may take
         private const val SOUNDS_SHARE = 0.42f
+        private const val SOUND_SHARE = 0.3f
         private const val SOUNDS_MARGIN = 0.04f
         private const val SOUNDS_WIDTH = 0.92f
+
+        // Compared with a letter
+        private const val SIGN_SIZE = 1.15f
+        private const val TONE_SIZE = 1.8f
 
         /** How far a letter moves down for the sign above it, compared with the size of that. */
         private const val SIGN_ROOM = 0.75f

@@ -2,6 +2,7 @@ package com.eggfine.fanstype.ime
 
 import android.view.KeyEvent
 import com.eggfine.fanstype.engine.EngineKey
+import com.eggfine.fanstype.engine.Spelling
 
 /**
  * A key of a keyboard that is connected to the phone goes down or up.
@@ -24,11 +25,27 @@ internal data class HardwareKey(
  * @property hasTurned whether the user has gone on to other candidates for this word
  * @property isNine whether the engine is there for nine or fourteen keys
  * @property spacesOut whether the last space may be one that the user has not typed
+ * @property signs see [hardwareSigns]
  */
 internal data class Typing(
     val takesChinese: Boolean = true, val isChinese: Boolean = true, val composing: Boolean = false, val hasCandidates: Boolean = false,
     val hasTurned: Boolean = false, val isNine: Boolean = false, val spacesOut: Boolean = false,
+    val signs: Map<Char, String> = emptyMap(),
 )
+
+private val ZHUYIN_SIGNS = "1234567890-qwertyuiopasdfghjkl;zxcvbnm,./".zip("ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ") { key, sign -> key to "$sign" }.toMap()
+private val STROKE_SIGNS = "hspnzx".zip("一丨丿丶乛＊") { key, sign -> key to "$sign" }.toMap()
+
+/** What the keys type where signs take the place of letters: Zhuyin as it is on the keyboards of Taiwan, and strokes by the first letters of their names. */
+internal val Spelling.hardwareSigns
+    get() = when (this) {
+        Spelling.ZHUYIN -> ZHUYIN_SIGNS
+        Spelling.STROKE -> STROKE_SIGNS
+        else -> emptyMap()
+    }
+
+/** Whether the digits choose a candidate. In Zhuyin they are signs themselves. */
+internal val Spelling.choosesByDigit get() = this != Spelling.ZHUYIN
 
 internal sealed interface HardwareAction {
     /** The app gets the key. */
@@ -94,7 +111,9 @@ internal class HardwareKeys {
         if (!typing.isChinese || key.code in MODIFIERS) return HardwareAction.Pass
         val leave = if (typing.composing) HardwareAction.LetGo else HardwareAction.Pass
         if (key.hasCommand) return leave
-        if (typing.composing) whileComposing(key, typing)?.let { return it }
+        val sign = if (key.code in NUMBER_PAD) null else typing.signs[key.character]
+        if (sign != null && !key.isCapsLocked) return HardwareAction.Type(EngineKey.Character(sign))
+        if (typing.composing) whileComposing(key, typing, isSign = sign != null)?.let { return it }
         if (key.code == KeyEvent.KEYCODE_DEL && typing.spacesOut) return HardwareAction.Type(EngineKey.Backspace) // it takes such a space along
         if (key.code == KeyEvent.KEYCODE_SPACE || key.code in LEAVING) return leave
         val character = key.character ?: return HardwareAction.Pass
@@ -108,8 +127,8 @@ internal class HardwareKeys {
         }
     }
 
-    /** What a key does to the word and its candidates. Null when it means the same as always. */
-    private fun whileComposing(key: HardwareKey, typing: Typing): HardwareAction? {
+    /** What a key does to the word and its candidates. Null when it means the same as always. One with a sign of its own never chooses. */
+    private fun whileComposing(key: HardwareKey, typing: Typing, isSign: Boolean): HardwareAction? {
         when (key.code) {
             KeyEvent.KEYCODE_SPACE -> return HardwareAction.Choose
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> return HardwareAction.Type(EngineKey.Enter)
@@ -120,7 +139,7 @@ internal class HardwareKeys {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_PAGE_UP -> return HardwareAction.Turn(isForward = false)
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> return HardwareAction.Turn(isForward = true)
         }
-        if (!typing.hasCandidates) return null
+        if (!typing.hasCandidates || isSign) return null
         return when (val character = key.character) {
             in '1'..'9' -> HardwareAction.Pick(character!! - '0')
             '-' -> HardwareAction.Turn(isForward = false)
@@ -142,6 +161,9 @@ internal class HardwareKeys {
             KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT, KeyEvent.KEYCODE_CAPS_LOCK, KeyEvent.KEYCODE_NUM_LOCK,
             KeyEvent.KEYCODE_SCROLL_LOCK, KeyEvent.KEYCODE_SYM, KeyEvent.KEYCODE_FUNCTION,
         )
+
+        /** From its 0 to its closing bracket, with all there is between them. */
+        val NUMBER_PAD = KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_RIGHT_PAREN
 
         /** They take the cursor away from the word. */
         val LEAVING = setOf(

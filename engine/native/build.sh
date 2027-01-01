@@ -44,6 +44,9 @@ cp -r src/rime-ice/{cn_dicts,en_dicts,opencc,default.yaml,rime_ice.dict.yaml,rim
 # others. The rest, two thirds of the list, would be empty boxes with the fonts of Android.
 LC_ALL=C awk -F '\t' 'FNR == NR { usual[$1]; next } !is_list || $1 < "\360" || $1 in usual { print } $0 == "..." { is_list = 1 }' \
   src/rime-ice/cn_dicts/8105.dict.yaml src/rime-ice/radical_pinyin.dict.yaml > "$data/radical_pinyin.dict.yaml"
+# The same for Wubi. The codes with z are not for characters, see fanstype_wubi.schema.yaml.
+LC_ALL=C awk -F '\t' 'FNR == NR { usual[$1]; next } !is_list || $2 !~ /^z/ && ($1 !~ /[\360-\367]/ || $1 in usual) { print } $0 == "..." { is_list = 1 }' \
+  src/rime-ice/cn_dicts/8105.dict.yaml src/rime-wubi/wubi86.dict.yaml > "$data/wubi86.dict.yaml"
 cp data/*.yaml "$data/"
 # Fourteen keys: as nine, with the letters in other places. session.cc has the same names for the keys.
 for name in nine nine_short; do
@@ -63,7 +66,8 @@ if grep '\[error\]' build/data.log >&2; then exit 1; fi
 rime=$out/assets/rime
 mkdir -p "$rime/build" "$rime/opencc"
 cp "$data"/build/{default.yaml,fanstype*.schema.yaml,*.bin} "$rime/build/"
-rm "$rime/build/radical_pinyin.reverse.bin" # from characters to their parts, which nothing asks for
+rm "$rime/build/"{radical_pinyin,wubi86}.reverse.bin # from characters to their parts, which nothing asks for
+./strokes.sh > "$rime/strokes.txt"
 rm "$rime/build/fanstype_words.table.bin" # the phone writes it, when there are words to put in
 cp "$data"/opencc/{emoji.json,emoji.txt,others.txt} data/traditional.json "$rime/opencc/"
 for name in STPhrases STCharacters TWVariants; do
@@ -75,6 +79,9 @@ done
 mkdir -p "$out/assets/licenses"
 cp src/rime-ice/LICENSE "$out/assets/licenses/rime-ice.txt"
 cp src/rime-ice/LICENSE "$out/assets/licenses/rime-radical-pinyin.txt" # the parts of the characters, under GPL-3.0 as well
+cp src/rime-stroke/LICENSE "$out/assets/licenses/rime-stroke.txt"
+cp src/rime-wubi/LICENSE "$out/assets/licenses/rime-wubi.txt"
+cp src/rime-wubi/LICENSE "$out/assets/licenses/rime-bopomofo.txt" # the same, for the rules in fanstype_zhuyin.schema.yaml
 cp src/librime/LICENSE "$out/assets/licenses/librime.txt"
 cp src/boost/LICENSE_1_0.txt "$out/assets/licenses/boost.txt"
 cp src/librime/deps/leveldb/LICENSE "$out/assets/licenses/leveldb.txt"

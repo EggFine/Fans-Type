@@ -3,6 +3,7 @@
 #include "dates.h"
 #include "double_pinyin.h"
 #include "pins.h"
+#include "strokes.h"
 #include "words.h"
 
 #include <rime/algo/algebra.h>
@@ -216,6 +217,31 @@ bool EndsWithSyllable(rime::Context* context) {
   return letters % 2 == 0;
 }
 
+constexpr size_t kLongestCode = 4;  // in Wubi
+
+// Of the phrases in custom_phrase.txt, those that go on behind a whole code
+std::set<std::string> LongShortcuts(const std::filesystem::path& user_dir) {
+  std::set<std::string> shortcuts;
+  std::ifstream phrases(user_dir / "custom_phrase.txt");
+  for (std::string line; std::getline(phrases, line);) {
+    const size_t start = line.find('\t') + 1, end = line.find('\t', start);
+    if (start > 0 && end != std::string::npos && end - start > kLongestCode) shortcuts.insert(line.substr(start, end - start));
+  }
+  return shortcuts;
+}
+
+// What is typed and not settled yet
+std::string OpenInput(rime::Context* context) {
+  if (!context || context->composition().empty()) return "";
+  return context->input().substr(std::min(context->composition().back().start, context->input().size()));
+}
+
+bool HasCandidate(rime::Context* context, size_t index) {
+  return context && !context->composition().empty() && context->composition().back().GetCandidateAt(index);
+}
+
+bool IsTone(int key) { return key >= '2' && key <= '5'; }  // in fanstype_zhuyin
+
 // Not the delimiter, which is a part of the word
 bool IsPunctuation(int key) { return key > ' ' && key < 0x7f && key != '\'' && !std::isalnum(key); }
 
@@ -333,12 +359,14 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   api->initialize(&traits);
   RegisterDates();
   RegisterPins();
+  RegisterStrokes();
   MergeAll(std::filesystem::path(user_dir) / "import");
   RimeSessionId id = api->create_session();
   if (!id || !api->select_schema(id, schema)) return nullptr;
   Session* session = new Session(api, id);
   if (auto* component = dynamic_cast<rime::UserDictionaryComponent*>(rime::UserDictionary::Require("user_dictionary"))) {
     const std::unique_ptr<rime::UserDictionary> words(component->Create(kLearned, "userdb"));  // shares its database
+    words->Load();  // for the schemas that do not use them, or they could not be exported
     session->words_ = std::dynamic_pointer_cast<rime::LevelDb>(DatabaseOf(*words));
   }
   const auto names = KeyNames(schema);
@@ -349,6 +377,9 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
     session->syllables_ = ByKeys(syllables);
     session->initials_ = ByKeys(InitialsOf(syllables));
   }
+  // A session without its dictionary still exists, but offers nothing except for the user's own phrases
+  std::string probe = "nihaonihaonihao";
+  session->is_wubi_ = std::string(schema) == "fanstype_wubi";
   const auto loaded = rime::Service::instance().GetSession(id);
   if (loaded->schema()) {
     std::string delimiter;
@@ -356,10 +387,19 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
     loaded->schema()->config()->GetString("speller/delimiter", &delimiter);
     session->alphabet_ += delimiter;
   }
-  // A session without its dictionary still exists, but offers nothing except for the user's own phrases: this is longer
-  // than any of their shortcuts
-  for (char key : std::string("nihaonihaonihao")) session->Process(key);
-  bool works = !session->Candidates(0, 1).empty();
+  session->has_tones_ = std::string(schema) == "fanstype_zhuyin";
+  if (std::string(schema) == "fanstype_stroke") probe = "hs";
+  if (session->is_wubi_) probe = "gg";  // a fifth letter would commit it
+  if (session->has_tones_) probe = "nihOnihO";
+  if (session->is_wubi_) session->long_shortcuts_ = LongShortcuts(user_dir);
+  for (char key : probe) session->Process(key);
+  bool works = false;
+  const rime::Context* context = ContextOf(id);
+  for (size_t i = 0; context && !context->composition().empty() && !works; i++) {
+    const auto candidate = context->composition().back().GetCandidateAt(i);
+    if (!candidate) break;
+    works = rime::Candidate::GetGenuineCandidate(candidate)->type() != "user_table";
+  }
   session->Clear();
   if (works) return session;
   delete session;
@@ -372,9 +412,22 @@ Session::~Session() {
   api_->finalize();
 }
 
+// Whether a code in Wubi may have more letters than usual: for a phrase of the user's own, or a character by its Pinyin
+bool Session::GoesOn(const std::string& code) {
+  const auto longer = long_shortcuts_.lower_bound(code);
+  return code[0] == 'z' || (longer != long_shortcuts_.end() && longer->compare(0, code.size(), code) == 0);
+}
+
+// Whether the next letter in Wubi begins another code
+bool Session::IsWhole(const std::string& code, int key) {
+  return code.size() >= kLongestCode && !GoesOn(code + static_cast<char>(key));
+}
+
 bool Session::Ends(int key) {
   if (alphabet_.find(static_cast<char>(key)) == std::string::npos || (!syllables_.empty() && IsPunctuation(key))) return true;
-  return key == ';' && EndsWithSyllable(ContextOf(id_));
+  rime::Context* context = ContextOf(id_);
+  if (key == ';') return EndsWithSyllable(context);
+  return is_wubi_ && IsWhole(OpenInput(context), key);
 }
 
 bool Session::Process(int key) {
@@ -396,7 +449,21 @@ bool Session::Process(int key) {
   }
   // librime adds to what is committed. On nine keys it would drop what the candidate leaves over.
   if (is_open && (syllables_.empty() ? key == ';' && EndsWithSyllable(context) : IsPunctuation(key))) Commit();
+  // Another tone takes the place of the one before it. A Backspace could take back a choice instead.
+  if (has_tones_ && is_open && IsTone(key) && !context->input().empty() && IsTone(context->input().back())) {
+    context->set_input(context->input().substr(0, context->input().size() - 1) + static_cast<char>(key));
+    return true;
+  }
+  // The speller of librime can commit whole codes as well, but would do so in the middle of a longer shortcut
+  const bool is_letter = is_wubi_ && key >= 'a' && key <= 'z';
+  if (is_letter && is_open) {
+    if (IsWhole(OpenInput(context), key) && HasCandidate(context, 0)) Commit();
+  }
   const bool is_used = api_->process_key(id_, key, 0);
+  if (is_letter) {
+    const auto code = OpenInput(context);
+    if (code.size() == kLongestCode && !GoesOn(code) && HasCandidate(context, 0) && !HasCandidate(context, 1)) Commit();
+  }
   // Going back to a word that was chosen, librime keeps the choice, but the keyboard shows the first one as chosen
   if (key == kBackSpace && context && !context->composition().empty()) {
     auto& segment = context->composition().back();

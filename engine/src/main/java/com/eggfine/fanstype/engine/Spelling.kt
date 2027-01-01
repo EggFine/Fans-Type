@@ -52,11 +52,27 @@ enum class Spelling(val id: String, internal val schema: String, keys: String = 
     ),
 
     /** Double Pinyin where the keys stand for what the user wants, see [DoublePinyin]. */
-    CUSTOM("custom", "fanstype_custom");
+    CUSTOM("custom", "fanstype_custom"),
+
+    /** No Pinyin: the strokes of a character in their order, by [signs]. The keys show their names. */
+    STROKE("stroke", "fanstype_stroke", "一=横 丨=竖 丿=撇 丶=点 乛=折 ＊=任意"),
+
+    /** Wubi 86, no Pinyin either: the parts of a character. The keys show the part that they are named after. */
+    WUBI(
+        "wubi", "fanstype_wubi",
+        "q=金 w=人 e=月 r=白 t=禾 y=言 u=立 i=水 o=火 p=之 a=工 s=木 d=大 f=土 g=王 h=目 j=日 k=口 l=田 " +
+            "z=拼音 x=纟 c=又 v=女 b=子 n=已 m=山",
+    ),
+
+    /** Pinyin in the signs of Taiwan, by [signs]. */
+    ZHUYIN("zhuyin", "fanstype_zhuyin");
 
     /** What a key stands for besides its own letter, at most two sounds. */
     val sounds: Map<String, List<String>> =
         keys.split(' ').filter { it.isNotEmpty() }.associate { it.substringBefore('=') to it.substringAfter('=').split(',') }
+
+    /** Whether the syllables of Pinyin are behind it, so that words are learned and sounds can count as the same. */
+    val hasPinyin get() = this != STROKE && this != WUBI
 
     /** Whether a syllable may end with a semicolon, which the usual letters do not have. */
     val needsSemicolon get() = SEMICOLON in sounds

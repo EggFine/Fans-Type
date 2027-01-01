@@ -68,7 +68,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     var chinese = true
         set(value) {
             // What is being composed was meant as letters, or the user would have chosen a candidate
-            if (!value && composing) apply(engine.process(EngineKey.Enter))
+            if (!value && composing) if (engine.composesText) apply(engine.process(EngineKey.Enter)) else clear()
             field = value
             dropSuggestions()
         }
@@ -152,13 +152,20 @@ class InputController(engine: InputEngine, private val editor: Editor) {
      * @param isPrivate true for passwords as well, and when the app asks not to learn, for example in a private browser tab.
      */
     fun start(bypassEngine: Boolean, isPrivate: Boolean = false) {
-        finish()
+        finish(isThere = false)
         this.bypassEngine = bypassEngine
         this.isPrivate = isPrivate
         engine.setPrivate(isPrivate)
     }
 
-    fun finish() {
+    /**
+     * Ends the word as it is, without what means nothing as it is, such as strokes.
+     * @param isThere whether the cursor is still behind the word. It may be in another field, where nothing may be taken away.
+     */
+    fun finish(isThere: Boolean = true) = end(keeps = engine.composesText || !isThere)
+
+    private fun end(keeps: Boolean) {
+        if (composing && !keeps) editor.setComposingText("")
         if (composing) editor.finishComposing()
         composing = false
         composed = 0
@@ -179,10 +186,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     }
 
     /** Drops the word that is being composed. */
-    fun clear() {
-        if (composing) editor.setComposingText("")
-        finish()
-    }
+    fun clear() = end(keeps = false)
 
     /** @param marked the candidate that is taken when this key ends the word */
     fun onKey(key: EngineKey, marked: Int = 0) {
@@ -191,7 +195,8 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             unspaced = editor.textBefore(3).let { if (it.endsWith(' ')) it.dropLast(1) else "" }
         if (composing && marked > 0 && engine.endsWord(key)) {
             selectCandidate(marked)
-            if (key == EngineKey.Space) return
+            if (key == EngineKey.Space || key == EngineKey.Enter) return
+            if (key == EngineKey.Separator && !composing) return onKey(EngineKey.Character("'")) // there is nothing to separate any more
         }
         if (composing && 0 in words && (key == EngineKey.Space || key is EngineKey.Character && !key.isLetter || key is EngineKey.Symbol)) {
             selectCandidate(0) // without any Chinese, which the engine would choose

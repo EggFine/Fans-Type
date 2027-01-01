@@ -37,6 +37,7 @@ import com.eggfine.fanstype.keyboard.PanelListener
 import com.eggfine.fanstype.keyboard.Picks
 import com.eggfine.fanstype.keyboard.canSplit
 import com.eggfine.fanstype.keyboard.isPair
+import com.eggfine.fanstype.keyboard.signBoard
 import com.eggfine.fanstype.settings.Clip
 import com.eggfine.fanstype.settings.Form
 import com.eggfine.fanstype.settings.OneHanded
@@ -352,8 +353,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         inputView?.keyboard?.spelling = preferences.spelling
         // Also before the engine is there, or the keys would change under the first finger. Without it at all, letters are needed.
         inputView?.keyboard?.nineKeys = preferences.spelling.letterKeys.isNotEmpty() && controller.usesEngine && message != R.string.engine_failed
+        inputView?.keyboard?.signs = preferences.spelling.signBoard?.takeIf { controller.usesEngine && message != R.string.engine_failed }
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         showMessage(if (controller.usesEngine && message != null) getString(message) else "")
+        hardwareBar?.bar?.numbered = preferences.spelling.choosesByDigit
         hardwareBar?.showLanguage(controller.usesEngine, takesChinese = !controller.bypassEngine)
         inputView?.keyboard?.keepEdges()
     }
@@ -474,7 +477,22 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val emptied = candidatesEnd < 0 && newSelEnd == 0 && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
         // The app has ended the word itself, and the next key would take the place of what the user has selected since
         val selected = candidatesEnd < 0 && newSelStart != newSelEnd && !currentInputConnection?.getSelectedText(0).isNullOrEmpty()
-        if (moved || emptied || selected) controller.finish()
+        when {
+            moved -> leaveWord(candidatesStart, candidatesEnd)
+            emptied -> controller.finish()
+            selected -> controller.finish(isThere = false)
+        }
+    }
+
+    /** What is taken away with the word, such as strokes, takes the cursor along. It goes back to where the user has put it. */
+    private fun leaveWord(start: Int, end: Int) {
+        if (controller.engine.composesText) return controller.finish()
+        val connection = currentInputConnection
+        val (from, to) = listOf(selectionStart, selectionEnd).map { it - (it.coerceIn(start, end) - start) }
+        connection?.beginBatchEdit()
+        controller.finish()
+        connection?.setSelection(from, to)
+        connection?.endBatchEdit()
     }
 
     /** The full-screen editor in landscape hides the app the user is typing into. */
@@ -743,7 +761,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private fun typeOnHardware(event: KeyEvent): Boolean {
         val action = hardwareKeys.press(hardwareKey(event), typing())
         val bar = hardwareBar?.bar ?: inputView?.bar
-        if (action != HardwareAction.Pass) inputView?.bar?.numbered = true
+        if (action != HardwareAction.Pass) inputView?.bar?.numbered = preferences.spelling.choosesByDigit
         when (action) {
             HardwareAction.Pass -> {
                 // Most of them change the text or move the cursor
@@ -806,6 +824,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         hasTurned = (hardwareBar?.bar ?: inputView?.bar)?.hasTurned == true,
         isNine = preferences.spelling.letterKeys.isNotEmpty(),
         spacesOut = controller.spacesOut,
+        signs = preferences.spelling.hardwareSigns,
     )
 
     override fun commitText(text: String) {

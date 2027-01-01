@@ -6,7 +6,7 @@ import org.junit.Test
 
 class SpellingTest {
     private val sounds = ("zh ch sh ai ei ao ou an en ang eng ong ia ie iao iu ian in iang ing iong ua uo uai ui uan un uang ue").split(' ')
-    private val double = Spelling.entries - Spelling.FULL - Spelling.NINE_KEYS - Spelling.FOURTEEN_KEYS - Spelling.CUSTOM
+    private val double = Spelling.entries.filter { it.schema.startsWith("fanstype_") && it.hasPinyin && it.sounds.isNotEmpty() }
 
     @Test
     fun everySoundHasOneKeyInDoublePinyin() {

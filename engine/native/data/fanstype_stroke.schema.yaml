@@ -1,0 +1,30 @@
+# Characters by their strokes, in the order in which they are written: h 一, s 丨, p 丿, n 丶, z 乛, and x for any of them.
+# They come from strokes.txt, see strokes.cc. Nothing is learned here.
+schema:
+  schema_id: fanstype_stroke
+  name: 笔画
+  version: "1"
+engine:
+  processors:
+    - speller
+    - punctuator
+    - selector
+    - express_editor
+  segmentors:
+    - abc_segmentor
+    - punct_segmentor
+    - fallback_segmentor
+  translators:
+    - punct_translator
+    - stroke_translator
+  filters:
+    - simplifier@traditional
+    - uniquifier
+speller:
+  alphabet: hspnzx
+traditional:
+  __include: fanstype.schema:/traditional
+editor:
+  __include: fanstype.schema:/editor
+punctuator:
+  __include: fanstype.schema:/punctuator

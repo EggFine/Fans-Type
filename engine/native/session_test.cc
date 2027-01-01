@@ -33,6 +33,31 @@ std::vector<std::string> Type(Session& session, const std::string& keys) {
   return Split(session.Output(20));
 }
 
+constexpr int kReturn = 0xff0d, kBackSpace = 0xff08;
+
+void Open(std::unique_ptr<Session>& session, const char* shared_dir, const char* user_dir, const char* schema) {
+  session.reset();
+  session.reset(Session::Open(shared_dir, user_dir, schema, 0));
+  if (!session) Expect(schema, "does not start", "starts");
+}
+
+// The first candidate for these keys
+std::string First(Session& session, const std::string& keys) {
+  const auto out = Type(session, keys);
+  session.Clear();
+  return out.size() > 2 ? out.at(2) : "";
+}
+
+std::string Commit(Session& session, const std::string& keys) {
+  std::string all;
+  for (char key : keys) {
+    session.Process(key);
+    all += Split(session.Output(0)).at(0);
+  }
+  session.Clear();
+  return all;
+}
+
 // Those of the next keys that would end the word
 std::string Ending(Session& session, const std::string& keys, const std::string& next) {
   Type(session, keys);
@@ -44,7 +69,154 @@ std::string Ending(Session& session, const std::string& keys, const std::string&
   return all;
 }
 
-constexpr int kReturn = 0xff0d, kBackSpace = 0xff08;
+void TestStrokes(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
+  Open(session, shared_dir, user_dir, "fanstype_stroke");
+  const auto first = [&](const std::string& keys) { return First(*session, keys); };
+  Expect("strokes: whole characters", first("h") + first("pn") + first("hs") + first("szhh") + first("pshzn"), "一人十日代");
+  Expect("common ones before the last stroke", first("pszhhpz") + first("phzhz") + first("szhhhshp") + first("nhpnn"), "的我是这");
+  Expect("any stroke", first("xszhhpzn") + first("pxzhx"), "的白");
+  auto out = Type(*session, "xx");
+  Expect("any two", out.at(1) + out.at(2), "xx人");
+  session->Process(kBackSpace);
+  out = Split(session->Output(3));
+  Expect("Backspace", out.at(1) + out.at(2), "x一");
+  session->Process(kBackSpace);
+  Expect("until nothing is left", Split(session->Output(3)).at(1), "");
+  Expect("no such character", std::to_string(Type(*session, "hszzzzzzzzzzzzzz").size()), "2");
+  session->Clear();
+  Expect("Space", Commit(*session, "hs "), "十");
+  Expect("a comma", Commit(*session, "hs,"), "十，");
+  Expect("what ends a character", Ending(*session, "hs", "hx,'"), ",'");
+  Expect("a traditional one as it is written", first("npzzznnnn"), "為");
+  session->SetTraditional(true);
+  Expect("and for the simplified one", first("npzn"), "為");
+  session->SetTraditional(false);
+  Type(*session, "pnx");
+  session->Select(2);
+  Split(session->Output(0));
+  session->Flush();
+  Type(*session, "pnx");
+  Expect("nothing is learned or can be fixed", session->IsLearned(0) || session->IsLearned(2) ? "learned" : session->PinAt(0), "");
+  session->Clear();
+}
+
+void TestWubi(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
+  const auto phrases = std::filesystem::path(user_dir) / "custom_phrase.txt";
+  std::ofstream(phrases) << "# no comment\nme@example.com\tem\t3\na@b.c\temail\t2\n王\tgg\t1\n";
+  Open(session, shared_dir, user_dir, "fanstype_wubi");
+  const auto first = [&](const std::string& keys) { return First(*session, keys); };
+  Expect("Wubi: one letter", first("g") + first("q") + first("r") + first("y") + first("j"), "一我的主是");
+  Expect("characters", first("wq") + first("wqiy") + first("khk") + first("vb"), "你你中好");
+  Expect("words", first("wqvb") + first("khlg") + first("aaaa"), "你好中国工");
+  Expect("the fourth letter commits the only one", Commit(*session, "dmyh"), "布店");
+  Expect("but not one of several", Commit(*session, "wqvb"), "");
+  Expect("the fifth does", Commit(*session, "wqvbg"), "你好");
+  auto out = Type(*session, "wqvb");
+  session->Process(kBackSpace);
+  Expect("Backspace", Split(session->Output(3)).at(1), "wqv");
+  session->Process(kReturn);
+  Expect("Enter commits the letters", Split(session->Output(0)).at(0), "wqv");
+  Expect("a comma", Commit(*session, "wq,"), "你，");
+  Expect("by Pinyin", first("zni") + first("zzhong") + first("zlv"), "你中绿");
+  Expect("a phrase", first("em"), "me@example.com");
+  Expect("the letters of a longer one commit nothing", Commit(*session, "email"), "");
+  Expect("and it comes first", first("email"), "a@b.c");
+  Expect("another letter ends it", Commit(*session, "emailg") + Commit(*session, "email "), "a@b.ca@b.c");
+  Expect("letters that only begin like it", Commit(*session, "emaig") + Commit(*session, "emai "), "股东股东");
+  Expect("what ends three letters", Ending(*session, "wqv", "bG,;1"), "G,;1");
+  Expect("four", Ending(*session, "wqvb", "gG,'"), "gG,'");
+  Expect("the beginning of the longer one", Ending(*session, "emai", "lg"), "g");
+  Expect("and Pinyin", Ending(*session, "zzhong", "g,"), ",");
+  Expect("so does a capital", Commit(*session, "wqvbG"), "你好");
+  out = Type(*session, "tgemwq");
+  Expect("no such code", out.at(0) + out.at(1), "tgemwq");
+  session->Clear();
+  Expect("Pinyin is longer", Commit(*session, "zzhong") + Commit(*session, "zshuang "), "双");
+  session->SetTraditional(true);
+  Expect("traditional", first("khlg"), "中國");
+  session->SetTraditional(false);
+  out = Type(*session, "wqvb");
+  session->Select(1);
+  Split(session->Output(0));
+  session->Flush();
+  Expect("the order never changes", first("wqvb"), out.at(2));
+  Type(*session, "wqvb");
+  const auto pin = Split(session->PinAt(1));
+  session->Clear();
+  Expect("a word to fix", pin.at(0) + " " + pin.at(1), "wqvb " + out.at(3));
+  session->SetPins(pin);
+  Expect("comes first", first("wqvb"), out.at(3));
+  session->SetPins({});
+  std::filesystem::remove(phrases);
+}
+
+void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
+  Open(session, shared_dir, user_dir, "fanstype");
+  Type(*session, "shishi");
+  session->Select(4);
+  Split(session->Output(0));
+  session->Flush();
+  const auto learned = First(*session, "shishi");
+  Open(session, shared_dir, user_dir, "fanstype_zhuyin");
+  const auto first = [&](const std::string& keys) { return First(*session, keys); };
+  auto out = Type(*session, "nihO");
+  Expect("Zhuyin", out.at(1) + " " + out.at(2), "ㄋㄧ ㄏㄠ 你好");
+  session->Clear();
+  out = Type(*session, "ni3hO3");
+  Expect("with tones", out.at(1) + " " + out.at(2), "ㄋㄧˇㄏㄠˇ 你好");
+  session->Process('4');
+  Expect("another tone", Split(session->Output(1)).at(1), "ㄋㄧˇㄏㄠˋ");
+  session->Process(kBackSpace);
+  Expect("Backspace", Split(session->Output(1)).at(1), "ㄋㄧˇㄏㄠ");
+  session->Clear();
+  out = Type(*session, "ni3hO3");
+  session->Select(static_cast<int>(std::find(out.begin() + 2, out.end(), "你") - out.begin()) - 2);
+  session->Process('4');
+  out = Split(session->Output(1));
+  Expect("also behind a choice", out.at(1) + " " + out.at(2), "你ㄏㄠˋ 好");
+  session->Clear();
+  Expect("all kinds of them", first("ZuG") + first("lv") + first("vG") + first("xvE") + first("guK") + first("R") + first("iE") + first("uo") + first("S"), "中绿用学光而也我是");
+  Expect("a sentence", first("jiNtiMtiMqiZNbucuo"), "今天天气真不错");
+  Expect("with tones", first("jiNtiMtiMqi4ZNbu2cuo4"), "今天天气真不错");
+  Expect("the first signs", first("Sj"), "时间");
+  Expect("what ends a word", Ending(*session, "nihO", "b,'"), ",");
+  Expect("a comma", Commit(*session, "nihO,"), "你好，");
+  SetTime(1798650300);
+  out = Type(*session, "Sj");
+  session->Clear();
+  Expect("the time", out.at(3) + "|" + Type(*session, "rq").at(3), "01:05|2026年12月31日");
+  session->Clear();
+  session->SetTraditional(true);
+  Expect("traditional", first("tU2fa3"), "頭髮");
+  session->SetTraditional(false);
+  Expect("what was learned in Pinyin", first("SS"), learned);
+  // Private, and then not
+  out = Type(*session, "SSS");
+  session->SetPrivate(true);
+  session->Select(1);
+  Split(session->Output(0));
+  session->Flush();
+  Expect("private", first("SSS"), out.at(2));
+  session->SetPrivate(false);
+  Type(*session, "SSS");
+  session->Select(1);
+  Split(session->Output(0));
+  session->Flush();
+  Expect("learned", first("SSS"), out.at(3));
+  Type(*session, "nihO");
+  const auto pin = Split(session->PinAt(2));
+  session->Clear();
+  Expect("a word to fix, in Pinyin", pin.at(0) + " " + pin.at(1), "ni hao 拟好");
+  session->SetPins(pin);
+  Expect("comes first", first("nihO") + first("ni3hO3"), "拟好拟好");
+  session.reset();
+  session.reset(Session::Open(shared_dir, user_dir, "fanstype_zhuyin", 1));
+  Expect("fuzzy sounds", First(*session, "zuGguo"), "中国");
+  Open(session, shared_dir, user_dir, "fanstype");
+  session->SetPins(pin);
+  Expect("also in Pinyin", first("nihao"), "拟好");
+  session->SetPins({});
+}
 }  // namespace
 
 int main(int, char* argv[]) {
@@ -873,6 +1045,13 @@ int main(int, char* argv[]) {
   Expect("instead of a scheme that cannot be written", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
   std::filesystem::permissions(prism, std::filesystem::perms::owner_all);
 
+  // The other ways of typing, see data/fanstype_stroke.schema.yaml and the two beside it
+  const auto words_before = (session.reset(), session.reset(Session::Open(argv[1], argv[2], "fanstype", 0)), session->Words());
+  TestStrokes(argv[1], argv[2], session);
+  TestWubi(argv[1], argv[2], session);
+  Expect("neither learns anything", session->Words() == words_before ? "yes" : "no", "yes");
+  TestZhuyin(argv[1], argv[2], session);
+
   // Without its dictionary the engine must not start, whatever phrases there are: the app copies the dictionary anew then
   session.reset();
   std::ofstream(file) << "你\tni\t1\n";
@@ -882,4 +1061,8 @@ int main(int, char* argv[]) {
     std::filesystem::copy_file(from / name, broken / "build" / name);
   session.reset(Session::Open(broken.c_str(), argv[2], "fanstype", 0));
   Expect("no dictionary", session ? "started" : "not started", "not started");
+  std::ofstream(file) << "王\tgg\t1\n";
+  std::filesystem::copy_file(from / "fanstype_wubi.schema.yaml", broken / "build" / "fanstype_wubi.schema.yaml");
+  session.reset(Session::Open(broken.c_str(), argv[2], "fanstype_wubi", 0));
+  Expect("nor that of Wubi", session ? "started" : "not started", "not started");
 }

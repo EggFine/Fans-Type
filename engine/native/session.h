@@ -4,6 +4,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@ class Session {
 
   // key is an X11 key code. Returns whether the engine used it. With the schema for nine keys, which are the letters
   // A D G J M P T W, or for fourteen, A B C D E G J L M O Q T U Z, the text being composed is shown in Pinyin.
+  // Strokes and Zhuyin are the letters in their schemas.
   bool Process(int key);
   // Whether the key would take the best candidate and begin something else, rather than going on with the word.
   bool Ends(int key);
@@ -69,13 +71,17 @@ class Session {
   Session(RimeApi* api, RimeSessionId id) : api_(api), id_(id) {}
   void ShowPinyin();
   size_t Reach(size_t from);
+  bool GoesOn(const std::string& code);
+  bool IsWhole(const std::string& code, int key);
   std::string TakeCommit();
   RimeApi* api_;
   RimeSessionId id_;
   std::shared_ptr<rime::LevelDb> words_;
   // With several letters on a key: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
   std::map<std::string, std::vector<std::string>> syllables_, initials_;
-  std::string alphabet_;  // the keys that spell words, with the delimiter
+  bool is_wubi_ = false, has_tones_ = false;
+  std::string alphabet_;  // the keys that spell words, with the delimiter where there is one
+  std::set<std::string> long_shortcuts_;  // in Wubi: those of the user's phrases with more letters than a code
   std::string committed_;  // and not handed out yet
   std::string before_pick_;
   bool is_own_ = false;  // whether the keys follow a scheme that the user has made

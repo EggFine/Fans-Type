@@ -39,6 +39,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.engine.FuzzyPinyin
 import com.eggfine.fanstype.engine.Spelling
+import com.eggfine.fanstype.keyboard.signBoard
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
@@ -90,7 +91,7 @@ internal fun TypingPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Pa
         if (preferences.spelling == Spelling.CUSTOM) SchemeRow(preferences) { onOpen(Page.SCHEME) }
         val count = preferences.fuzzy.size
         ArrowPreference(
-            stringResource(R.string.fuzzy),
+            stringResource(R.string.fuzzy), enabled = preferences.spelling.hasPinyin,
             endActions = { Value(if (count == 0) stringResource(R.string.off) else pluralStringResource(R.plurals.sounds_on, count, count)) },
             onClick = { onOpen(Page.FUZZY) },
         )
@@ -117,8 +118,11 @@ internal fun TypingPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Pa
     Group(stringResource(R.string.tips)) {
         Tip(R.string.slide_hint)
         // Nine or fourteen keys have no letters of their own to type these
-        if (preferences.spelling.letterKeys.isEmpty()) Tip(R.string.dates_hint)
+        if (preferences.spelling.letterKeys.isEmpty() && preferences.spelling.signBoard == null && preferences.spelling.hasPinyin) Tip(R.string.dates_hint)
         if (preferences.spelling == Spelling.FULL) Tip(R.string.parts_hint)
+        if (preferences.spelling == Spelling.STROKE) Tip(R.string.stroke_hint)
+        if (preferences.spelling == Spelling.WUBI) Tip(R.string.wubi_hint)
+        if (preferences.spelling == Spelling.ZHUYIN) Tip(R.string.zhuyin_hint)
     }
 }
 
@@ -141,6 +145,9 @@ internal val Spelling.title
         Spelling.ZIGUANG -> R.string.spelling_ziguang
         Spelling.JIAJIA -> R.string.spelling_jiajia
         Spelling.CUSTOM -> R.string.spelling_custom
+        Spelling.STROKE -> R.string.stroke
+        Spelling.WUBI -> R.string.spelling_wubi
+        Spelling.ZHUYIN -> R.string.zhuyin
     }
 
 /** What can be pasted again and again: copied before, or written by the user. */

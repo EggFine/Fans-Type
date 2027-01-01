@@ -1,0 +1,51 @@
+# Wubi 86. Characters and words have up to four letters, see Session::Process for what the last ones commit. They keep their places, which those who type it know by heart:
+# nothing is learned here. A character that one cannot write comes with z and its Pinyin.
+schema:
+  schema_id: fanstype_wubi
+  name: 五笔
+  version: "1"
+  dependencies:
+    - fanstype_wubi_pinyin
+engine:
+  processors:
+    - speller
+    - punctuator
+    - selector
+    - express_editor
+  segmentors:
+    - matcher
+    - abc_segmentor
+    - punct_segmentor
+    - fallback_segmentor
+  translators:
+    - punct_translator
+    - table_translator
+    - table_translator@custom_phrase
+    - script_translator@pinyin
+  filters: # without the emoji, with which a word would never be the only candidate
+    - simplifier@traditional
+    - pin_filter
+    - uniquifier
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyz
+  algebra: [] # all letters as they are
+translator:
+  dictionary: wubi86
+  enable_user_dict: false
+  enable_sentence: false
+recognizer:
+  patterns:
+    pinyin: "^z[a-z]*$"
+pinyin:
+  dictionary: rime_ice
+  prism: fanstype_wubi_pinyin
+  tag: pinyin
+  enable_user_dict: false
+custom_phrase:
+  __include: fanstype.schema:/custom_phrase
+traditional:
+  __include: fanstype.schema:/traditional
+editor:
+  __include: fanstype.schema:/editor
+punctuator:
+  __include: fanstype.schema:/punctuator

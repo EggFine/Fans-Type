@@ -82,13 +82,17 @@ class WithDates : public rime::Translation {
 class DateFilter : public rime::Filter {
  public:
   explicit DateFilter(const rime::Ticket& ticket) : Filter(ticket) {
-    if (auto* config = engine_->schema()->config()) config->GetInt(name_space_ + "/behind", &behind_);
+    if (auto* config = engine_->schema()->config()) {
+      config->GetInt(name_space_ + "/behind", &behind_);
+      config->GetString(name_space_ + "/time", &time_);
+    }
   }
 
   bool AppliesToSegment(rime::Segment* segment) override {
     dates_.clear();
     if (!segment->HasTag("abc")) return false;
-    for (const auto& text : DatesFor(engine_->context()->input().substr(segment->start, segment->end - segment->start))) {
+    const auto typed = engine_->context()->input().substr(segment->start, segment->end - segment->start);
+    for (const auto& text : DatesFor(typed == time_ ? "sj" : typed == "sj" ? "" : typed)) {
       dates_.push_back(rime::New<rime::SimpleCandidate>("date", segment->start, segment->end, text));
     }
     return !dates_.empty();
@@ -102,6 +106,7 @@ class DateFilter : public rime::Filter {
  private:
   std::deque<rime::an<rime::Candidate>> dates_;
   int behind_ = 1;
+  std::string time_ = "sj";  // what is typed for it: in Zhuyin 时 begins with another letter
 };
 }  // namespace
 

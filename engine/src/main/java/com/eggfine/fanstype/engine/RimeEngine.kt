@@ -35,10 +35,13 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private var hasCandidates = false
     private val letterKeys = choices.spelling.letterKeys
     private val hasLetterKeys = letterKeys.isNotEmpty()
+    private val signs = choices.spelling.signs
     private val typed = TypedKeys()
 
     override fun process(key: EngineKey): EngineOutput {
-        if (hasLetterKeys && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
+        (key as? EngineKey.Character)?.let { signs?.letterFor(it.text) }?.let { return typeSign(it) }
+        if (key == EngineKey.Enter && !composesText && hasCandidates) return process(EngineKey.Space)
+        if ((hasLetterKeys || signs != null) && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
         typed.add(key)
         val code = when (key) {
             // Such a key can be on any page of a design, but only one way of spelling knows it
@@ -46,8 +49,9 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             EngineKey.Separator -> if (composition.isEmpty()) return finishWord() else '\''.code
             is EngineKey.Character -> {
                 val character = key.text.singleOrNull()?.takeIf { it in ' '..'~' } ?: return finishWord()
+                if (signs != null && character.isLetter()) return finishWord() // the schema would take it for a sign
                 // librime would pick a candidate by its number, but the keyboard shows no numbers beside them
-                if (character.isDigit() && composition.any(Char::isLetter)) RimeNative.commit(handle)
+                if (character.isDigit() && (composition.any(Char::isLetter) || signs != null && composition.isNotEmpty())) RimeNative.commit(handle)
                 character.code // the same as in X11
             }
             is EngineKey.Symbol -> {
@@ -64,21 +68,33 @@ class RimeEngine private constructor(private val handle: Long, private val choic
 
     override fun endsWord(key: EngineKey) = when (key) {
         EngineKey.Space, is EngineKey.Symbol -> true
-        EngineKey.Enter, EngineKey.Backspace, EngineKey.Separator, is EngineKey.Letters -> false
-        is EngineKey.Character -> key.text.singleOrNull()?.takeIf { it in ' '..'~' }?.let { RimeNative.ends(handle, it.code) } ?: true
+        EngineKey.Enter -> !composesText
+        EngineKey.Backspace, is EngineKey.Letters -> false
+        EngineKey.Separator -> RimeNative.ends(handle, '\''.code) // a quotation mark where nothing is separated
+        is EngineKey.Character -> {
+            val character = key.text.singleOrNull()
+            if (signs != null) signs.letterFor(key.text) == null else character !in ' '..'~' || RimeNative.ends(handle, character!!.code)
+        }
     }
 
-    /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for these keys. */
+    private fun typeSign(letter: Char): EngineOutput {
+        if (letter.isDigit() && signs!!.letterFor(composition.takeLast(1)) == null) return output(handled = true) // a tone of nothing
+        return output(handled = RimeNative.process(handle, letter.code))
+    }
+
+    /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for these keys or the signs. */
     private fun endsLetters(key: EngineKey) = when (key) {
         is EngineKey.Letters, EngineKey.Separator, EngineKey.Backspace -> false
         EngineKey.Enter -> true
-        else -> !hasCandidates && !(key is EngineKey.Character && key.isLetter) // nine keys can be mixed with letters
+        else -> !hasCandidates && !(hasLetterKeys && key is EngineKey.Character && key.isLetter) // these can be mixed with letters
     }
 
     private fun typeLetters(key: EngineKey): EngineOutput {
-        val letters = composition.filterNot { it == ' ' || it == '\'' }
+        val isDone = key == EngineKey.Enter || key == EngineKey.Space
+        if (isDone && !composesText) return output(handled = true) // nothing to take, and maybe only the last stroke is wrong
+        val letters = if (composesText) composition.filterNot { it == ' ' || it == '\'' } else ""
         reset()
-        if (key == EngineKey.Enter || key == EngineKey.Space) return EngineOutput(handled = true, commit = letters)
+        if (isDone) return EngineOutput(handled = true, commit = letters)
         return process(key).let { it.copy(commit = letters + it.commit) }
     }
 
@@ -93,6 +109,8 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         RimeNative.select(handle, index)
         return output(handled = true)
     }
+
+    override val composesText get() = choices.spelling != Spelling.STROKE
 
     override fun isLearned(index: Int) = RimeNative.isLearned(handle, index)
 
@@ -133,7 +151,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private fun output(handled: Boolean): EngineOutput {
         val parts = parse(RimeNative.output(handle, InputEngine.FIRST_CANDIDATES))
         // Keys that spell nothing are shown as the engine calls them, in upper case
-        composition = if (hasLetterKeys) parts[1].lowercase() else parts[1]
+        composition = if (hasLetterKeys) parts[1].lowercase() else signs?.show(parts[1]) ?: parts[1]
         val candidates = parts.drop(2)
         hasCandidates = candidates.isNotEmpty()
         val readings = if (hasLetterKeys && composition.isNotEmpty()) parse(RimeNative.readings(handle)) else emptyList()
@@ -179,9 +197,10 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             writePhrases(userDir, chosen)
             runCatching { ImportedWords.writeTable(context, root, data) } // the usual words do without
             hasImports = false
+            val fuzzy = if (chosen.spelling.hasPinyin) chosen.fuzzy else emptySet()
             hasOtherWords = false
             val handle = RimeNative.open(
-                data.path, userDir.path, chosen.spelling.schema, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
+                data.path, userDir.path, chosen.spelling.schema, fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
                 chosen.scheme?.toString().orEmpty(),
             )
             if (handle == 0L) {

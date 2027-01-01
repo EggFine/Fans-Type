@@ -240,6 +240,8 @@ enum class Board(val usual: KeyboardLayout) {
     LETTERS(KeyboardLayout.Letters),
     NINE_KEYS(KeyboardLayout.NineKeys),
     FOURTEEN_KEYS(KeyboardLayout.FourteenKeys),
+    STROKE(StrokeKeys),
+    ZHUYIN(ZhuyinKeys),
     SYMBOLS(KeyboardLayout.Symbols),
     NUMBER(KeyboardLayout.Number),
     PHONE(KeyboardLayout.Phone),

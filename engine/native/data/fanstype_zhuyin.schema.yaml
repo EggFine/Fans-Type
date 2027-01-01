@@ -1,0 +1,60 @@
+# Zhuyin with the dictionary of rime-ice and the words learned in Pinyin. The signs are typed as the letters that the rules
+# below leave, such as Z for ㄓ, and the tones as digits. They only end a syllable, as the dictionary has no tones.
+# Spelling.kt has the same letters. The rules are from zhuyin.yaml of rime-bopomofo (LGPL-3.0), without the tones.
+__include: fanstype.schema:/
+schema:
+  schema_id: fanstype_zhuyin
+  name: 注音
+  version: "1"
+  dependencies: []
+engine:
+  __include: fanstype.schema:/engine
+  translators: # without English words and phrases, which are typed with letters
+    - punct_translator
+    - script_translator
+dates:
+  behind: 1
+  time: Sj # ㄕㄐ
+speller:
+  alphabet: bpmfdtnlgkhjqxZCSrzcsiuvaoeEAIOUMNKGR
+  delimiter: " '2345"
+  algebra:
+    - erase/^[A-Z].*$/ # the T of T恤
+    - erase/^hm$/
+    - erase/^m$/
+    - erase/^n$/
+    - erase/^ng$/
+    - xform/iu/iou/
+    - xform/ui/uei/
+    - xform/ong/ung/
+    - xform/^yi?/i/
+    - xform/^wu?/u/
+    - xform/iu/v/
+    - xform/^([jqx])u/$1v/
+    - xform/([iuv])n/$1en/
+    - xform/^zhi?/Z/
+    - xform/^chi?/C/
+    - xform/^shi?/S/
+    - xform/^([zcsr])i/$1/
+    - xform/ai/A/
+    - xform/ei/I/
+    - xform/ao/O/
+    - xform/ou/U/
+    - xform/ang/K/
+    - xform/eng/G/
+    - xform/an/M/
+    - xform/en/N/
+    - xform/er/R/
+    - xform/eh/E/
+    - xform/([iv])e/$1E/
+    - abbrev/^([bpmfdtnlgkhjqxZCSrzcs]).+$/$1/ # ㄋㄏ for 你好
+translator:
+  __include: rime_ice.schema:/translator
+  prism: fanstype_zhuyin
+  max_sentences: 2
+  # The comment is the Pinyin of the candidate, by which pins.cc knows it
+  spelling_hints: 100
+  always_show_comments: true
+  comment_format: []
+  preedit_format:
+    - "xlit/bpmfdtnlgkhjqxZCSrzcsiuvaoeEAIOUMNKGR2345/ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˊˇˋ˙/"
