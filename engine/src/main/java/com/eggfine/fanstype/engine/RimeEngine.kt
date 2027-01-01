@@ -143,11 +143,14 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         /** Whether [importWords] has put words aside since the last [open]. */
         private var hasImports = false
 
+        /** Whether [ImportedWords] are others since then. Not for [takeImports], as the keyboard may not know of it yet. */
+        private var hasOtherWords = false
+
         /**
          * The engine of this process. Slow the first time, and slower after an update, when the dictionary is copied out
          * of the app: librime maps it into memory from a file. Not for the main thread.
-         * Asking for other [choices] than before, or after [importWords], closes the previous engine, which must not be used
-         * any more.
+         * Asking for other [choices] than before, or after [importWords] or a change to [ImportedWords], closes the previous
+         * engine, which must not be used any more.
          * They are asked for only when it is this call's turn, so that a delayed one cannot bring back an old choice.
          * @throws IOException when the dictionary cannot be copied or read
          */
@@ -157,13 +160,15 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             val root = File(context.filesDir, "rime")
             val userDir = File(root, "user").apply { mkdirs() }
             opened?.let {
-                if (it.choices == chosen && !hasImports) return it
+                if (it.choices == chosen && !hasImports && !hasOtherWords) return it
                 opened = null
                 RimeNative.close(it.handle)
             }
             val data = installData(context, root)
             writePhrases(userDir, chosen)
+            runCatching { ImportedWords.writeTable(context, root, data) } // the usual words do without
             hasImports = false
+            hasOtherWords = false
             val handle = RimeNative.open(
                 data.path, userDir.path, chosen.spelling.schema, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
             )
@@ -231,6 +236,22 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         @Synchronized
         fun takeImports(context: Context, choices: () -> EngineChoices) {
             if (opened == null || hasImports) open(context, choices = choices)
+        }
+
+        internal fun rootIn(context: Context) = File(context.filesDir, "rime")
+
+        /** Does something to the files of [ImportedWords], and has the next [open] take them as they are then. */
+        @Synchronized
+        internal fun changeWords(context: Context, change: () -> Unit) {
+            val root = rootIn(context).apply { mkdirs() }
+            val data = installData(context, root)
+            hasOtherWords = true
+            ImportedWords.dropTable(data) // first: without one, the next [open] makes it, whatever ends this here
+            try {
+                change()
+            } finally {
+                ImportedWords.writeTable(context, root, data) // now, as the keyboard cannot type Chinese while it waits for that
+            }
         }
 
         /** session.cc looks here as well. */

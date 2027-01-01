@@ -421,6 +421,22 @@ wait_for "the keyboard for simplified characters" back_to_field
 letters toufa; press SPACE; swipe_up q
 expect "头发1"
 clear_field
+
+# Statistics, turned on, with something typed, and off again
+adb shell input keyevent 4; sleep 1
+open_page "Typing statistics"
+wait_for "the switch for statistics" tap_on 'text="Count what I type"'
+wait_for "the keyboard that counts" back_to_field
+letters nihao; press SPACE
+expect "你好"
+clear_field
+adb shell input keyevent 4; sleep 1 # only now they are stored
+open_page "Typing statistics"
+wait_for "the numbers" reach 'text="In total"'
+shot statistics
+swipe_page 500 1100; swipe_page 500 1100
+wait_for "the switch for statistics again" tap_on 'text="Count what I type"'
+wait_for "the keyboard after the statistics" back_to_field
 echo "ok after ${SECONDS}s: traditional characters"
 
 # Another way of spelling, chosen in the settings. The engine starts again for it.

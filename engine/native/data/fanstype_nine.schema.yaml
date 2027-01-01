@@ -33,6 +33,7 @@ speller:
 translator:
   __include: rime_ice.schema:/translator
   max_sentences: 2
+  packs: [fanstype_words]
   prism: fanstype_nine
   # The comment is the Pinyin of the candidate, which session.cc shows instead of the keys
   spelling_hints: 100
