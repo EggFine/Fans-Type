@@ -8,6 +8,7 @@
 #include <memory>
 #include <regex>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include "dates.h"
@@ -267,16 +268,15 @@ void TestShortcuts(const char* shared_dir, const char* user_dir, std::unique_ptr
     }
     Expect(std::string("shortcuts of two letters that are not first, ") + schema, not_first, "");
   }
-  // On nine keys hd and dh are also those of 个 and 地, which stay first
-  std::ofstream(phrases) << "# no comment\nphrase\tGD\t1\nphrase\tDG\t1\nphrase\tGP\t1\n";
-  Open(session, shared_dir, user_dir, "fanstype_nine");
-  const auto two = [&](const std::string& keys) {
-    const auto out = Type(*session, keys);
+  // On nine keys hd and dh are also those of 个 and 地, which stay first. On fourteen it is ge that has the keys of 个.
+  for (const auto& [schema, character, word] : {std::tuple<const char*, std::string, std::string>{"fanstype_nine", "GD", "DW"}, {"fanstype_fourteen", "GE", "EZ"}}) {
+    std::ofstream(phrases) << "# no comment\none\t" << character << "\t3\ntwo\t" << character << "\t2\none\t" << word << "\t1\none\tG\t1\nphrase\two\t1\n";
+    Open(session, shared_dir, user_dir, schema);
+    const auto out = Type(*session, character);
     session->Clear();
-    return out.at(2) + out.at(3);
-  };
-  Expect("behind a usual character on nine keys", two("GD") + two("DG"), "个phrase地phrase");
-  Expect("but in front of a word", First(*session, "GP"), "phrase");
+    Expect(std::string("behind a usual character, ") + schema, out.at(2) + out.at(3) + out.at(4) + First(*session, character + "'"), "个onetwo个");
+    Expect("but in front of a word, for a single key, and with letters", First(*session, word) + First(*session, "G") + First(*session, "wo"), "oneonephrase");
+  }
   std::filesystem::remove(phrases);
 }
 

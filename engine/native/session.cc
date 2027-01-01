@@ -3,6 +3,7 @@
 #include "dates.h"
 #include "double_pinyin.h"
 #include "mixed.h"
+#include "phrases.h"
 #include "pins.h"
 #include "strokes.h"
 #include "words.h"
@@ -360,6 +361,7 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   api->initialize(&traits);
   RegisterDates();
   RegisterMixed();
+  RegisterPhrases();
   RegisterPins();
   RegisterStrokes();
   MergeAll(std::filesystem::path(user_dir) / "import");

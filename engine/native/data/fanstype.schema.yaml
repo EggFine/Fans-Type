@@ -28,6 +28,7 @@ engine:
     - table_translator@melt_eng
     - table_translator@radical
   filters:
+    - phrase_filter@custom_phrase # for nine keys
     - mixed_filter@mixed
     - simplifier@emoji
     - simplifier@traditional
