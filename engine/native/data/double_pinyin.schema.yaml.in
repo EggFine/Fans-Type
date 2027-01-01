@@ -6,9 +6,9 @@ engine:
   __include: fanstype.schema:/engine
   translators: # not the characters by their parts: here u begins many syllables
     - punct_translator
+    - table_translator@custom_phrase
     - script_translator
     - table_translator@melt_eng
-    - table_translator@custom_phrase
 dates:
   behind: 5 # these are syllables here, for which more than one candidate matters
 mixed:

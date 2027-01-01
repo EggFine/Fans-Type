@@ -16,8 +16,8 @@ engine:
     - fallback_segmentor
   translators:
     - punct_translator
-    - stroke_translator
     - table_translator@custom_phrase # for the shortcuts that are strokes as well
+    - stroke_translator
   filters:
     - simplifier@traditional
     - uniquifier
