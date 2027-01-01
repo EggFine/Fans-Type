@@ -119,13 +119,18 @@ swipe_to_clear() {
   sleep 1; shot "$1"
   adb shell input motionevent UP "$to" "$y"
 }
-# navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
-navigation_bar_is() {
-  local width height y keys bar shade raw=$out/screen.raw
+raw=$out/screen.raw
+# Sets width and height, for pixel <x> <y>
+screen() {
   adb exec-out screencap > "$raw"
   [ "$(stat -c %s "$raw")" -gt 1000 ] || { echo "no screenshot yet" >&2; return 1; }
   read -r width height < <(od -An -tu4 -N 8 "$raw")
-  pixel() { od -An -tu1 -j $((16 + 4 * ($2 * width + $1))) -N 3 "$raw"; }
+}
+pixel() { od -An -tu1 -j $((16 + 4 * ($2 * width + $1))) -N 3 "$raw"; }
+# navigation_bar_is <light|dark>: at the left edge the bar with the navigation buttons has the colour of the keyboard
+navigation_bar_is() {
+  local y keys bar shade
+  screen || return 1
   y=$(key_at TEXT q | cut -d' ' -f2)
   keys=$(pixel 1 "$y") bar=$(pixel 1 $((height - 3)))
   rm "$raw"
@@ -183,7 +188,7 @@ expect "${chosen}你好"
 clear_field
 
 # Emoji, from the button above the keys
-press TOOL 0
+press TOOL EMOJI
 wait_for "the emoji" key_known EMOJI 3
 sleep 1; shot emoji
 press EMOJI 0; press EMOJI 1
@@ -197,7 +202,7 @@ expect "😀😃(^_^)你好"
 clear_field
 
 # Signs that are not on the keys. The cursor ends up between those of a pair, and they stay on screen for the next one.
-press TOOL 1
+press TOOL SIGNS
 wait_for "the signs" key_known SIGN 13
 sleep 1; shot signs
 press SIGN 13; press SIGN 0; press KEYS; sleep 1
@@ -209,7 +214,7 @@ press SYMBOLS; sleep 1; press SIGNS; sleep 1; press KEYS; press LETTERS; sleep 1
 # The cursor and the clipboard without touching the text: the first word goes to the end
 letters nihao; press SPACE; letters shijie; press SPACE
 sleep 1; press NO_SUGGESTIONS # what follows 世界 is in the place of the buttons
-sleep 1; press TOOL 3
+sleep 1; press TOOL EDITING
 wait_for "the arrows" key_known EDIT CUT
 sleep 1; shot editing
 press EDIT LEFT; press EDIT LEFT; press EDIT SELECT; press EDIT LEFT; press EDIT LEFT; press EDIT CUT
@@ -219,17 +224,27 @@ expect "世界你好"
 clear_field
 
 # What is copied is kept once the user has turned that on, and can be pasted again
-press TOOL 2; sleep 1; shot clips-off
+press TOOL CLIPBOARD; sleep 1; shot clips-off
 press CLIPS_ON; press KEYS; sleep 1
 letters shijie; press SPACE
 adb shell input keycombination 113 29; adb shell input keycombination 113 31; clear_field # Ctrl+A, Ctrl+C
 sleep 1; press NO_SUGGESTIONS # the text is on offer above the keys as well
-sleep 1; press TOOL 2
+sleep 1; press TOOL CLIPBOARD
 wait_for "the copied text" key_known CLIP 0
 sleep 1; shot clips
 press CLIP 0
 expect "世界"
 clear_field
+
+# Everything else is behind the first button. A switch there works at once.
+press TOOL MORE
+wait_for "the other functions" key_known BOX TRADITIONAL
+sleep 1; shot more
+press BOX TRADITIONAL; press KEYS; sleep 1
+letters hanyu; press SPACE
+expect "漢語"
+clear_field
+sleep 1; press TOOL MORE; sleep 1; press BOX TRADITIONAL; press KEYS; sleep 1
 
 # The date of today, in the second of its ways of writing: the first candidate is a word
 letters rq; sleep 1; shot date
@@ -517,4 +532,54 @@ press TEXT 5; letters nihao; press SPACE
 expect "5你好"
 sleep 1; shot diy
 wait_for "a navigation bar in the new colour" navigation_bar_is dark
+
+# Whether the last row is above the bar with the navigation buttons. That has none where the first key would be.
+last_row_is_free() {
+  local x y empty=1
+  wait_for "a screenshot" screen
+  x=$(($(key_at SYMBOLS | cut -d' ' -f1) / 3)) y=$((height - 24 * $(adb shell wm density | grep -o '[0-9]*' | tail -1) / 160))
+  [ "$(pixel 1 "$y")" = "$(pixel "$x" "$y")" ] || empty=0
+  rm "$raw"; [ $empty = 1 ]
+}
+# Also when it comes up for the first time in a new process, which once went wrong now and then
+if [[ $(adb root) != *cannot* ]]; then
+  adb wait-for-device
+  for i in 1 2 3 4 5 6; do
+    adb shell "kill -9 \$(pidof com.eggfine.fanstype)"; sleep 1
+    adb logcat -c
+    adb shell am start -W -n "$activity" > /dev/null
+    wait_for "the keyboard of a new process" open_keyboard
+    last_row_is_free || { shot covered; fail "the last row is behind the navigation bar, at start $i"; }
+  done
+  echo "ok after ${SECONDS}s: the last row is above the navigation bar"
+fi
+
+# With gestures there are buttons beside the line below the keys, ours or the system's own, but never both
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural > /dev/null
+sleep 3 # the page starts again, scrolled away from the field
+wait_for "the keyboard above the gesture line" back_to_field
+sleep 1; shot gestures
+# Plain Android puts its own there. HyperOS does not, and says in a setting of its own that it uses gestures: then the space is ours.
+# Only up to Android 14 can plain Android be told to leave it free.
+if ! key_known FOOT RIGHT && [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -le 34 ] && [[ $(adb root) != *cannot* ]]; then
+  adb wait-for-device
+  adb shell setprop persist.sys.ime.can_render_gestural_nav_buttons false
+  adb shell settings put global force_fsg_nav_bar 1
+  adb shell am force-stop com.eggfine.fanstype
+  adb logcat -c
+  adb shell am start -W -n "$activity" > /dev/null
+  wait_for "the keyboard with free space below it" reopen_keyboard
+  wait_for "our buttons below the keys" key_known FOOT RIGHT
+  sleep 1; shot footer
+fi
+if key_known FOOT RIGHT; then
+  at=$(key_at FOOT RIGHT); adb logcat -c # the clipboard has been open before
+  # shellcheck disable=SC2086
+  adb shell input tap $at
+  wait_for "the clipboard from below the keys" key_known PAGE CLIPS
+  sleep 1; shot footer-clips
+  echo "ok after ${SECONDS}s: buttons below the keys"
+else
+  echo "no buttons of our own below the keys: the system should show its own, see gestures.png"
+fi
 echo "PASS after ${SECONDS}s"

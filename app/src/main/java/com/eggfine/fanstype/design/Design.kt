@@ -26,7 +26,7 @@ enum class Amount(val range: IntRange, val default: Int) {
     /** How round the corners of a key are. */
     RADIUS(0..27, 8),
     GAP_X(0..8, 3),
-    GAP_Y(0..10, 3),
+    GAP_Y(0..10, 4),
     OUTLINE(0..3, 0),
     OPACITY(0..100, 100),
 
@@ -38,6 +38,9 @@ enum class Amount(val range: IntRange, val default: Int) {
 
     /** Free space below the keys, to lift them towards the thumbs. */
     BOTTOM(0..80, 0),
+
+    /** How round the upper corners of the whole keyboard are. */
+    CORNERS(0..32, 16),
     LETTER_SIZE(60..150, 100),
 
     /** Zero hides what a held key offers. */
@@ -53,6 +56,27 @@ enum class Amount(val range: IntRange, val default: Int) {
     SLIDE_STEP(4..30, 10),
 }
 
+/**
+ * What lies beside the gesture line below the keys, where a phone has nothing but that line: a button at each side, and
+ * between them room to slide the cursor.
+ * @property left what the button at the left does, one of [CHOICES], or null for none
+ * @property slides whether a finger that slides between the buttons moves the cursor
+ */
+data class Footer(
+    val isOn: Boolean = true,
+    val left: KeyAction? = KeyAction.SWITCH_IME,
+    val right: KeyAction? = KeyAction.CLIPBOARD,
+    val slides: Boolean = true,
+) {
+    companion object {
+        /** All of them have a picture. */
+        val CHOICES = listOf(
+            KeyAction.SWITCH_IME, KeyAction.CLIPBOARD, KeyAction.PHRASES, KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.EDITING, KeyAction.PASTE,
+            KeyAction.ONE_HANDED, KeyAction.MORE, KeyAction.SETTINGS, KeyAction.HIDE,
+        )
+    }
+}
+
 /** Which of the two palettes is used. */
 enum class Mode { SYSTEM, LIGHT, DARK }
 
@@ -63,6 +87,7 @@ enum class Mode { SYSTEM, LIGHT, DARK }
  * @property font likewise
  * @property boards the rows of keys on the pages that the user has changed
  * @property tools the buttons above the keys while there are no candidates
+ * @property capitals whether the letters are shown as capitals while they type Chinese
  */
 data class Design(
     val light: Palette = Theme.entries.first().light,
@@ -72,7 +97,10 @@ data class Design(
     val picture: String? = null,
     val font: String? = null,
     private val boards: Map<Board, List<List<Key>>> = emptyMap(),
-    val tools: List<Key> = listOf(KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.CLIPBOARD, KeyAction.EDITING).map { Key(it, "") },
+    val tools: List<Key> =
+        listOf(KeyAction.MORE, KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.CLIPBOARD, KeyAction.EDITING, KeyAction.HIDE).map { Key(it, "") },
+    val footer: Footer = Footer(),
+    val capitals: Boolean = true,
 ) {
     operator fun get(amount: Amount) = amounts[amount] ?: amount.default
 
@@ -119,8 +147,8 @@ data class Design(
 enum class Theme(val light: Palette, val dark: Palette) {
     // In both: background, keys, special keys, pressed, text, hint, first candidate, outline
     PLAIN(
-        Palette.of(0xE9EBEF, 0xFFFFFF, 0xCDD2DA, 0xA9C7FA, 0x1B1C1F, 0x5F636B, 0x1F5AE0, 0xB9BFC9),
-        Palette.of(0x1B1C1F, 0x3A3C42, 0x2A2C31, 0x4A6FB0, 0xF1F2F4, 0xB4B8C0, 0x8AB4FF, 0x55585F),
+        Palette.of(0xE2E4EA, 0xFFFFFF, 0xF1F2F6, 0xBFD3FB, 0x17181C, 0x666A73, 0x1F5AE0, 0xB9BFC9),
+        Palette.of(0x16171A, 0x36383E, 0x26282D, 0x4A6FB0, 0xF3F4F6, 0xA9ADB6, 0x8AB4FF, 0x55585F),
     ),
     SEA(
         Palette.of(0xDCEAF2, 0xF8FCFE, 0xBBD5E3, 0x8CC5E3, 0x12303F, 0x47697B, 0x006A94, 0x9DBFD0),

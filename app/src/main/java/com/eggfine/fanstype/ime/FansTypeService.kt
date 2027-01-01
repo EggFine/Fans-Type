@@ -165,6 +165,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             onPanel = this,
             onTool = { onKey(it, it.label) },
             feedback = Feedback(this, preferences, design),
+            onSlide = ::slideCursor,
+            onPage = ::openSettings,
         )
         view.oneHanded = preferences.oneHanded
         view.traditional = preferences.traditional
@@ -180,12 +182,17 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         return view
     }
 
-    /** By default the system lays a grey veil over the navigation bar below the keys, or gives it a colour of its own. */
+    /**
+     * The keyboard reaches behind the navigation bar, as it always does from Android 15 on. Before, the system would keep
+     * that space to itself without telling [InputView], which could not put its own buttons there.
+     * By default there is also a grey veil over the bar, or a colour of its own.
+     */
     private fun blendNavigationBar(look: Look) {
         val window = window.window ?: return
+        window.setDecorFitsSystemWindows(false)
         window.isNavigationBarContrastEnforced = false
         @Suppress("DEPRECATION") // from Android 15 on it is always transparent
-        window.navigationBarColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) Color.TRANSPARENT else look.background
+        window.navigationBarColor = Color.TRANSPARENT
         window.insetsController?.setSystemBarsAppearance(
             if (look.isBackgroundLight) APPEARANCE_LIGHT_NAVIGATION_BARS else 0, APPEARANCE_LIGHT_NAVIGATION_BARS,
         )
@@ -351,6 +358,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.CLIPBOARD -> showPanel(Panel.CLIPS)
             KeyAction.SIGNS -> showPanel(Panel.SIGNS)
             KeyAction.EDITING -> showPanel(Panel.EDITING)
+            KeyAction.PHRASES -> showPanel(Panel.PHRASES)
+            KeyAction.MORE -> showToolBox()
             KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
@@ -370,6 +379,11 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private fun showPanel(panel: Panel) {
         controller.finish()
         inputView?.show(panel)
+    }
+
+    private fun showToolBox() {
+        controller.finish()
+        inputView?.showToolBox()
     }
 
     /** @param page null for the one that was open last */

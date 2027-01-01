@@ -9,6 +9,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageButton
 import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.GridView
@@ -226,7 +227,9 @@ internal fun ViewGroup.select(index: Int, look: Look) {
         val padding = tab.paddingLeft
         // Apart from the row above or below, which has one as well
         val gap = look.gapY.roundToInt()
-        tab.background = if (tab.isSelected) InsetDrawable(look.tabShape(), 0, gap, 0, gap) else context.selectableBackground()
+        // A picture is narrower than its share of the row
+        val side = if (tab is ImageButton) resources.getDimensionPixelSize(R.dimen.tab_padding) else 0
+        tab.background = if (tab.isSelected) InsetDrawable(look.tabShape(), side, gap, side, gap) else context.selectableBackground()
         tab.setPadding(padding, 0, padding, 0) // the background has brought its own
     }
 }

@@ -7,7 +7,10 @@ enum class KeyAction {
     TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME, SWITCH_LANGUAGE,
 
     // Not on the usual keyboard, for those who add keys of their own
-    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL,
+    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL, PHRASES,
+
+    /** Everything that has no button of its own above the keys. */
+    MORE,
 
     /** Three or four letters, of which the engine finds the right one. The label is one of [Spelling.NINE]. */
     NINE,
@@ -69,6 +72,16 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
         val row = rows.indexOfFirst { row -> row.any { it.isText("l") } }.coerceAtLeast(0)
         val column = rows[row].indexOfFirst { it.isText("l") }.let { if (it < 0) rows[row].size else it + 1 }
         return KeyboardLayout(firstId, rows.mapIndexed { index, keys -> if (index == row) keys.take(column) + text(SEMICOLON) + keys.drop(column) else keys })
+    }
+
+    /** Space takes the room of the key for other keyboards. */
+    fun withoutGlobe(): KeyboardLayout {
+        val row = rows.indexOfFirst { row -> row.any { it.action == KeyAction.SWITCH_IME } }
+        if (row < 0) return this
+        val globe = rows[row].first { it.action == KeyAction.SWITCH_IME }
+        val heir = rows[row].firstOrNull { it.action == KeyAction.SPACE } ?: rows[row].firstOrNull { it.action == KeyAction.SYMBOLS } ?: return this
+        val keys = (rows[row] - globe).map { if (it === heir) it.copy(weight = it.weight + globe.weight) else it }
+        return KeyboardLayout(firstId, rows.mapIndexed { index, old -> if (index == row) keys else old })
     }
 
     private fun Key.isText(text: String) = action == KeyAction.TEXT && label == text
@@ -207,6 +220,9 @@ enum class Board(val usual: KeyboardLayout) {
 
     /** Whether the page is there both for Chinese and for English, with other signs for each. */
     val hasBothLanguages get() = this == LETTERS || this == SYMBOLS
+
+    /** Also with a row of digits above them, which has a switch of its own. The usual symbols begin with the same row. */
+    fun isUsual(rows: List<List<Key>>) = rows == usual.rows || rows == listOf(KeyboardLayout.DIGITS) + usual.rows
 }
 
 /** The key under a touch. Gaps and the edges beside a short row belong to the nearest key, so no touch is lost. */

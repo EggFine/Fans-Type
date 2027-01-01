@@ -2,6 +2,7 @@ package com.eggfine.fanstype.keyboard
 
 import com.eggfine.fanstype.engine.Spelling
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,6 +37,29 @@ class KeyboardLayoutTest {
         assertEquals("l", keys.keyAt(999f, 150f)?.key?.label)
         assertEquals("q", keys.keyAt(1f, -5f)?.key?.label)
         assertEquals(KeyAction.ENTER, keys.keyAt(999f, 450f)?.key?.action)
+    }
+
+    @Test
+    fun withoutTheKeyForOtherKeyboardsTheOthersStayInPlace() {
+        for (layout in layouts) {
+            val rows = layout.withoutGlobe().rows
+            assertTrue(rows.none { row -> row.any { it.action == KeyAction.SWITCH_IME } })
+            for ((old, new) in layout.rows.zip(rows)) {
+                assertEquals(old.map { it.weight }.sum(), new.map { it.weight }.sum(), 0.01f)
+                assertEquals(old.map { it.action } - KeyAction.SWITCH_IME, new.map { it.action })
+            }
+        }
+        val own = KeyboardLayout(0, listOf(listOf(Key(KeyAction.SWITCH_IME, ""), Key(KeyAction.TEXT, "a"))))
+        assertEquals("no key could take its room", own.rows, own.withoutGlobe().rows)
+    }
+
+    @Test
+    fun everyPageCountsAsUsualUntilItsKeysAreChanged() {
+        for (board in Board.entries) {
+            val rows = board.usual.rows
+            assertTrue("$board", board.isUsual(rows) && board.isUsual(listOf(KeyboardLayout.DIGITS) + rows))
+            assertFalse("$board", board.isUsual(rows.drop(1)) || board.isUsual(rows + listOf(KeyboardLayout.DIGITS)))
+        }
     }
 
     @Test

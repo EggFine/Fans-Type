@@ -83,6 +83,21 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             changeLetters()
         }
 
+    /** Whether the key for other keyboards is left out, as there is a button for that below the keys. */
+    var hidesGlobe = false
+        set(value) {
+            if (field == value) return
+            val shown = Board.entries.find { layout === look.layoutOf(it, field) }
+            val shownPad = Board.entries.find { pad === look.layoutOf(it, field) }
+            val showsLetters = layout === letters
+            field = value
+            pad = shownPad?.let(::layoutOf)
+            changeLetters()
+            if (!showsLetters && shown != null) show(layoutOf(shown), isVisitingDigits)
+        }
+
+    private fun layoutOf(board: Board) = look.layoutOf(board, hidesGlobe)
+
     /** The syllables to choose from, on the keys for [KeyAction.READING]. */
     var readings = emptyList<String>()
         set(value) = relabel(field != value) {
@@ -266,7 +281,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         cancelTouches()
         setShift(Shift.OFF)
         declined = false
-        this.pad = pad?.let(look::layoutOf)
+        this.pad = pad?.let(::layoutOf)
         show(this.pad ?: letters)
     }
 
@@ -274,15 +289,15 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private fun changeLetters() {
         val old = letters
         letters = when {
-            nineKeys -> look.layoutOf(Board.NINE_KEYS)
-            spelling.needsSemicolon -> look.layoutOf(Board.LETTERS).withSemicolon()
-            else -> look.layoutOf(Board.LETTERS)
+            nineKeys -> layoutOf(Board.NINE_KEYS)
+            spelling.needsSemicolon -> layoutOf(Board.LETTERS).withSemicolon()
+            else -> layoutOf(Board.LETTERS)
         }
         if (layout === old) show(letters) else invalidate()
     }
 
     /** For the page on which the user arranges the keys. */
-    fun showPage(board: Board) = show(look.layoutOf(board))
+    fun showPage(board: Board) = show(layoutOf(board))
 
     /** Turns Shift on where the text needs a capital, and off again behind it, unless the user has decided otherwise. */
     fun suggestShift(on: Boolean) {
@@ -353,8 +368,11 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         for (placed in keys) {
             val key = placed.key
             val isPressed = pressed.values.any { it === placed } || (key.action == KeyAction.SHIFT && shift != Shift.OFF)
+            val isAccented = key.action == KeyAction.ENTER && enterLabel != null && !composing
+            if (look.hasEdge && !isPressed) drawEdge(canvas, placed)
             keyPaint.color = when {
                 isPressed || keys.getOrNull(picked) === placed -> look.pressed
+                isAccented -> look.first
                 key.action in LIGHT_KEYS -> look.key
                 else -> look.special
             }
@@ -368,30 +386,40 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 icon.setBounds(left, top, left + iconSize, top + iconSize)
                 icon.draw(canvas)
             } else {
-                val label = labelOf(key)
+                val label = faceOf(key)
                 val isLetter = label.length == 1 && key.action == KeyAction.TEXT
+                textPaint.color = if (isAccented && !isPressed) look.onFirst else look.text
                 if (showsSounds(key)) {
                     // The letter moves out of the way, also of what is in the corner
                     val height = placed.bottom - placed.top - 2 * gapY(placed)
                     val left = centre - (placed.right - placed.left - 2 * gapX(placed)) * SOUNDS_LETTER_X
-                    drawLabel(canvas, label, left, placed.top, placed.bottom - gapY(placed) - height * SOUNDS_SHARE, labelWidth(placed) * SOUNDS_LETTER_WIDTH, letterSize)
+                    drawLabel(canvas, label, left, placed.top, placed.bottom - gapY(placed) - height * SOUNDS_SHARE, labelWidth(placed) * SOUNDS_LETTER_WIDTH, letterSize * SOUNDS_LETTER_SIZE)
                     drawSounds(canvas, placed, centre, height)
+                } else if (key.action == KeyAction.SPACE && moveCursor == null) {
+                    drawSpace(canvas, placed, centre)
+                } else if (key.action == KeyAction.SWITCH_LANGUAGE) {
+                    drawLanguages(canvas, placed, centre)
                 } else {
-                    drawLabel(canvas, label, centre, placed.top, placed.bottom, labelWidth(placed), if (isLetter) letterSize else labelSize)
+                    // Below the sign, where there is one
+                    val top = placed.top + if (look.hintSize > 0 && cornerOf(key) != null) look.hintSize * SIGN_ROOM else 0f
+                    drawLabel(canvas, label, centre, top, placed.bottom, labelWidth(placed), if (isLetter) letterSize else labelSize)
                 }
+                textPaint.color = look.text
             }
             // A phrase would run over the key; what it is shows when the key is held
             if (look.hintSize > 0) cornerOf(key)?.let {
+                if (!showsSounds(key)) {
+                    soundPaint.textSize = look.hintSize
+                    return@let canvas.drawText(it, centre, placed.top + gapY(placed) + hintInset / 2 - soundPaint.ascent(), soundPaint)
+                }
                 // Inside the corner, which cannot be rounder than a half circle
                 val corner = minOf(radius, (placed.right - placed.left) / 2 - gapX(placed), (placed.bottom - placed.top) / 2 - gapY(placed))
                 val x = placed.right - gapX(placed) - maxOf(hintInset, corner * CORNER_X)
                 hintPaint.textSize = look.hintSize
                 val top = placed.top + gapY(placed) + maxOf(0f, corner * CORNER_Y - hintInset / 2) - hintPaint.ascent()
                 // Beside a letter that has moved up there is no room for a dash of double width
-                if (showsSounds(key)) {
-                    val room = (placed.right - placed.left) * SOUNDS_CORNER_WIDTH
-                    hintPaint.textSize *= minOf(1f, room / hintPaint.measureText(it).coerceAtLeast(1f))
-                }
+                val room = (placed.right - placed.left) * SOUNDS_CORNER_WIDTH
+                hintPaint.textSize *= minOf(1f, room / hintPaint.measureText(it).coerceAtLeast(1f))
                 canvas.drawText(it, x, top, hintPaint)
             }
         }
@@ -434,6 +462,33 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         val x = gapX(key) + inset
         val y = gapY(key) + inset
         canvas.drawRoundRect(key.left + x, key.top + y, key.right - x, key.bottom - y, radius - inset, radius - inset, paint)
+    }
+
+    private fun drawEdge(canvas: Canvas, key: PlacedKey) {
+        keyPaint.color = look.edge
+        val x = gapX(key)
+        val y = gapY(key)
+        canvas.drawRoundRect(key.left + x, key.top + y + density, key.right - x, key.bottom - y + density, radius, radius, keyPaint)
+    }
+
+    /** What the space bar would be without a word on it: a hint which language the keys type. */
+    private fun drawSpace(canvas: Canvas, key: PlacedKey, centre: Float) {
+        val name = when {
+            !chinese -> R.string.space_english
+            nineKeys -> R.string.space_nine
+            spelling == Spelling.FULL -> R.string.space_pinyin
+            else -> R.string.space_double
+        }
+        textPaint.color = look.hint
+        drawLabel(canvas, context.getString(name), centre, key.top, key.bottom, labelWidth(key), labelSize * SPACE_SIZE)
+    }
+
+    /** The language in use, and behind it the other one, smaller. */
+    private fun drawLanguages(canvas: Canvas, key: PlacedKey, centre: Float) {
+        val shift = minOf(labelSize * LANGUAGE_SHIFT, (key.right - key.left) / 5)
+        drawLabel(canvas, if (chinese) "中" else "英", centre - shift, key.top - shift, key.bottom - shift, labelWidth(key), labelSize * LANGUAGE_SIZE)
+        textPaint.color = look.hint
+        drawLabel(canvas, if (chinese) "英" else "中", centre + shift * 1.5f, key.top + shift, key.bottom + shift, labelWidth(key), labelSize * OTHER_LANGUAGE_SIZE)
     }
 
     /** Also a letter that has none of its own, or it would not be in line with the others. */
@@ -603,7 +658,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         if (feedback.enlarges && key.action == KeyAction.TEXT && key.weight <= 1f) {
             removeCallbacks(shrink)
             enlarged = placed
-            enlargedLabel = labelOf(key)
+            enlargedLabel = faceOf(key)
         } else {
             enlarged = null
         }
@@ -755,9 +810,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 declined = suggested && !isDoubleTap
                 setShift(if (isDoubleTap) Shift.LOCKED else if (shift == Shift.OFF) Shift.ONCE else Shift.OFF)
             }
-            KeyAction.SYMBOLS -> show(if (isVisitingDigits) letters else pad?.takeIf { layout === letters } ?: look.layoutOf(Board.SYMBOLS))
+            KeyAction.SYMBOLS -> show(if (isVisitingDigits) letters else pad?.takeIf { layout === letters } ?: layoutOf(Board.SYMBOLS))
             KeyAction.LETTERS -> show(letters)
-            KeyAction.DIGITS -> show(pad ?: look.layoutOf(Board.NUMBER), visitsDigits = pad == null)
+            KeyAction.DIGITS -> show(pad ?: layoutOf(Board.NUMBER), visitsDigits = pad == null)
             else -> {
                 readingOf(key)?.let { return onReading(it) }
                 val text = textOf(key)
@@ -779,6 +834,13 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         KeyAction.ENTER -> if (enterLabel == null || composing) enterIcon else null
         KeyAction.SWITCH_IME -> globeIcon
         else -> null
+    }
+
+    /** What is drawn on the key. Pinyin needs no capitals, so for Chinese they are there only because they are easier to read. */
+    private fun faceOf(key: Key): String {
+        val label = labelOf(key)
+        val isLetter = chinese && look.design.capitals && key.action == KeyAction.TEXT && label.singleOrNull() in 'a'..'z'
+        return if (isLetter) label.uppercase() else label
     }
 
     private fun labelOf(key: Key) = when {
@@ -821,12 +883,22 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         private const val SOUNDS_MARGIN = 0.04f
         private const val SOUNDS_WIDTH = 0.92f
 
+        /** How far a letter moves down for the sign above it, compared with the size of that. */
+        private const val SIGN_ROOM = 0.75f
+
+        // Compared with the names on keys
+        private const val SPACE_SIZE = 0.8f
+        private const val LANGUAGE_SIZE = 1.05f
+        private const val OTHER_LANGUAGE_SIZE = 0.7f
+        private const val LANGUAGE_SHIFT = 0.3f
+
         /** Of a key that shows its sounds: the part of its width for what is in the corner. */
         private const val SOUNDS_CORNER_WIDTH = 0.3f
 
         /** How far the letter above the sounds is from the middle, as a part of the width of the key. */
-        private const val SOUNDS_LETTER_X = 0.13f
-        private const val SOUNDS_LETTER_WIDTH = 0.6f
+        private const val SOUNDS_LETTER_X = 0.16f
+        private const val SOUNDS_LETTER_SIZE = 0.9f
+        private const val SOUNDS_LETTER_WIDTH = 0.52f
 
         /** Two lines smaller than this part of the usual size cannot be read. */
         private const val LEAST_LINE = 0.75f
@@ -861,6 +933,8 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.SIGNS -> R.string.key_signs
     KeyAction.EDITING -> R.string.key_editing
     KeyAction.TRADITIONAL -> R.string.traditional
+    KeyAction.PHRASES -> R.string.key_phrases
+    KeyAction.MORE -> R.string.key_more
     else -> null
 }
 
