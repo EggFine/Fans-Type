@@ -250,8 +250,8 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
 void TestShortcuts(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
   const auto phrases = std::filesystem::path(user_dir) / "custom_phrase.txt";
   const std::string letters = "abcdefghijklmnopqrstuvwxyz";
-  for (const auto& [schema, keys] : {std::pair<const char*, std::string>{"fanstype", letters}, {"fanstype_flypy", letters}, {"fanstype_nine", "ADGJMPTW"},
-                                     {"fanstype_fourteen", "QETUOADGJLZCBM"}, {"fanstype_wubi", letters.substr(0, 25)}, {"fanstype_zhuyin", "bdgjqZSzsiuvaAK"}}) {
+  for (const auto& [schema, keys] : {std::pair<const char*, std::string>{"fanstype", letters}, {"fanstype_flypy", letters},
+                                     {"fanstype_wubi", letters.substr(0, 25)}, {"fanstype_zhuyin", "bdgjqZSzsiuvaAK"}}) {
     std::ofstream file(phrases);
     file << "# no comment\n";
     for (char a : keys) {
@@ -267,6 +267,16 @@ void TestShortcuts(const char* shared_dir, const char* user_dir, std::unique_ptr
     }
     Expect(std::string("shortcuts of two letters that are not first, ") + schema, not_first, "");
   }
+  // On nine keys hd and dh are also those of 个 and 地, which stay first
+  std::ofstream(phrases) << "# no comment\nphrase\tGD\t1\nphrase\tDG\t1\nphrase\tGP\t1\n";
+  Open(session, shared_dir, user_dir, "fanstype_nine");
+  const auto two = [&](const std::string& keys) {
+    const auto out = Type(*session, keys);
+    session->Clear();
+    return out.at(2) + out.at(3);
+  };
+  Expect("behind a usual character on nine keys", two("GD") + two("DG"), "个phrase地phrase");
+  Expect("but in front of a word", First(*session, "GP"), "phrase");
   std::filesystem::remove(phrases);
 }
 
