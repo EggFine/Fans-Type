@@ -31,6 +31,7 @@ class PhraseFilter : public rime::Filter {
   bool AppliesToSegment(rime::Segment* segment) override {
     if (!behind_character_ || !segment->HasTag("abc")) return false;
     keys_ = engine_->context()->input().substr(segment->start, segment->end - segment->start);
+    keys_.erase(keys_.find_last_not_of('\'') + 1);  // typed to end the syllable, which changes nothing here
     return keys_.size() > 1 && std::any_of(keys_.begin(), keys_.end(), [](unsigned char c) { return std::isupper(c); });  // not for letters
   }
 

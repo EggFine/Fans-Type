@@ -274,7 +274,7 @@ void TestShortcuts(const char* shared_dir, const char* user_dir, std::unique_ptr
     Open(session, shared_dir, user_dir, schema);
     const auto out = Type(*session, character);
     session->Clear();
-    Expect(std::string("behind a usual character, ") + schema, out.at(2) + out.at(3) + out.at(4), "个onetwo");
+    Expect(std::string("behind a usual character, ") + schema, out.at(2) + out.at(3) + out.at(4) + First(*session, character + "'"), "个onetwo个");
     Expect("but in front of a word, for a single key, and with letters", First(*session, word) + First(*session, "G") + First(*session, "wo"), "oneonephrase");
   }
   std::filesystem::remove(phrases);
