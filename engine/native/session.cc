@@ -528,6 +528,7 @@ void Session::ShowPinyin() {
     const auto phrase = PinyinPhrase(candidate);
     if (!phrase || phrase->end() != first->end()) continue;
     shown->set_preedit(SpellOut(phrase->preedit(), phrase->comment()));
+    if (is_own_) shown->set_comment("");  // or it would be spelled out again, with zh taken for two keys
     return;
   }
 }

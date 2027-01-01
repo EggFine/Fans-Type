@@ -729,6 +729,15 @@ int main(int, char* argv[]) {
   Expect("how a word in it is fixed", pin_of("uiui", "史诗"), "shi shi|史诗");
   session->SetPins({"shi shi", "史诗"});
   Expect("and comes first", top("uiui"), "史诗");
+  for (const auto& [keys, word] : {std::pair<std::string, std::string>{"a", "种"}, {"gea", "各种"}, {"u", "上"}}) {
+    session->SetPins({});
+    const auto pin = pin_of(keys, word);
+    session->SetPins({pin.substr(0, pin.find('|')), word});
+    Type(*session, keys);
+    Expect("fixed for the beginning of a syllable, " + keys, Split(session->Output(1)).at(2) + " " + pin_at(0), word + " " + pin);
+    Expect("shown as before", Split(session->Output(1)).at(1), pin.substr(0, pin.find('|')));
+    session->Clear();
+  }
   session->SetPins({});
   open_own(mine, 1);
   Expect("fuzzy sounds as well", offers("zsgo", "中国"), "offered");
