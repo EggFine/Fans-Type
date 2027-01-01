@@ -29,6 +29,16 @@ class NineKeyEnglishTest {
     }
 
     @Test
+    fun fourteenKeysSpellWordsOfTheirOwn() {
+        val words = NineKeyEnglish(File("src/main/assets/english.txt").readBytes(), Spelling.FOURTEEN)
+        // hello is G E L L O on them: the names of the keys
+        val found = words.among(EngineOutput(handled = true, candidates = chinese(1), nineKeys = "GELLO", isPinyin = false))
+        assertEquals("hello", found[1])
+        assertEquals("good", words.among(EngineOutput(handled = true, candidates = chinese(1), nineKeys = "GOOD", isPinyin = false)).values.first())
+        assertTrue("home" !in words.among(EngineOutput(handled = true, candidates = chinese(1), nineKeys = "GOOD")).values)
+    }
+
+    @Test
     fun aWordIsWrittenAsInTheTable() {
         assertTrue("iPhone" in among("iphone").values)
         assertTrue("OK" in among("ok", isPinyin = false).values)

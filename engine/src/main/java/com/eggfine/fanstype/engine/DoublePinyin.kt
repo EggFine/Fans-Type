@@ -19,11 +19,15 @@ data class DoublePinyin(val keys: Map<String, String>, val zero: String = "") {
         SYLLABLES.groupBy(::keysFor).filterValues { it.size > 1 }
     }
 
-    /** The sounds whose keys make a syllable with these [conflicts]. */
+    /** The sounds that have to go to other keys to end the [conflicts]: with zh and b on the same key that is zh, whatever follows. */
     val conflictingSounds: Set<String> by lazy {
-        conflicts.values.flatten().flatMapTo(mutableSetOf()) { syllable ->
-            val (initial, rest) = partsOf(syllable)
-            listOfNotNull(initial.takeIf { it in keys }, rest.takeIf { it in keys }, ZERO.takeIf { initial.isEmpty() && zero.isNotEmpty() })
+        conflicts.values.flatMapTo(mutableSetOf()) { syllables ->
+            val (initials, rests) = syllables.map(::partsOf).unzip()
+            when {
+                initials.distinct().size == 1 -> rests.filter { it in keys }
+                zero.isNotEmpty() && "" in initials -> initials.filter { it in keys } + ZERO
+                else -> initials.filter { it in keys }
+            }
         }
     }
 

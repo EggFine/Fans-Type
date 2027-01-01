@@ -40,10 +40,10 @@
     <string name="spelling_custom">自定义双拼</string>
     <string name="scheme">我的双拼方案</string>
     <string name="scheme_summary">自己决定每个音放在哪个键</string>
-    <string name="scheme_hint">先点下面的一个音，再点上面要放它的键。单个字母的音就在自己的键上。</string>
+    <string name="scheme_hint">先点一个音，再点键盘上要放它的键。单个字母的音就在自己的键上。</string>
     <string name="scheme_base">从现成方案开始</string>
     <string name="scheme_own">自己改过</string>
-    <string name="scheme_replace">所有的音都换成这个方案的键，你改过的会丢掉。</string>
+    <string name="scheme_replace">会换成这个方案的键，你的改动会丢掉。</string>
     <string name="scheme_initials">声母</string>
     <string name="scheme_finals">韵母</string>
     <string name="scheme_zero">a、o、e 开头的音节</string>

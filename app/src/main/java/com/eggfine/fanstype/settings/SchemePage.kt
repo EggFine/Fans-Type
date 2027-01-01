@@ -94,7 +94,8 @@ internal fun SchemePage(settings: SettingsState, onBack: () -> Unit) {
             val choices = (listOf("") + DoublePinyin.VOWELS + scheme.zero).distinct()
             OverlayDropdownPreference(
                 choices.map { if (it.isEmpty()) stringResource(R.string.scheme_first_letter) else stringResource(R.string.scheme_zero_key, it.uppercase()) },
-                choices.indexOf(scheme.zero), stringResource(R.string.scheme_zero), summary = stringResource(R.string.scheme_zero_summary),
+                choices.indexOf(scheme.zero), stringResource(R.string.scheme_zero),
+                summary = stringResource(if (DoublePinyin.ZERO in scheme.conflictingSounds) R.string.scheme_conflict else R.string.scheme_zero_summary),
                 onSelectedIndexChange = { preferences.scheme = scheme.with(DoublePinyin.ZERO, choices[it]) },
             )
         }

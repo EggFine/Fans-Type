@@ -40,7 +40,7 @@ class DoublePinyinTest {
     fun anInitialOnTheKeyOfAnotherOneIsAConflict() {
         val scheme = flypy.with("zh", "b")
         assertEquals(listOf("bang", "zhang"), scheme.conflicts["bh"])
-        assertTrue("zh" in scheme.conflictingSounds && "ch" !in scheme.conflictingSounds)
+        assertEquals("not what follows it", setOf("zh"), scheme.conflictingSounds)
     }
 
     @Test
@@ -49,7 +49,7 @@ class DoublePinyinTest {
         assertEquals(listOf("an", "ang"), flypy.with("ang", "n").conflicts["an"])
         val clash = flypy.with(DoublePinyin.ZERO, "u") // where sh is
         assertEquals(listOf("ang", "shang"), clash.conflicts["uh"])
-        assertTrue(DoublePinyin.ZERO in clash.conflictingSounds)
+        assertEquals(setOf("sh", DoublePinyin.ZERO), clash.conflictingSounds)
         assertEquals(emptyMap<String, List<String>>(), flypy.with(DoublePinyin.ZERO, "o").conflicts)
     }
 

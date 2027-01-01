@@ -43,7 +43,7 @@
     <string name="spelling_custom">Double: my own</string>
     <string name="scheme">My double Pinyin</string>
     <string name="scheme_summary">Choose the key for each sound</string>
-    <string name="scheme_hint">Tap a sound below, then its key on the keyboard above. Sounds of one letter are on their own keys.</string>
+    <string name="scheme_hint">Tap a sound, then its key on the keyboard. Sounds of one letter are on their own keys.</string>
     <string name="scheme_base">Start from</string>
     <string name="scheme_own">Changed by me</string>
     <string name="scheme_replace">All sounds go to the keys of this scheme. What you have changed is lost.</string>

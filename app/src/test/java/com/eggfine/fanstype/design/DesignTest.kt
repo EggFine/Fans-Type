@@ -183,5 +183,6 @@ class DesignTest {
         val row = "[${key("NINE", "ABC")},${key("NINE", "AB")},${key("NINE", "")},${key("READING", "")},${key("READING", "、")},${key("CLEAR", "")}]"
         val keys = read("""{"format":"fanstype-design","nineKeys":[$row]}""").rows(Board.NINE_KEYS).single()
         assertEquals(listOf("ABC", "、", ""), keys.map { it.label })
+        assertEquals(listOf("QW"), read("""{"format":"fanstype-design","fourteenKeys":[[${key("NINE", "QW")},${key("NINE", "WE")}]]}""").rows(Board.FOURTEEN_KEYS).single().map { it.label })
     }
 }
