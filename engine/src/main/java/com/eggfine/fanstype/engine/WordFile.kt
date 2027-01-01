@@ -55,7 +55,7 @@ internal fun wordsIn(input: InputStream, readings: Readings, room: Int): WordFil
         if (entry == null || entry in weights || weights.size >= room) leftOut++ else weights[entry] = weight
     }
     val missing = sharedWordsIn(bytes, size) { text, spelled ->
-        take(entryOf(text, if (spelled.size <= LONGEST_WORD) readings.syllablesOf(spelled) else null, readings))
+        take(entryOf(text, readings) { length -> if (spelled.size == length) readings.syllablesOf(spelled) else null })
     }
     if (missing != null) leftOut += missing else entriesIn(bytes, size, readings, ::take)
     if (weights.isEmpty()) throw WordFileException(WordFileProblem.NO_WORDS)
@@ -90,15 +90,15 @@ private fun entriesIn(line: String, readings: Readings): Pair<List<Entry?>, Doub
     val weight = numbers.lastOrNull()?.toDouble() ?: 0.0
     if (texts.isEmpty() || texts.size > 1 && spelled.isNotEmpty()) return listOf(null) to weight // which of them would it be?
     val syllables = readings.syllablesOf(spelled.flatMap { it.split('\'', '’', '-', '_') }.filter { it.isNotEmpty() })
-    return texts.map { entryOf(it, syllables, readings) } to weight
+    return texts.map { text -> entryOf(text, readings) { length -> syllables?.takeIf { it.size == length } } } to weight
 }
 
-/** @param syllables its Pinyin, if that is known */
-private fun entryOf(text: String, syllables: IntArray?, readings: Readings): Entry? {
+/** @param syllablesFor its Pinyin, if there is some for so many characters. Only asked for what can be a word. */
+private inline fun entryOf(text: String, readings: Readings, syllablesFor: (Int) -> IntArray?): Entry? {
     val letters = text.codePoints().filter { it != Readings.DOT }.toArray()
     // The dictionary has every character by itself
     if (letters.size !in 2..LONGEST_WORD || letters.none(::isHan) || letters.any { !isHan(it) && it !in 'A'.code..'Z'.code }) return null
-    return (syllables?.takeIf { it.size == letters.size } ?: readings.read(text))?.let { Entry(text, it.asList()) }
+    return (syllablesFor(letters.size) ?: readings.read(text))?.let { Entry(text, it.asList()) }
 }
 
 internal fun isHan(character: Int) = Character.UnicodeScript.of(character) == Character.UnicodeScript.HAN

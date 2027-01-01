@@ -212,12 +212,13 @@ class WordFileTest {
 
     @Test(timeout = 20_000)
     fun `a file made to keep the phone busy does not`() {
-        // 20 MB of words without a character, each with more syllables than any word has
-        val syllables = (0..3).map { "a" + "1".repeat(8000 * it) }
-        val group = ByteBuffer.allocate(4 + 65534 + 4 * 65535).order(ByteOrder.LITTLE_ENDIAN).putShort(-1).putShort(-2).array()
-        val head = sogou(0x44, syllables = syllables).dropLast(20).toByteArray()
+        // 16 MB of words without a character, each with the syllables of a long word or of a book
+        val head = sogou(0x44, syllables = listOf("a11111") + (1..3).map { "a" + "1".repeat(8000 * it) }).dropLast(20).toByteArray()
         ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).putInt(0x120, 60)
-        assertEquals(WordFileProblem.NO_WORDS, problemOf(head + ByteArray(60 * group.size) { group[it % group.size] }))
+        for (count in listOf(20, 32767)) {
+            val group = ByteBuffer.allocate(4 + 2 * count + 4 * 65535).order(ByteOrder.LITTLE_ENDIAN).putShort(-1).putShort((2 * count).toShort()).array()
+            assertEquals(WordFileProblem.NO_WORDS, problemOf(head + ByteArray(60 * group.size) { group[it % group.size] }))
+        }
     }
 
     @Test
