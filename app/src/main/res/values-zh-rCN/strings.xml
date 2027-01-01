@@ -271,6 +271,12 @@
     <string name="key_signs">符号</string>
     <string name="key_editing">编辑</string>
     <string name="key_phrases">常用语</string>
+    <string name="key_voice">语音</string>
+    <string name="action_voice">语音输入（换到别的输入法）</string>
+    <string name="no_voice">请先安装并启用带语音的输入法</string>
+    <string name="voice_secret">密码框里不能用语音</string>
+    <string name="hardware_hint">按 Shift 切换中英文</string>
+    <string name="show_keys">显示屏幕键盘</string>
     <string name="key_more">更多</string>
     <string name="box_title">更多功能</string>
     <string name="box_all_keys">全键盘</string>

@@ -9,6 +9,9 @@ enum class KeyAction {
     // Not on the usual keyboard, for those who add keys of their own
     LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL, PHRASES,
 
+    /** To another keyboard, for speaking. */
+    VOICE,
+
     /** Everything that has no button of its own above the keys. */
     MORE,
 
