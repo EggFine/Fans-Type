@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.SystemClock
+import android.text.InputType
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -23,6 +24,7 @@ import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.EditAction
 import com.eggfine.fanstype.keyboard.Feedback
+import com.eggfine.fanstype.keyboard.HardwareBar
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
@@ -75,6 +77,16 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     /** Since Backspace went down, unless a word was being composed then or the field keeps its text secret. */
     private var clearing: Clearing? = null
     private var wasComposing = false
+
+    /** What a keyboard that is connected to the phone leaves to the screen, while it [isSlim]. It takes the place of [inputView]. */
+    private var hardwareBar: HardwareBar? = null
+    private val hardwareKeys = HardwareKeys()
+
+    /** The user wants the keys on the screen in spite of that, until they hide them. */
+    private var wantsKeys = false
+    private var candidates = emptyList<String>()
+
+    private val goBackToBar = Runnable { showMode() }
 
     /** What the user has just cleared and can bring back, until they go on with something else. */
     private var cleared: String? = null
@@ -187,9 +199,45 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         view.keyboard.onBackspaceDown = ::prepareToClear
         view.keyboard.onClear = ::clearText
         inputView = view
+        hardwareBar = if (isSlim()) createBar(look) else null
         blendNavigationBar(look)
         showMode()
-        return view
+        if (candidates.isNotEmpty()) showCandidates(candidates) // typed before there was a view for them
+        return hardwareBar ?: view
+    }
+
+    private fun createBar(look: Look) = HardwareBar(
+        this,
+        look,
+        preferences,
+        onSelect = {
+            justCopied = null
+            controller.selectCandidate(it)
+        },
+        onMore = controller::moreCandidates,
+        onSwitchLanguage = ::switchLanguage,
+        onKeys = {
+            wantsKeys = true
+            redesign()
+        },
+        feedback = Feedback(this, preferences, look.design),
+    )
+
+    /** Whether a keyboard is connected and the system is not to show another one beside it. Asked each time, as it may come and go. */
+    private fun isSlim() = !super.onEvaluateInputViewShown() && !wantsKeys
+
+    /** There is always something to show: if not the keys, then the bar with the candidates. */
+    override fun onEvaluateInputViewShown(): Boolean {
+        super.onEvaluateInputViewShown()
+        return true
+    }
+
+    override fun onShowInputRequested(flags: Int, configChange: Boolean) =
+        super.onShowInputRequested(flags, configChange) || isSlim() || wantsKeys
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        wantsKeys = false
     }
 
     /** A word that stayed first would not look forgotten. */
@@ -240,7 +288,13 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         // Also before the engine is there, or the keys would change under the first finger. Without it at all, letters are needed.
         inputView?.keyboard?.nineKeys = preferences.spelling == Spelling.NINE_KEYS && controller.usesEngine && message != R.string.engine_failed
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
-        inputView?.showMessage(if (controller.usesEngine && message != null) getString(message) else "")
+        showMessage(if (controller.usesEngine && message != null) getString(message) else "")
+        hardwareBar?.showLanguage(controller.usesEngine, takesChinese = !controller.bypassEngine)
+    }
+
+    private fun showMessage(text: String) {
+        inputView?.showMessage(text)
+        hardwareBar?.showMessage(text)
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
@@ -257,6 +311,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (inputView != null && isSlim() != (hardwareBar != null)) setInputView(onCreateInputView())
         inputView?.keyboard?.enterLabel = enterLabel(info.imeOptions)?.let(::getString)
         // Some apps restart the input while the user is typing: keep Shift, the symbols and the pressed keys then.
         // The text may be another, though: some empty the field that way after sending a message.
@@ -347,6 +402,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     override fun onEvaluateFullscreenMode() = false
 
     private fun onKey(key: Key, text: String) {
+        inputView?.bar?.numbered = false
         if (key.action.typesLabel) justCopied = null
         // Backspace once too often changes nothing
         val staysCleared = cleared != null && key.action == KeyAction.BACKSPACE && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
@@ -376,6 +432,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.SIGNS -> showPanel(Panel.SIGNS)
             KeyAction.EDITING -> showPanel(Panel.EDITING)
             KeyAction.PHRASES -> showPanel(Panel.PHRASES)
+            KeyAction.VOICE -> switchToVoice()
             KeyAction.MORE -> showToolBox()
             KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
@@ -549,12 +606,100 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     /** In a field that takes no Chinese the choice would only show in the next one, as a surprise. */
     private fun switchLanguage() {
         if (controller.bypassEngine) {
-            inputView?.showMessage(getString(R.string.letters_only))
+            showMessage(getString(R.string.letters_only))
             return
         }
         controller.chinese = !controller.chinese
         showMode()
     }
+
+    /** The keyboard with voice input has its own button to come back. */
+    private fun switchToVoice() {
+        controller.finish()
+        val isPassword = currentInputEditorInfo?.let { isPassword(it.inputType) } == true
+        val voice = if (isPassword) null else findVoiceInput(getSystemService(InputMethodManager::class.java), packageName)
+        if (voice != null && runCatching { switchInputMethod(voice.id, voice.subtype) }.isSuccess) return
+        inputView?.run {
+            showKeys()
+            removeCallbacks(goBackToBar)
+            postDelayed(goBackToBar, MESSAGE_FOR)
+        }
+        showMessage(getString(if (isPassword) R.string.voice_secret else R.string.no_voice))
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = typeOnHardware(event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        val action = hardwareKeys.release(hardwareKey(event), typing())
+        if (action == HardwareAction.SwitchLanguage) switchOnHardware()
+        return action == HardwareAction.Swallow || super.onKeyUp(keyCode, event)
+    }
+
+    /** A key of a keyboard that is connected to the phone. Returns whether the app must not get it. */
+    private fun typeOnHardware(event: KeyEvent): Boolean {
+        val action = hardwareKeys.press(hardwareKey(event), typing())
+        val bar = hardwareBar?.bar ?: inputView?.bar
+        if (action != HardwareAction.Pass) inputView?.bar?.numbered = true
+        when (action) {
+            HardwareAction.Pass -> {
+                // Most of them change the text or move the cursor
+                if (!KeyEvent.isModifierKey(event.keyCode) && !event.isSystem && !controller.composing) {
+                    dropCleared()
+                    controller.dropSuggestions()
+                }
+                return false
+            }
+            HardwareAction.LetGo -> {
+                controller.finish()
+                return false
+            }
+            HardwareAction.Swallow -> Unit
+            is HardwareAction.Type -> {
+                justCopied = null
+                dropCleared()
+                inputView?.showKeys() // a panel would hide the candidates
+                // A sign ends the word, with the candidate that is marked
+                val isSign = (action.key as? EngineKey.Character)?.text?.none(Char::isLetter) == true
+                if (isSign && candidates.isNotEmpty() && bar != null && bar.marked > 0) controller.selectCandidate(bar.marked)
+                controller.onKey(action.key)
+            }
+            HardwareAction.Choose -> if (candidates.isEmpty() || bar == null || bar.marked == 0) controller.onKey(EngineKey.Space) else controller.selectCandidate(bar.marked)
+            is HardwareAction.Pick -> bar?.withDigit(action.digit)?.let(controller::selectCandidate)
+            is HardwareAction.Move -> bar?.move(action.steps)
+            is HardwareAction.Turn -> bar?.turn(action.isForward)
+            HardwareAction.Clear -> controller.clear()
+            HardwareAction.SwitchLanguage -> switchOnHardware()
+        }
+        // The app has not asked for it when the field was reached with the Tab key, for example
+        if (controller.composing && !isInputViewShown) requestShowSelf(0)
+        return true
+    }
+
+    private fun switchOnHardware() {
+        switchLanguage()
+        suggestShift()
+    }
+
+    private fun hardwareKey(event: KeyEvent) = HardwareKey(
+        event.keyCode,
+        event.unicodeChar.takeIf { it > 0 }?.toChar(), // negative for an accent that waits for its letter
+        hasCommand = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
+        hasCtrl = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed,
+        isCapsLocked = event.isCapsLockOn,
+        repeat = event.repeatCount,
+        time = event.eventTime,
+    )
+
+    private fun typing() = Typing(
+        // Without a type it is no text field but a game or a terminal, for example, which wants the keys themselves
+        takesChinese = !controller.bypassEngine && currentInputConnection != null && currentInputEditorInfo.let { it != null && it.inputType != InputType.TYPE_NULL },
+        isChinese = controller.chinese && engineMessage == null,
+        composing = controller.composing,
+        hasCandidates = candidates.isNotEmpty(),
+        hasTurned = (hardwareBar?.bar ?: inputView?.bar)?.hasTurned == true,
+        isNine = preferences.spelling == Spelling.NINE_KEYS,
+        spacesOut = controller.spacesOut,
+    )
 
     override fun commitText(text: String) {
         currentInputConnection?.commitText(text, 1)
@@ -569,12 +714,15 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     }
 
     override fun showCandidates(candidates: List<String>) {
+        this.candidates = candidates
         inputView?.showCandidates(candidates)
+        hardwareBar?.showCandidates(candidates)
         inputView?.keyboard?.composing = controller.composing
     }
 
     override fun showSuggestions(suggestions: List<String>) {
         inputView?.showSuggestions(suggestions)
+        hardwareBar?.showSuggestions(suggestions)
     }
 
     override fun replaceBefore(length: Int, text: String) {
@@ -608,6 +756,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         const val LONGEST_OFFER = 1000
         const val OFFERED_FOR = 2 * 60 * 1000L
         const val RESTARTS_WITHIN = 2000L
+        const val MESSAGE_FOR = 4000L
 
         /** More would be too much to ask the app for at once. */
         const val LONGEST_TEXT = 100_000

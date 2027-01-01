@@ -72,7 +72,7 @@ data class Footer(
         /** All of them have a picture. */
         val CHOICES = listOf(
             KeyAction.SWITCH_IME, KeyAction.CLIPBOARD, KeyAction.PHRASES, KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.EDITING, KeyAction.PASTE,
-            KeyAction.ONE_HANDED, KeyAction.MORE, KeyAction.SETTINGS, KeyAction.HIDE,
+            KeyAction.VOICE, KeyAction.ONE_HANDED, KeyAction.MORE, KeyAction.SETTINGS, KeyAction.HIDE,
         )
     }
 }
