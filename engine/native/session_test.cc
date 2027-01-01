@@ -239,6 +239,9 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
   Expect("in front of the words and the time", out.at(2) + " " + out.at(3), "13800000000 时间");
   session->Clear();
   Expect("chosen", Commit(*session, "ix "), "me@example.com");
+  std::ofstream(phrases) << "# no comment\nphrase\tS\t1\nphrase\tuo\t1\n";
+  Open(session, shared_dir, user_dir, "fanstype_zhuyin");
+  Expect("not with a tone", First(*session, "S") + First(*session, "S4") + First(*session, "uo") + First(*session, "uo3"), "phrase是phrase我");
   Expect("there are no letters for such words", First(*session, "Txu"), "下午");
   std::filesystem::remove(phrases);
 }
@@ -254,9 +257,11 @@ void TestMixed(const char* shared_dir, const char* user_dir, std::unique_ptr<Ses
   Open(session, shared_dir, user_dir, "fanstype");
   Expect("with capitals", First(*session, "Txu") + First(*session, "QQhao") + First(*session, "kalaOK") + First(*session, "T'xu"), "T恤QQ号卡拉OKT恤");
   Expect("without", place("txu", "T恤") + place("kge", "K歌") + place("bzhan", "B站"), "222");
+  Expect("in a sentence", First(*session, "wochuanTxu") + First(*session, "woyaochangKge"), "我穿T恤我要唱K歌");
   Expect("the letters apart from the Pinyin", Type(*session, "QQyinyue").at(1), "QQ yin yue");
   session->Clear();
-  Expect("nothing for half of it", place("Tx", "T恤") + place("tx", "T恤") + place("Txus", "T恤"), "---");
+  Expect("nothing for half of it", place("tx", "T恤") + place("txus", "T恤"), "--");
+  Expect("but by the first letters, as other words", First(*session, "Tx") + First(*session, "Kg"), "T恤K歌");
   session->SetTraditional(true);
   Expect("traditional", First(*session, "QQhao"), "QQ號");
   session->SetTraditional(false);
@@ -278,6 +283,7 @@ void TestMixed(const char* shared_dir, const char* user_dir, std::unique_ptr<Ses
     session->Clear();
     Expect("other words with letters", Type(*session, "Kgenihc").at(1), "K ge ni hao");
     session->Clear();
+    Expect("in a sentence", first("woirTxu"), "我穿T恤");
     Expect("behind what is usual", first("nihc") + place("qqhc", "QQ号"), "你好6");
     Expect("a semicolon ends it", Commit(*session, "Txu;"), "T恤；");
   }

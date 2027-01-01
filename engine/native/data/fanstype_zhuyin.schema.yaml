@@ -13,6 +13,9 @@ engine:
     - punct_translator
     - script_translator
     - table_translator@custom_phrase # Phrase.kt has the signs for the letters of a shortcut
+custom_phrase:
+  __include: fanstype.schema:/custom_phrase
+  delimiter: " '" # with a tone it is a syllable, not a shortcut
 dates:
   behind: 1
   time: Sj # ㄕㄐ

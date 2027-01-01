@@ -156,18 +156,15 @@ press CANDIDATE 0
 expect "你好"
 letters shijie; press TEXT ,
 expect "你好世界，"
+letters txu; sleep 1; press CANDIDATE 1 # letters and characters in one word, behind what these letters mean first
 letters ceshi; press ENTER
-expect "你好世界，ceshi"
+expect "你好世界，T恤ceshi"
 clear_field
 # Hidden in the middle of a word, the keyboard leaves the letters and starts afresh
 letters ni; sleep 1; adb shell input keyevent 4; sleep 1
 wait_for "the keyboard to come back" open_keyboard
 letters hao; press SPACE
 expect "ni好"
-clear_field
-# Letters and characters in one word, behind what these letters mean first
-letters txu; sleep 1; press CANDIDATE 1
-expect "T恤"
 clear_field
 
 # The keys of a connected keyboard type Chinese as well, which is where adb's key events go. Shift alone switches to English and back.
@@ -189,15 +186,7 @@ if [[ $(adb shell am get-config) = *qwerty* ]]; then
   screen || fail "no screenshot of the bar"
   ends=$(pixel $((x - 56)) $((y - 40))) button=$(pixel $((x - 40)) $((y - 40))); rm "$raw"
   [ "$ends" = "$button" ] || fail "the candidates are$ends, the button behind them$button"
-  # A dialog of the system would take the digit 1 for itself. Only typed while the word is still open, as it would be text behind it.
-  choose_first() {
-    case $(field_text) in
-      "你好") return ;;
-      "ni hao") adb shell input keyevent 8; sleep 1 ;;
-    esac
-    return 1
-  }
-  wait_for "1 to choose the first candidate" choose_first
+  adb shell input keyevent 8 # the digit 1
   expect "你好"
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
   wait_for "the keys on the screen" open_keyboard

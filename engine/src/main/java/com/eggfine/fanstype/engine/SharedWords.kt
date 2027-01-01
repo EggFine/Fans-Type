@@ -129,7 +129,8 @@ private fun ByteBuffer.unpacked(start: Int, size: Int): ByteBuffer {
     var length = 0
     try {
         inflater.setInput(array(), start, limit() - start)
-        while (length < bytes.size) length += inflater.inflate(bytes, length, bytes.size - length).also { if (it == 0) break }
+        // In small parts, as the one in which it finds the damage is lost
+        while (length < bytes.size) length += inflater.inflate(bytes, length, minOf(1024, bytes.size - length)).also { if (it == 0) break }
     } catch (_: DataFormatException) {
         // Up to there
     } finally {
