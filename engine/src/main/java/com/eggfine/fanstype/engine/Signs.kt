@@ -4,9 +4,6 @@ package com.eggfine.fanstype.engine
 internal class Signs(private val signs: String, private val letters: String) {
     fun letterFor(text: String) = text.singleOrNull()?.let(signs::indexOf)?.let(letters::getOrNull)
 
-    /** A digit in the schema. It belongs to the syllable in front of it. */
-    fun isTone(sign: Char) = letterFor(sign.toString())?.isDigit() == true
-
     /** What the engine shows, with the letters that it could not make anything of as signs. */
     fun show(composition: String) =
         if (composition.none(Char::isLetter)) composition else composition.map { signs.getOrNull(letters.indexOf(it)) ?: it }.joinToString("")

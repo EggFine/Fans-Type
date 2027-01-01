@@ -1,7 +1,6 @@
 package com.eggfine.fanstype.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,8 +36,7 @@ class SignsTest {
 
     @Test
     fun tonesAreKnown() {
-        for (tone in "ˊˇˋ˙") assertTrue(zhuyin.isTone(tone))
-        for (other in "ㄋ 你3") assertFalse(zhuyin.isTone(other))
+        assertEquals("the digits that session.cc knows", "2345", "ˊˇˋ˙".map { zhuyin.letterFor("$it") }.joinToString(""))
     }
 
     @Test

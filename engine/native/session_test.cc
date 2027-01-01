@@ -89,7 +89,7 @@ void TestStrokes(const char* shared_dir, const char* user_dir, std::unique_ptr<S
 
 void TestWubi(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
   const auto phrases = std::filesystem::path(user_dir) / "custom_phrase.txt";
-  std::ofstream(phrases) << "me@example.com\tem\t1\n";
+  std::ofstream(phrases) << "# no comment\nme@example.com\tem\t3\na@b.c\temail\t2\n王\tgg\t1\n";
   Open(session, shared_dir, user_dir, "fanstype_wubi");
   const auto first = [&](const std::string& keys) { return First(*session, keys); };
   Expect("Wubi: one letter", first("g") + first("q") + first("r") + first("y") + first("j"), "一我的主是");
@@ -106,6 +106,13 @@ void TestWubi(const char* shared_dir, const char* user_dir, std::unique_ptr<Sess
   Expect("a comma", Commit(*session, "wq,"), "你，");
   Expect("by Pinyin", first("zni") + first("zzhong") + first("zlv"), "你中绿");
   Expect("a phrase", first("em"), "me@example.com");
+  Expect("the letters of a longer one commit nothing", Commit(*session, "email"), "");
+  Expect("and it comes first", first("email"), "a@b.c");
+  Expect("another letter ends it", Commit(*session, "emailg") + Commit(*session, "email "), "a@b.ca@b.c");
+  Expect("letters that only begin like it", Commit(*session, "emaig") + Commit(*session, "emai "), "股东股东");
+  Expect("no such code", Type(*session, "tgemwq").at(0) + Split(session->Output(1)).at(1), "tgemwq");
+  session->Clear();
+  Expect("Pinyin is longer", Commit(*session, "zzhong") + Commit(*session, "zshuang "), "双");
   session->SetTraditional(true);
   Expect("traditional", first("khlg"), "中國");
   session->SetTraditional(false);
@@ -138,8 +145,16 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
   session->Clear();
   out = Type(*session, "ni3hO3");
   Expect("with tones", out.at(1) + " " + out.at(2), "ㄋㄧˇㄏㄠˇ 你好");
+  session->Process('4');
+  Expect("another tone", Split(session->Output(1)).at(1), "ㄋㄧˇㄏㄠˋ");
   session->Process(kBackSpace);
   Expect("Backspace", Split(session->Output(1)).at(1), "ㄋㄧˇㄏㄠ");
+  session->Clear();
+  out = Type(*session, "ni3hO3");
+  session->Select(static_cast<int>(std::find(out.begin() + 2, out.end(), "你") - out.begin()) - 2);
+  session->Process('4');
+  out = Split(session->Output(1));
+  Expect("also behind a choice", out.at(1) + " " + out.at(2), "你ㄏㄠˋ 好");
   session->Clear();
   Expect("all kinds of them", first("ZuG") + first("lv") + first("vG") + first("xvE") + first("guK") + first("R") + first("iE") + first("uo") + first("S"), "中绿用学光而也我是");
   Expect("a sentence", first("jiNtiMtiMqiZNbucuo"), "今天天气真不错");
@@ -901,4 +916,8 @@ int main(int, char* argv[]) {
     std::filesystem::copy_file(from / name, broken / "build" / name);
   session.reset(Session::Open(broken.c_str(), argv[2], "fanstype", 0));
   Expect("no dictionary", session ? "started" : "not started", "not started");
+  std::ofstream(file) << "王\tgg\t1\n";
+  std::filesystem::copy_file(from / "fanstype_wubi.schema.yaml", broken / "build" / "fanstype_wubi.schema.yaml");
+  session.reset(Session::Open(broken.c_str(), argv[2], "fanstype_wubi", 0));
+  Expect("nor that of Wubi", session ? "started" : "not started", "not started");
 }

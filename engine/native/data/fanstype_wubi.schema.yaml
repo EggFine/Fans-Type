@@ -1,4 +1,4 @@
-# Wubi 86. Characters and words have up to four letters, and keep their places, which those who type it know by heart:
+# Wubi 86. Characters and words have up to four letters, see Session::Process for what the last ones commit. They keep their places, which those who type it know by heart:
 # nothing is learned here. A character that one cannot write comes with z and its Pinyin.
 schema:
   schema_id: fanstype_wubi
@@ -28,8 +28,6 @@ engine:
     - uniquifier
 speller:
   alphabet: abcdefghijklmnopqrstuvwxyz
-  max_code_length: 4 # the fifth letter commits the first candidate
-  auto_select: true # the fourth does when there is only one
   algebra: [] # all letters as they are
 translator:
   dictionary: wubi86

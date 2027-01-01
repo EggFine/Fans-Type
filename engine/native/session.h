@@ -4,6 +4,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -66,12 +67,15 @@ class Session {
   Session(RimeApi* api, RimeSessionId id) : api_(api), id_(id) {}
   void ShowPinyin();
   size_t Reach(size_t from);
+  bool GoesOn(const std::string& code);
   std::string TakeCommit();
   RimeApi* api_;
   RimeSessionId id_;
   std::shared_ptr<rime::LevelDb> words_;
   // On nine keys: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
   std::map<std::string, std::vector<std::string>> syllables_, initials_;
+  bool is_wubi_ = false, has_tones_ = false;
+  std::set<std::string> long_shortcuts_;  // in Wubi: those of the user's phrases with more letters than a code
   std::string committed_;  // and not handed out yet
   std::string before_pick_;
 };

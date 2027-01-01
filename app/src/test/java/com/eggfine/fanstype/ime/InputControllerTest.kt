@@ -36,6 +36,7 @@ class InputControllerTest {
     /** Behaves like a Pinyin engine: letters are composed, and Space turns them into the candidate. */
     private class FakePinyin : InputEngine {
         var typed = ""
+        override var composesText = true
         var learns = true
         var learned = 1
         private var isTraditional = false
@@ -159,6 +160,21 @@ class InputControllerTest {
         controller.onKey(EngineKey.Space)
         assertEquals("", editor.composing)
         assertEquals("你", editor.text)
+    }
+
+    @Test
+    fun theSwitchToEnglishKeepsLettersButNoStrokes() {
+        val engine = FakePinyin()
+        val controller = InputController(engine, editor)
+        controller.type("ni")
+        controller.chinese = false
+        assertEquals("ni", editor.text)
+        controller.chinese = true
+        engine.composesText = false
+        controller.type("hs")
+        controller.chinese = false
+        assertEquals("ni", editor.text + editor.composing)
+        assertEquals("", engine.typed)
     }
 
     @Test

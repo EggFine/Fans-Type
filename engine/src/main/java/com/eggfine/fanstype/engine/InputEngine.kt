@@ -7,6 +7,9 @@ package com.eggfine.fanstype.engine
 interface InputEngine {
     fun process(key: EngineKey): EngineOutput
 
+    /** Whether what is being composed could be meant as it is, like letters. Unfinished strokes are nothing. */
+    val composesText get() = true
+
     /** Picks a candidate by its position in the last [EngineOutput.candidates]. */
     fun selectCandidate(index: Int): EngineOutput
 

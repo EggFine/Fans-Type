@@ -45,6 +45,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             EngineKey.Separator -> if (composition.isEmpty()) return finishWord() else '\''.code
             is EngineKey.Character -> {
                 val character = key.text.singleOrNull()?.takeIf { it in ' '..'~' } ?: return finishWord()
+                if (signs != null && character.isLetter()) return finishWord() // the schema would take it for a sign
                 // librime would pick a candidate by its number, but the keyboard shows no numbers beside them
                 if (character.isDigit() && (composition.any(Char::isLetter) || signs != null && composition.isNotEmpty())) RimeNative.commit(handle)
                 character.code // the same as in X11
@@ -62,11 +63,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     }
 
     private fun typeSign(letter: Char): EngineOutput {
-        if (letter.isDigit()) {
-            val last = composition.takeLast(1)
-            if (signs!!.letterFor(last) == null) return output(handled = true) // a tone of nothing
-            if (signs.isTone(last.single())) RimeNative.process(handle, XK_BACKSPACE) // the user has thought of another
-        }
+        if (letter.isDigit() && signs!!.letterFor(composition.takeLast(1)) == null) return output(handled = true) // a tone of nothing
         return output(handled = RimeNative.process(handle, letter.code))
     }
 
@@ -95,6 +92,8 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         RimeNative.select(handle, index)
         return output(handled = true)
     }
+
+    override val composesText get() = choices.spelling != Spelling.STROKE
 
     override fun isLearned(index: Int) = RimeNative.isLearned(handle, index)
 

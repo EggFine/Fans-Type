@@ -62,7 +62,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     var chinese = true
         set(value) {
             // What is being composed was meant as letters, or the user would have chosen a candidate
-            if (!value && composing) apply(engine.process(EngineKey.Enter))
+            if (!value && composing) if (engine.composesText) apply(engine.process(EngineKey.Enter)) else clear()
             field = value
             dropSuggestions()
         }
