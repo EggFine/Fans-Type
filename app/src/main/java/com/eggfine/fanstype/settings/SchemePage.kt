@@ -54,6 +54,11 @@ internal fun SchemePage(settings: SettingsState, onBack: () -> Unit) {
     val scheme = preferences.scheme
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var wanted by rememberSaveable { mutableStateOf<Spelling?>(null) }
+    var latest by rememberSaveable { mutableStateOf<Spelling?>(null) }
+    fun begin(base: Spelling) {
+        latest = base
+        preferences.scheme = DoublePinyin.BUILT_IN.getValue(base)
+    }
     // With every letter and the semicolon, whatever the user has made of this page of keys
     val rows = KeyboardLayout.Letters.withSemicolon().rows
     val keys = rows.flatten()
@@ -74,14 +79,15 @@ internal fun SchemePage(settings: SettingsState, onBack: () -> Unit) {
         Group {
             Note(stringResource(R.string.scheme_hint))
             val bases = DoublePinyin.BUILT_IN.keys.toList()
-            val base = bases.find { DoublePinyin.BUILT_IN[it] == scheme }
+            // Two of them are the same: then it is the one that the user has just chosen
+            val base = (listOfNotNull(latest) + bases).find { DoublePinyin.BUILT_IN[it] == scheme }
             val own = stringResource(R.string.scheme_own)
             OverlayDropdownPreference(
                 bases.map { stringResource(it.title) } + if (base == null) listOf(own) else emptyList(),
                 if (base == null) bases.size else bases.indexOf(base), stringResource(R.string.scheme_base),
                 onSelectedIndexChange = { index ->
                     val new = bases.getOrNull(index)
-                    if (new != null && base == null) wanted = new else if (new != null) preferences.scheme = DoublePinyin.BUILT_IN.getValue(new)
+                    if (new != null && base == null) wanted = new else if (new != null) begin(new)
                 },
             )
         }
@@ -116,7 +122,7 @@ internal fun SchemePage(settings: SettingsState, onBack: () -> Unit) {
                 stringResource(new.title), stringResource(R.string.scheme_replace), onDismiss = { wanted = null },
                 onConfirm = {
                     wanted = null
-                    preferences.scheme = DoublePinyin.BUILT_IN.getValue(new)
+                    begin(new)
                 },
             )
         }
