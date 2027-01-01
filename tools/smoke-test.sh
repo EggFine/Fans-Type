@@ -185,7 +185,15 @@ if [[ $(adb shell am get-config) = *qwerty* ]]; then
   screen || fail "no screenshot of the bar"
   ends=$(pixel $((x - 56)) $((y - 40))) button=$(pixel $((x - 40)) $((y - 40))); rm "$raw"
   [ "$ends" = "$button" ] || fail "the candidates are$ends, the button behind them$button"
-  adb shell input keyevent 8 # the digit 1
+  # A dialog of the system would take the digit 1 for itself. Only typed while the word is still open, as it would be text behind it.
+  choose_first() {
+    case $(field_text) in
+      "你好") return ;;
+      "ni hao") adb shell input keyevent 8; sleep 1 ;;
+    esac
+    return 1
+  }
+  wait_for "1 to choose the first candidate" choose_first
   expect "你好"
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
   wait_for "the keys on the screen" open_keyboard

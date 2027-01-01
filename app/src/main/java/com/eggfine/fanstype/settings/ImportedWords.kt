@@ -100,7 +100,7 @@ internal class WordsState(private val context: Context, private val preferences:
         val name = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-        return listOf(".txt", ".yaml", ".dict", ".scel", ".qcel", ".bdict").fold(name) { rest, ending -> rest.removeSuffix(ending) }
+        return listOf(".txt", ".yaml", ".dict", ".scel", ".qcel", ".qpyd", ".bdict").fold(name) { rest, ending -> rest.removeSuffix(ending) }
     }
 
     private companion object {

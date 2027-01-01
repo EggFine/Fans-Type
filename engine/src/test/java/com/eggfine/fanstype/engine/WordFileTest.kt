@@ -1,8 +1,10 @@
 package com.eggfine.fanstype.engine
 
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.Charset
+import java.util.zip.DeflaterOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -176,6 +178,27 @@ class WordFileTest {
         put(ByteArray(20) { 0x21 })
     }
 
+    /** @param size what the file says about that */
+    private fun oldQQ(vararg words: Pair<String, String>, count: Int = words.size, size: Int? = null, more: ByteArray = ByteArray(0)): ByteArray {
+        val unpacked = bytes {
+            var at = 10 * words.size
+            for ((text, pinyin) in words) {
+                put(pinyin.length.toByte()).put((2 * text.length).toByte()).putInt(if (text.length == 2) 0 else 0x42c80000).putInt(at)
+                at += pinyin.length + 2 * text.length
+            }
+            for ((text, pinyin) in words) put(pinyin.toByteArray()).put(text.toByteArray(Charsets.UTF_16LE))
+        } + more
+        val packed = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(unpacked) } }.toByteArray()
+        return bytes {
+            put(byteArrayOf(9, 0xa6.toByte(), 0x1e, 0x7d, 1)).putInt(0x30, 0x140).putInt(0x38, 0x1a0).putInt(0x3c, packed.size)
+            putInt(0x40, size ?: unpacked.size).putInt(0x44, count)
+            position(0x60)
+            put("Name: 银行\r\nType: 语言".toByteArray(Charsets.UTF_16LE))
+            position(0x1a0)
+            put(packed)
+        }
+    }
+
     private fun bytes(write: ByteBuffer.() -> Unit) = ByteBuffer.allocate(200_000).order(ByteOrder.LITTLE_ENDIAN).apply(write).run { array().copyOf(position()) }
 
     @Test
@@ -192,6 +215,33 @@ class WordFileTest {
         val file = read(baidu("银行" to listOf(22, 19, 5, 3), "重行" to listOf(6, 8, 21, 7), "中国" to listOf(19, 8, 99, -1), "原神" to listOf(22, 10, 18, 15), mixed = listOf("K国", "卡Kk", "国K拉", "KK")))
         assertEquals("a guess where it has none", listOf("银行 yin hang", "重行 chong xing", "中国 zhong guo", "原神 yuan shen", "K国 K guo", "国K拉 guo K la"), file.spelled())
         assertEquals("a small letter, and no Chinese at all", 2, file.leftOut)
+    }
+
+    @Test
+    fun `and the older ones of QQ`() {
+        val file = read(oldQQ("银行" to "yin'hang", "重行" to "chong'hang", "中国" to "zhong", "K拉" to "K'la", "国k" to "guo'k"))
+        assertEquals(listOf("银行 yin hang", "重行 chong hang", "中国 zhong guo", "K拉 K la"), file.spelled())
+        assertEquals(1, file.leftOut)
+    }
+
+    @Test
+    fun `an older one that is damaged, too`() {
+        val good = oldQQ("银行" to "yin'hang", "重行" to "chong'hang", more = ByteArray(3000) { (it * it / 7).toByte() })
+        read(good.copyOf(good.size - 200)).let { assertEquals(listOf("银行 yin hang", "重行 chong hang"), it.spelled()) }
+        read(oldQQ("银行" to "yin'hang", count = 3, size = 60)).let { assertEquals(listOf("银行 yin hang"), it.spelled()).also { _ -> assertEquals(2, it.leftOut) } }
+        for (size in listOf(8, 0x42, 0x46, 0x120, 0x1a1, 0x1a4)) assertThrows("$size", WordFileException::class.java) { read(good.copyOf(size)) }
+        val random = java.util.Random(7)
+        repeat(2000) {
+            val other = good.copyOf().also { all -> repeat(1 + it % 8) { all[if (it == 0) 0x38 + random.nextInt(16) else random.nextInt(all.size)] = random.nextInt().toByte() } }
+            try { read(other) } catch (_: WordFileException) { }
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun `nor does one that says it has more words than there is room for`() {
+        // All of them are one word, and everything else is packed to nearly nothing
+        val zeros = oldQQ("银行" to "yin'hang", more = ByteArray(60 shl 20), count = 200_000_000, size = Int.MAX_VALUE)
+        assertEquals(listOf("银行 yin hang"), read(zeros).spelled())
     }
 
     @Test
