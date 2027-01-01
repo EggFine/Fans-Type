@@ -83,7 +83,8 @@
     <string name="phrases">短语缩写</string>
     <string name="phrases_summary">打几个字母就出整句，如邮箱、地址</string>
     <string name="phrases_intro">输入中文时打出缩写，短语会排在候选词第一个。短语只存在这部手机上，导出方案时不会带上。</string>
-    <string name="phrases_signs">笔画和注音没有字母，打不了缩写，可以在「更多」的「常用语」里点选。</string>
+    <string name="phrases_strokes">用笔画时，缩写里的 h、s、p、n、z 就是横、竖、撇、点、折，例如 hs 打「一丨」。带其他字母的缩写打不出，可以在「更多」的「常用语」里点选。</string>
+    <string name="phrases_zhuyin">用注音时，按缩写的字母打对应的注音，例如 yx 打 ㄧㄒ，sj 打 ㄕㄐ 或 ㄙㄐ。</string>
     <string name="add_phrase">添加短语</string>
     <string name="remove_phrase">移除 %1$s</string>
     <string name="change_phrase">修改短语</string>

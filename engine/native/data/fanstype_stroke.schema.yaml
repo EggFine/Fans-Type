@@ -17,11 +17,14 @@ engine:
   translators:
     - punct_translator
     - stroke_translator
+    - table_translator@custom_phrase # for the shortcuts that are strokes as well
   filters:
     - simplifier@traditional
     - uniquifier
 speller:
   alphabet: hspnzx
+custom_phrase:
+  __include: fanstype.schema:/custom_phrase
 traditional:
   __include: fanstype.schema:/traditional
 editor:

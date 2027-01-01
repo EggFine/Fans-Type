@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.engine.Phrase
-import com.eggfine.fanstype.keyboard.signBoard
+import com.eggfine.fanstype.engine.Spelling
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -65,7 +65,11 @@ internal fun PhrasesPage(settings: SettingsState, onBack: () -> Unit) = Settings
     var edited by rememberSaveable { mutableStateOf<Int?>(null) }
     Group {
         Note(stringResource(R.string.phrases_intro))
-        if (settings.current.spelling.signBoard != null) Note(stringResource(R.string.phrases_signs))
+        when (settings.current.spelling) {
+            Spelling.STROKE -> Note(stringResource(R.string.phrases_strokes))
+            Spelling.ZHUYIN -> Note(stringResource(R.string.phrases_zhuyin))
+            else -> Unit
+        }
         ArrowPreference(stringResource(R.string.add_phrase), onClick = { edited = phrases.size })
     }
     if (phrases.isNotEmpty()) {

@@ -98,6 +98,18 @@ void TestStrokes(const char* shared_dir, const char* user_dir, std::unique_ptr<S
   Type(*session, "pnx");
   Expect("nothing is learned or can be fixed", session->IsLearned(0) || session->IsLearned(2) ? "learned" : session->PinAt(0), "");
   session->Clear();
+  const auto phrases = std::filesystem::path(user_dir) / "custom_phrase.txt";
+  std::ofstream(phrases) << "# no comment\nme@example.com\ths\t2\n发票抬头\thspnzhspnz\t1\n";
+  Open(session, shared_dir, user_dir, "fanstype_stroke");
+  out = Type(*session, "hs");
+  Expect("a phrase comes first, and the character behind it", out.at(1) + out.at(2) + out.at(3), "hsme@example.com十");
+  session->Clear();
+  Expect("where there is no character", Commit(*session, "hspnzhspnz "), "发票抬头");
+  Expect("not for more strokes", first("hsh"), "工");
+  session->SetTraditional(true);
+  Expect("as it is written", first("hspnzhspnz") + first("npzn"), "发票抬头為");
+  session->SetTraditional(false);
+  std::filesystem::remove(phrases);
 }
 
 void TestWubi(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
@@ -216,6 +228,21 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
   session->SetPins(pin);
   Expect("also in Pinyin", first("nihao"), "拟好");
   session->SetPins({});
+  // By the signs for the letters, as Phrase.kt writes them
+  const auto phrases = std::filesystem::path(user_dir) / "custom_phrase.txt";
+  std::ofstream(phrases) << "# no comment\nme@example.com\tix\t2\n13800000000\tSj\t1\n";
+  Open(session, shared_dir, user_dir, "fanstype_zhuyin");
+  out = Type(*session, "ix");
+  Expect("a phrase", out.at(1) + " " + out.at(2) + " " + (session->IsLearned(0) ? "learned" : "") + session->PinAt(0), "ix me@example.com ");
+  session->Clear();
+  out = Type(*session, "Sj");
+  Expect("in front of the words and the time", out.at(2) + " " + out.at(3), "13800000000 时间");
+  session->Clear();
+  Expect("chosen", Commit(*session, "ix "), "me@example.com");
+  std::ofstream(phrases) << "# no comment\nphrase\tS\t1\nphrase\tuo\t1\n";
+  Open(session, shared_dir, user_dir, "fanstype_zhuyin");
+  Expect("not with a tone", First(*session, "S") + First(*session, "S4") + First(*session, "uo") + First(*session, "uo3"), "phrase是phrase我");
+  std::filesystem::remove(phrases);
 }
 }  // namespace
 
