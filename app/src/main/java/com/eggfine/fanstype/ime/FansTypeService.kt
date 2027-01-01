@@ -12,6 +12,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
@@ -20,13 +21,19 @@ import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.NextWords
 import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
+import com.eggfine.fanstype.keyboard.EditAction
 import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
 import com.eggfine.fanstype.keyboard.KeyboardView
+import com.eggfine.fanstype.keyboard.Panel
+import com.eggfine.fanstype.keyboard.PanelListener
+import com.eggfine.fanstype.keyboard.Picks
+import com.eggfine.fanstype.keyboard.isPair
 import com.eggfine.fanstype.settings.Clip
 import com.eggfine.fanstype.settings.OneHanded
+import com.eggfine.fanstype.settings.Page
 import com.eggfine.fanstype.settings.Preferences
 import com.eggfine.fanstype.settings.Setting
 import com.eggfine.fanstype.settings.SettingsActivity
@@ -35,7 +42,7 @@ import com.eggfine.fanstype.settings.fresh
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
-class FansTypeService : InputMethodService(), Editor {
+class FansTypeService : InputMethodService(), Editor, PanelListener {
     private val controller = InputController(DirectEngine, this)
     private var inputView: InputView? = null
     private lateinit var preferences: Preferences
@@ -151,8 +158,7 @@ class FansTypeService : InputMethodService(), Editor {
             },
             onBackspace = { controller.onKey(EngineKey.Backspace) },
             onOneHanded = { preferences.oneHanded = it },
-            onEmoji = ::typeEmoji,
-            onClip = ::pasteClip,
+            onPanel = this,
             onTool = { onKey(it, it.label) },
             feedback = Feedback(this, preferences, design),
         )
@@ -239,18 +245,24 @@ class FansTypeService : InputMethodService(), Editor {
     private fun slideCursor(): ((Int) -> Unit)? {
         if (controller.composing) return null
         val connection = currentInputConnection ?: return null
+        val (start, end) = selectionIn(connection) ?: return null
+        controller.dropSuggestions() // they are for the old place
+        return CursorSlide(connection, minOf(start, end), maxOf(start, end))::move
+    }
+
+    /** Where the user began to select, and where the selection went from there: maybe to the left. Null when the app does not say. */
+    private fun selectionIn(connection: InputConnection): Pair<Int, Int>? {
         var start = selectionStart
         var end = selectionEnd
         // What was reported may be older than the last key, so ask where that is possible
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             connection.getSurroundingText(1, 1, 0)?.takeIf { it.offset >= 0 }?.let {
-                start = it.offset + it.selectionStart
-                end = it.offset + it.selectionEnd
+                val isBackwards = selectionStart > selectionEnd // here the lower one always comes first
+                start = it.offset + if (isBackwards) it.selectionEnd else it.selectionStart
+                end = it.offset + if (isBackwards) it.selectionStart else it.selectionEnd
             }
         }
-        if (start < 0 || end < 0) return null
-        controller.dropSuggestions() // they are for the old place
-        return CursorSlide(connection, minOf(start, end), maxOf(start, end))::move
+        return if (start < 0 || end < 0) null else start to end
     }
 
     /** The field stays connected while the keyboard is hidden, but the system ends the composing text. */
@@ -319,20 +331,13 @@ class FansTypeService : InputMethodService(), Editor {
             KeyAction.PASTE -> edit(android.R.id.paste)
             KeyAction.UNDO -> edit(android.R.id.undo)
             KeyAction.HIDE -> requestHideSelf(0)
-            KeyAction.EMOJI -> {
-                controller.finish()
-                inputView?.showEmoji()
-            }
-            KeyAction.CLIPBOARD -> {
-                controller.finish()
-                inputView?.showClips()
-            }
+            KeyAction.EMOJI -> showPanel(Panel.EMOJI)
+            KeyAction.CLIPBOARD -> showPanel(Panel.CLIPS)
+            KeyAction.SIGNS -> showPanel(Panel.SIGNS)
+            KeyAction.EDITING -> showPanel(Panel.EDITING)
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
-            KeyAction.SETTINGS -> {
-                requestHideSelf(0)
-                startActivity(Intent(this, SettingsActivity::class.java).addFlags(OPEN_ONCE))
-            }
+            KeyAction.SETTINGS -> openSettings()
         }
         if (staysCleared) offerBack() // it goes with the candidates
         suggestShift()
@@ -345,9 +350,30 @@ class FansTypeService : InputMethodService(), Editor {
         suggestShift()
     }
 
-    private fun typeEmoji(emoji: String) {
-        typeSymbol(emoji)
-        if (!controller.isPrivate) preferences.recentEmoji = listOf(emoji) + (preferences.recentEmoji - emoji)
+    private fun showPanel(panel: Panel) {
+        controller.finish()
+        inputView?.show(panel)
+    }
+
+    /** @param page null for the one that was open last */
+    private fun openSettings(page: Page? = null) {
+        requestHideSelf(0)
+        startActivity(Intent(this, SettingsActivity::class.java).addFlags(OPEN_ONCE).putExtra(SettingsActivity.PAGE, page?.name))
+    }
+
+    override fun onPick(picks: Picks, text: String) {
+        if (picks == Picks.SIGNS && isPair(text)) {
+            typeSymbol(text.take(1))
+            currentInputConnection?.commitText(text.drop(1), 0) // leaves the cursor in front of it
+        } else {
+            typeSymbol(text)
+        }
+        if (controller.isPrivate) return
+        when (picks) {
+            Picks.EMOJI -> preferences.recentEmoji = listOf(text) + (preferences.recentEmoji - text)
+            Picks.KAOMOJI -> preferences.recentKaomoji = listOf(text) + (preferences.recentKaomoji - text)
+            Picks.SIGNS -> preferences.recentSigns = listOf(text) + (preferences.recentSigns - text)
+        }
     }
 
     /** Before Backspace deletes something, as that belongs to what may be cleared. */
@@ -397,10 +423,12 @@ class FansTypeService : InputMethodService(), Editor {
         inputView?.hideOffer()
     }
 
-    private fun pasteClip(text: String) {
+    override fun onPaste(text: String) {
         typeSymbol(text)
         inputView?.showKeys()
     }
+
+    override fun onAddPhrase() = openSettings(Page.PHRASES)
 
     /** The system tells the chosen keyboard whenever something is copied. */
     private fun keepClip() {
@@ -435,8 +463,37 @@ class FansTypeService : InputMethodService(), Editor {
         slideCursor()?.invoke(steps)
     }
 
+    override fun onEdit(action: EditAction, selects: Boolean) {
+        dropCleared()
+        controller.finish()
+        val connection = currentInputConnection ?: return
+        val arrows = CursorKeys(connection, selects)
+        when (action) {
+            EditAction.LEFT -> if (selects) arrows.press(KeyEvent.KEYCODE_DPAD_LEFT) else moveCursor(-1)
+            EditAction.RIGHT -> if (selects) arrows.press(KeyEvent.KEYCODE_DPAD_RIGHT) else moveCursor(1)
+            EditAction.UP -> arrows.up()
+            EditAction.DOWN -> arrows.down()
+            EditAction.LINE_START -> arrows.press(KeyEvent.KEYCODE_MOVE_HOME)
+            EditAction.LINE_END -> arrows.press(KeyEvent.KEYCODE_MOVE_END)
+            // There is no key for these that every app knows
+            EditAction.TEXT_START -> selectionIn(connection)?.let { (start, _) -> connection.setSelection(0, if (selects) start else 0) } // some want the lower one first
+            EditAction.TEXT_END -> selectionIn(connection)?.let { (start, end) ->
+                val last = maxOf(start, end) + (connection.getTextAfterCursor(LONGEST_TEXT, 0)?.length ?: 0)
+                connection.setSelection(if (selects) start else last, last)
+            }
+            EditAction.SELECT -> Unit // the panel's own business
+            EditAction.SELECT_ALL -> edit(android.R.id.selectAll)
+            EditAction.COPY -> edit(android.R.id.copy)
+            EditAction.CUT -> edit(android.R.id.cut)
+            EditAction.PASTE -> edit(android.R.id.paste)
+            EditAction.UNDO -> edit(android.R.id.undo)
+            EditAction.REDO -> edit(android.R.id.redo)
+        }
+    }
+
     /** What the menu of the text field does as well. A word that is being composed stays as it is. */
     private fun edit(menuItem: Int) {
+        if (menuItem == android.R.id.paste) justCopied = null // need not be offered any more
         controller.finish()
         currentInputConnection?.performContextMenuAction(menuItem)
     }
@@ -501,6 +558,9 @@ class FansTypeService : InputMethodService(), Editor {
         const val LONGEST_OFFER = 1000
         const val OFFERED_FOR = 2 * 60 * 1000L
         const val RESTARTS_WITHIN = 2000L
+
+        /** More would be too much to ask the app for at once. */
+        const val LONGEST_TEXT = 100_000
 
         /** The settings may be open already. */
         const val OPEN_ONCE = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

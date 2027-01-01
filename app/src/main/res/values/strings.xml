@@ -123,7 +123,7 @@
     <string name="layout">Keys</string>
     <string name="layout_summary">Change, move, add or remove any key</string>
     <string name="tools">Buttons above the keys</string>
-    <string name="tools_summary">Emoji, clipboard, move the cursor, phrases of your own</string>
+    <string name="tools_summary">Emoji, symbols, clipboard, editing, phrases of your own</string>
     <string name="feel">Vibration, sound and timing</string>
     <string name="feel_summary">Strength, volume, how long to hold</string>
     <string name="share">Your design</string>
@@ -259,5 +259,46 @@
     <string name="clips_turn_off">Stop keeping what you copy?</string>
     <string name="clips_turn_off_warning">The texts kept so far are deleted, pinned ones as well.</string>
     <string name="pin">Pin</string>
+    <string name="key_signs">Symbols</string>
+    <string name="key_editing">Edit</string>
+    <string name="key_phrases">Phrases</string>
+    <string name="kaomoji">Kaomoji</string>
+    <string name="all_signs">All symbols</string>
+    <string name="editing">Move the cursor and edit</string>
+    <string name="cursor_up">Cursor up</string>
+    <string name="cursor_down">Cursor down</string>
+    <string name="edit_line_start">Line start</string>
+    <string name="edit_line_end">Line end</string>
+    <string name="edit_text_start">Text start</string>
+    <string name="edit_text_end">Text end</string>
+    <string name="edit_select">Select</string>
+    <string name="edit_redo">Redo</string>
+    <string name="face_happy">Happy</string>
+    <string name="face_love">Love</string>
+    <string name="face_sad">Sad</string>
+    <string name="face_angry">Angry</string>
+    <string name="face_surprised">Surprised</string>
+    <string name="face_speechless">Speechless</string>
+    <string name="face_greeting">Greetings</string>
+    <string name="face_animals">Animals</string>
+    <string name="signs_chinese">Chinese</string>
+    <string name="signs_english">English</string>
+    <string name="signs_maths">Maths</string>
+    <string name="signs_units">Units</string>
+    <string name="signs_numbers">Numbers</string>
+    <string name="signs_arrows">Arrows</string>
+    <string name="signs_shapes">Shapes</string>
+    <string name="signs_greek">Greek</string>
+    <string name="signs_russian">Russian</string>
+    <string name="signs_japanese">Japanese</string>
+    <string name="signs_pinyin">Pinyin</string>
+    <string name="signs_bopomofo">Bopomofo</string>
+    <string name="signs_frames">Frames</string>
+    <string name="signs_radicals">Radicals</string>
+    <string name="phrases_none">Store addresses, numbers or sentences you often need, and type them here with one tap.</string>
+    <string name="phrases_locked">Unlock the phone to see your phrases</string>
+    <string name="edit_up" translatable="false">↑</string>
+    <string name="edit_down" translatable="false">↓</string>
+    <string name="recent">Recent</string>
     <string name="unpin">Unpin</string>
 </resources>

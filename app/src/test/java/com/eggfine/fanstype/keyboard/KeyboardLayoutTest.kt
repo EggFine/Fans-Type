@@ -86,6 +86,16 @@ class KeyboardLayoutTest {
     }
 
     @Test
+    fun theSymbolsLeadToAllOthersAndMissNoneOfAscii() {
+        val keys = KeyboardLayout.Symbols.rows.flatten()
+        assertEquals(1, keys.count { it.action == KeyAction.SIGNS })
+        for (held in listOf(keys.flatMap { it.held }, keys.flatMap { it.heldInChinese })) {
+            val offered = keys.map { it.label } + held
+            assertEquals(emptyList<Char>(), ('!'..'~').filter { !it.isLetter() && it.toString() !in offered })
+        }
+    }
+
+    @Test
     fun aRowWithTooManyKeysStillFits() {
         val rows = listOf(KeyboardLayout.DIGITS + KeyboardLayout.DIGITS, KeyboardLayout.DIGITS)
         val keys = KeyboardLayout(0, rows).place(1000f, 400f).groupBy { it.top }.values.toList()

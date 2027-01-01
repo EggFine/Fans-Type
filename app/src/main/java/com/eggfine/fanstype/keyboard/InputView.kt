@@ -8,6 +8,7 @@ import android.graphics.Insets
 import android.inputmethodservice.InputMethodService
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
@@ -18,7 +19,7 @@ import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Preferences
 
-/** Everything the service shows: the candidate bar above the keys, and the panels with all candidates, emoji or copied texts, which cover both. */
+/** Everything the service shows: the candidate bar above the keys, and what covers both: the panel with all candidates, or the [Panels]. */
 @SuppressLint("ViewConstructor") // Created in code by the service only
 class InputView(
     context: Context,
@@ -36,9 +37,7 @@ class InputView(
     onBackspace: () -> Unit,
     /** The user moved the keys to the other side, or back to the full width. */
     onOneHanded: (OneHanded) -> Unit,
-    onEmoji: (String) -> Unit,
-    /** The user wants to paste this text. */
-    onClip: (String) -> Unit,
+    onPanel: PanelListener,
     /** The user pressed one of the [com.eggfine.fanstype.design.Design.tools]. */
     onTool: (Key) -> Unit,
     feedback: Feedback,
@@ -55,8 +54,7 @@ class InputView(
 
     private val bar = CandidateBar(context, look, onSelect, ::askToForget, onMore, feedback)
     private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::showKeys, feedback)
-    private val emoji by lazy { EmojiPanel(context, look, { preferences.recentEmoji }, onEmoji, onBackspace, onCollapse = ::showKeys, feedback) }
-    private val clips = lazy { ClipPanel(context, look, preferences, onClip, onBackspace, onCollapse = ::showKeys, feedback) }
+    private val panels = lazy { Panels(context, look, preferences, onPanel, onBackspace, onCollapse = ::showKeys, feedback) }
 
     /** What has covered the keys so far, and what does so now. */
     private val covers = arrayListOf<View>(panel)
@@ -67,7 +65,7 @@ class InputView(
     }
     private val tools = ToolBar(context, look, onTool, feedback)
     private val expand =
-        panelButton(context, look, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showPanel() }
+        panelButton(context, look, R.drawable.ic_expand, R.string.show_all_candidates, feedback) { showAllCandidates() }
 
     private val dropSuggestions =
         panelButton(context, look, R.drawable.ic_close, R.string.drop_suggestions, feedback) { onDropSuggestions() }
@@ -158,24 +156,19 @@ class InputView(
 
     fun hideOffer() = askBar.hide()
 
-    private fun showPanel() {
+    private fun showAllCandidates() {
         panel.show(candidates)
         coverKeys(panel)
     }
 
-    fun showEmoji() {
-        emoji.show()
-        coverKeys(emoji)
-    }
-
-    fun showClips() {
-        clips.value.open()
-        coverKeys(clips.value)
+    fun show(panel: Panel) {
+        panels.value.show(panel)
+        coverKeys(panels.value)
     }
 
     /** The user has copied something, or deleted all of it in the settings, maybe while they are on screen. */
     fun clipsChanged() {
-        if (clips.isInitialized() && cover == clips.value) clips.value.show()
+        if (panels.isInitialized() && cover == panels.value) panels.value.clipsChanged()
     }
 
     private fun coverKeys(view: View) {
@@ -279,9 +272,42 @@ internal fun sideButtons(context: Context, look: Look, feedback: Feedback, onBac
     val collapse = panelButton(context, look, R.drawable.ic_expand, R.string.hide_all_candidates, feedback, onClick = onCollapse)
     collapse.rotation = 180f
     addView(collapse, look.barHeight, look.barHeight)
-    addView(panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback, KeyAction.BACKSPACE, onBackspace), look.barHeight, look.barHeight)
+    val backspace = panelButton(context, look, R.drawable.ic_backspace, R.string.backspace, feedback) {}
+    backspace.actsWhileHeld({ feedback.press(it, KeyAction.BACKSPACE) }, onBackspace)
+    addView(backspace, look.barHeight, look.barHeight)
     // Not from the button itself: it is turned round, and with it what it takes for its corner
     addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (isShown) logAsKey("KEYS", y = look.barHeight / 2) }
+}
+
+/** Acts at once, and again and again for as long as it is held, like Backspace on the keys. A screen reader makes it act once. */
+@SuppressLint("ClickableViewAccessibility") // the listener for clicks does the same
+internal fun View.actsWhileHeld(onPress: (View) -> Unit, action: () -> Unit) {
+    val again = object : Runnable {
+        override fun run() {
+            if (!isPressed || !isShown) return
+            action()
+            postDelayed(this, KeyboardView.REPEAT_INTERVAL_MS)
+        }
+    }
+    setOnClickListener {
+        onPress(it)
+        action()
+    }
+    setOnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                isPressed = true
+                onPress(this)
+                action()
+                postDelayed(again, KeyboardView.REPEAT_DELAY_MS)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                isPressed = false
+                removeCallbacks(again)
+            }
+        }
+        true
+    }
 }
 
 internal fun Context.selectableBackground() =
