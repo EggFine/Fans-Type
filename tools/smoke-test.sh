@@ -554,7 +554,7 @@ press FULL_WIDTH
 wait_for "the keys to use the full width" eval '[ "$(key_x)" = "$full" ]'
 clear_field
 
-# Floating: smaller, wherever the handle is dragged to, until the button beside the handle docks it again
+# Floating: smaller, wherever the handle is dragged to, until the button at the right of the handle docks it again
 key_y() { key_at TEXT p | cut -d' ' -f2; }
 keys_above() { [ "$(key_y)" -lt "$1" ]; }
 press TOOL MORE; wait_for "the switch for the floating keyboard" key_known BOX FLOATING; press BOX FLOATING
@@ -564,6 +564,13 @@ docked=$(key_y) handle=$(key_at HANDLE)
 adb shell input swipe $((${handle% *} - 30)) "${handle#* }" $((${handle% *} - 30)) $((${handle#* } - 200)) 500
 wait_for "the keys to move up" keys_above $((docked - 100))
 letters nihao; sleep 1; shot floating; press CANDIDATE 0
+expect "你好"
+clear_field
+# The button at the other end of the handle, dragged to the right, makes it smaller
+size=$(key_at RESIZE) wide=$(key_x)
+adb shell input swipe "${size% *}" "${size#* }" $((${size% *} + 200)) "${size#* }" 500
+wait_for "the keys to get smaller" keys_at_the_left $((wide - 25))
+letters nihao; sleep 1; shot resized; press CANDIDATE 0
 expect "你好"
 press DOCK
 wait_for "the keys to be docked again" eval '[ "$(key_x)" = "$full" ]'
