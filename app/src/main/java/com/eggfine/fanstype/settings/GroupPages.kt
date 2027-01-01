@@ -174,9 +174,12 @@ private fun ClipsRow(settings: SettingsState) {
 
 /** What a new phone needs from this one, and the way back to the beginning. */
 @Composable
-internal fun BackupPage(settings: SettingsState, onBack: () -> Unit) = SettingsPage(stringResource(R.string.backup), onBack) {
+internal fun BackupPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Page) -> Unit) = SettingsPage(stringResource(R.string.backup), onBack) {
     Group(stringResource(R.string.share)) { ShareRows(settings) }
     Group(stringResource(R.string.learned_group)) { LearnedRows(settings) }
+    Group {
+        ArrowPreference(stringResource(R.string.import_words), summary = stringResource(R.string.import_words_summary), onClick = { onOpen(Page.WORDS) })
+    }
     Group { ResetRow(settings) }
 }
 

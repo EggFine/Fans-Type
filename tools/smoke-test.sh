@@ -161,6 +161,27 @@ letters hao; press SPACE
 expect "ni好"
 clear_field
 
+# The keys of a connected keyboard type Chinese as well, which is where adb's key events go. Shift alone switches to English and back.
+adb shell input keyevent 42 37 36 29 43 # nihao
+sleep 1; shot hardware
+adb shell input keyevent 62
+expect "你好"
+adb shell input keyevent 59; adb shell input keyevent 42 37; adb shell input keyevent 59
+expect "你好ni"
+clear_field
+# Unless the system is to show the keys all the same, there is only a bar with the candidates then
+if [[ $(adb shell am get-config) = *qwerty* ]]; then
+  adb shell settings put secure show_ime_with_hard_keyboard 0; sleep 2
+  adb shell input keyevent 42 37 36 29 43
+  wait_for "the bar for a connected keyboard" key_known BAR KEYS
+  sleep 1; shot hardware-bar
+  adb shell input keyevent 8 # the digit 1
+  expect "你好"
+  adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
+  wait_for "the keys on the screen" open_keyboard
+  clear_field
+fi
+
 # What may follow a word, one after the other, and what a sum comes to
 letters jintian; press SPACE
 wait_for "what follows a word" key_known NO_SUGGESTIONS
@@ -296,6 +317,7 @@ expect "你"
 clear_field
 
 # Fuzzy sounds are turned on in the settings and work at once
+press SWITCH_LANGUAGE # or what adb types into the fields there would become Chinese
 adb shell input keyevent 4; sleep 1 # hides the keyboard
 swipe_page() { adb shell input swipe 300 "$1" 300 "$2" 300; sleep 1; }
 on_screen() { [ -n "$(node "$1")" ]; }
@@ -367,6 +389,7 @@ wait_for "the first page after the phrases" to_first_page
 # The steps to turn the keyboard on may still stand above the field, and push it off the screen.
 back_to_field() { to_first_page || return 1; swipe_page 500 1100; { reach || reach || reach; } && open_keyboard; }
 wait_for "the keyboard after the settings" back_to_field
+press SWITCH_LANGUAGE
 # The engine starts again when the switch changes; until then letters are typed as they are
 fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
 wait_for "zongguo to become 中国" fuzzy_works
@@ -398,6 +421,22 @@ wait_for "the keyboard for simplified characters" back_to_field
 letters toufa; press SPACE; swipe_up q
 expect "头发1"
 clear_field
+
+# Statistics, turned on, with something typed, and off again
+adb shell input keyevent 4; sleep 1
+open_page "Typing statistics"
+wait_for "the switch for statistics" tap_on 'text="Count what I type"'
+wait_for "the keyboard that counts" back_to_field
+letters nihao; press SPACE
+expect "你好"
+clear_field
+adb shell input keyevent 4; sleep 1 # only now they are stored
+open_page "Typing statistics"
+wait_for "the numbers" reach 'text="In total"'
+shot statistics
+swipe_page 500 1100; swipe_page 500 1100
+wait_for "the switch for statistics again" tap_on 'text="Count what I type"'
+wait_for "the keyboard after the statistics" back_to_field
 echo "ok after ${SECONDS}s: traditional characters"
 
 # Another way of spelling, chosen in the settings. The engine starts again for it.
@@ -439,6 +478,8 @@ press SWITCH_LANGUAGE; letters ok; press SWITCH_LANGUAGE
 expect "你好你好ni7.ok"
 nine GHI DEF JKL JKL MNO; sleep 1; shot nine-english; press CANDIDATE 1 # behind the Chinese for the first keys
 expect "你好你好ni7.okhello"
+adb shell input keyevent 43 39 66 # ok and Enter on a connected keyboard, which has the letters themselves
+expect "你好你好ni7.okhellook"
 echo "ok after ${SECONDS}s: nine keys"
 clear_field
 adb shell input keyevent 4; sleep 1

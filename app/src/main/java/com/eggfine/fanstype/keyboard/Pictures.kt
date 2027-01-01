@@ -12,6 +12,7 @@ internal fun pictureOf(action: KeyAction): Int? = when (action) {
     KeyAction.CLIPBOARD -> R.drawable.ic_clipboard
     KeyAction.PHRASES -> R.drawable.ic_phrases
     KeyAction.EDITING -> R.drawable.ic_editing
+    KeyAction.VOICE -> R.drawable.ic_voice
     KeyAction.HIDE -> R.drawable.ic_hide
     KeyAction.SWITCH_IME -> R.drawable.ic_keyboard
     KeyAction.SETTINGS -> R.drawable.ic_settings

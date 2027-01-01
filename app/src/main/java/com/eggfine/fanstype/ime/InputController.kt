@@ -176,7 +176,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     fun onKey(key: EngineKey) {
         if (spacesOut && !bypassEngine && key == EngineKey.Backspace && !composing)
             unspaced = editor.textBefore(3).let { if (it.endsWith(' ')) it.dropLast(1) else "" }
-        if (composing && 0 in words && (key == EngineKey.Space || key is EngineKey.Character || key is EngineKey.Symbol)) {
+        if (composing && 0 in words && (key == EngineKey.Space || key is EngineKey.Character && !key.isLetter || key is EngineKey.Symbol)) {
             selectCandidate(0) // without any Chinese, which the engine would choose
             if (key == EngineKey.Space) return
         }
