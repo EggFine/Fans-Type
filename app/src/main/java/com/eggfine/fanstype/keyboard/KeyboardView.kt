@@ -106,6 +106,25 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     private fun layoutOf(board: Board) = look.layoutOf(board, hidesGlobe)
 
+    /** Whether the keys are in two halves at the edges, as far as the screen is wide enough. */
+    var isSplit = false
+        set(value) {
+            if (field == value) return
+            field = value
+            placeKeys()
+            invalidate()
+            accessibility.keysChanged()
+        }
+
+    /** How wide a letter key is then, or 0. */
+    private val splitKey get() = if (isSplit && canSplit(context)) splitKeyWidth((width - insets.left - insets.right) / density) * density else 0f
+
+    /** The gap between the halves belongs to no key. */
+    internal fun keyAt(x: Float, y: Float) = when (val key = splitKey) {
+        0f -> keys.keyAt(x, y)
+        else -> keys.keyAt(x.coerceIn(insets.left.toFloat(), maxOf(insets.left, width - insets.right).toFloat()), y, key * SPLIT_REACH)
+    }
+
     /** The syllables to choose from, on the keys for [KeyAction.READING]. */
     var readings = emptyList<String>()
         set(value) = relabel(field != value) {
@@ -343,7 +362,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         if (width == 0) return
         // Beside a cutout in landscape the keys move inwards
         val keysWidth = (width - insets.left - insets.right).toFloat()
-        keys = layout.place(keysWidth, keysHeight.toFloat())
+        keys = layout.place(keysWidth, keysHeight.toFloat(), splitKey)
             .map { it.copy(left = it.left + insets.left, right = it.right + insets.left) }
         for (key in keys) {
             logAsKey("${key.key.action} ${key.key.label}", key)
@@ -651,7 +670,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     }
 
     private fun press(pointer: Int, x: Float, y: Float) {
-        val key = keys.keyAt(x, y) ?: return
+        val key = keyAt(x, y) ?: return
         pressed[pointer] = key
         startX = x
         startY = y
@@ -701,7 +720,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         if (from.key.action == KeyAction.SPACE && pointer == holding && slideCursor(x)) return
         if (from.key.action == KeyAction.READING && pointer == holding && mayScroll && slideReadings(from, y - newRows)) return
         if (pointer == holding && maySwipeUp && slideUp(from, x, y)) return
-        val to = keys.keyAt(x, y) ?: return
+        val to = keyAt(x, y) ?: return
         if (to.key.action == KeyAction.BACKSPACE) return
         pressed[pointer] = to
         if (pointer != holding) return
@@ -766,7 +785,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** Backspace has already acted, so the finger never leaves it for another key. Sliding back changes the user's mind. */
     private fun slideToClear(x: Float) {
-        val clears = feedback.swipesToClear && startX - x >= clearDistance((width - insets.left - insets.right).toFloat())
+        val clears = feedback.swipesToClear && startX - x >= clearDistance(if (splitKey > 0) splitKey * KeyboardLayout.COLUMNS else (width - insets.left - insets.right).toFloat())
         if (clears == isClearing) return
         isClearing = clears
         removeCallbacks(repeatBackspace) // for good: the finger is no longer on the key
@@ -983,6 +1002,8 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.UNDO -> R.string.key_undo
     KeyAction.HIDE -> R.string.key_hide
     KeyAction.ONE_HANDED -> R.string.key_one_handed
+    KeyAction.FLOATING -> R.string.key_floating
+    KeyAction.SPLIT -> R.string.key_split
     KeyAction.SETTINGS -> R.string.key_settings
     KeyAction.EMOJI -> R.string.key_emoji
     KeyAction.CLIPBOARD -> R.string.key_clipboard

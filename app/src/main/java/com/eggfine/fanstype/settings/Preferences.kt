@@ -18,6 +18,9 @@ import org.json.JSONObject
 /** Where the keys go when one hand has to reach them all. */
 enum class OneHanded { OFF, LEFT, RIGHT }
 
+/** Where the keyboard is: at the bottom of the screen, on a card that floats over the app, or in two halves at the edges. */
+enum class Form { DOCKED, FLOATING, SPLIT }
+
 /** What a changed setting is about. */
 enum class Setting { ENGINE, DESIGN, OTHER }
 
@@ -71,7 +74,12 @@ class Preferences(context: Context) {
 
     var oneHanded: OneHanded
         get() = store.getString("one_handed", null).let { name -> OneHanded.entries.find { it.name == name } } ?: OneHanded.OFF
-        set(side) = store.edit().putString("one_handed", side.name).apply()
+        set(side) = store.edit().putString("one_handed", side.name).apply { if (side != OneHanded.OFF) remove("form") }.apply()
+
+    /** Never anything else than docked for one hand: choosing the one ends the other. */
+    var form: Form
+        get() = store.getString("form", null).let { name -> Form.entries.find { it.name == name } } ?: Form.DOCKED
+        set(form) = store.edit().putString("form", form.name).remove("one_handed").apply()
 
     /** The latest first. */
     var recentEmoji: List<String>
@@ -125,6 +133,14 @@ class Preferences(context: Context) {
     var spaceBelow: Pair<Int, Boolean>
         get() = windowStore.getInt("below", 0) to windowStore.getBoolean("gesture_line", false)
         set(space) = windowStore.edit().putInt("below", space.first).putBoolean("gesture_line", space.second).apply()
+
+    /** Where the user has left the floating keyboard, as parts of the room for it: from the left and from the top. Nobody is told either. */
+    fun floatsAt(isUpright: Boolean) = placeKey(isUpright).let { windowStore.getFloat("${it}_x", 0.5f) to windowStore.getFloat("${it}_y", 1f) }
+
+    fun keepFloatsAt(isUpright: Boolean, place: Pair<Float, Float>) =
+        placeKey(isUpright).let { windowStore.edit().putFloat("${it}_x", place.first).putFloat("${it}_y", place.second).apply() }
+
+    private fun placeKey(isUpright: Boolean) = if (isUpright) "float_upright" else "float_sideways"
 
     /** How the user has made the keyboard their own. */
     var design: Design

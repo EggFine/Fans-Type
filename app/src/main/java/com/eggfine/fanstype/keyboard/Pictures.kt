@@ -17,6 +17,8 @@ internal fun pictureOf(action: KeyAction): Int? = when (action) {
     KeyAction.SWITCH_IME -> R.drawable.ic_keyboard
     KeyAction.SETTINGS -> R.drawable.ic_settings
     KeyAction.ONE_HANDED -> R.drawable.ic_one_handed
+    KeyAction.FLOATING -> R.drawable.ic_floating
+    KeyAction.SPLIT -> R.drawable.ic_split_keys
     KeyAction.SELECT_ALL -> R.drawable.ic_select_all
     KeyAction.COPY -> R.drawable.ic_copy
     KeyAction.CUT -> R.drawable.ic_cut

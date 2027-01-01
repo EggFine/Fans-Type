@@ -62,10 +62,18 @@ internal fun LookPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Page
             stringResource(if (settings.design.footer.isOn) R.string.on else R.string.off),
         ) { onOpen(Page.FOOTER) }
         val preferences = settings.current
+        val hands = OneHanded.entries.size // in front of the other forms, as none of them is for one hand
         OverlayDropdownPreference(
-            listOf(stringResource(R.string.one_handed_off), stringResource(R.string.one_handed_left), stringResource(R.string.one_handed_right)),
-            preferences.oneHanded.ordinal, stringResource(R.string.one_handed), startAction = { RowIcon(R.drawable.ic_page_hand, Tint.PINK) },
-            onSelectedIndexChange = { preferences.oneHanded = OneHanded.entries[it] },
+            listOf(R.string.form_docked, R.string.one_handed_left, R.string.one_handed_right, R.string.form_floating, R.string.form_split).map { stringResource(it) },
+            if (preferences.form == Form.DOCKED) preferences.oneHanded.ordinal else hands - 1 + preferences.form.ordinal,
+            stringResource(R.string.form), summary = stringResource(R.string.form_summary), startAction = { RowIcon(R.drawable.ic_page_hand, Tint.PINK) },
+            onSelectedIndexChange = {
+                when (it) {
+                    0 -> preferences.form = Form.DOCKED
+                    in 1 until hands -> preferences.oneHanded = OneHanded.entries[it]
+                    else -> preferences.form = Form.entries[it - hands + 1]
+                }
+            },
         )
     }
 }
