@@ -18,6 +18,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.Form
 import com.eggfine.fanstype.settings.Preferences
+import java.text.NumberFormat
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -111,7 +112,12 @@ class KeyboardFrame(
 
     /** As parts of the room, so that it is at the same edge when the screen gets another size. */
     private fun keepPlace() {
-        preferences.keepFloatsAt(isUpright, shareOf(card.translationX, room.left, room.right, card.width) to shareOf(card.translationY, room.top, room.bottom, card.height))
+        val (x, y) = preferences.floatsAt(isUpright)
+        // A card that fills the room is at no side. Made smaller, it goes back to the one where it was.
+        fun share(start: Float, from: Int, to: Int, size: Int, last: Float) = if (to - from - size < LITTLE * density) last else shareOf(start, from, to, size)
+        preferences.keepFloatsAt(
+            isUpright, share(card.translationX, room.left, room.right, card.width, x) to share(card.translationY, room.top, room.bottom, card.height, y),
+        )
         input.keyboard.requestLayout() // the system asks anew which part takes touches
     }
 
@@ -122,7 +128,7 @@ class KeyboardFrame(
 
     /** It stays at the part of the room where it is, so it grows to where there is room. */
     private fun resize(width: Float) {
-        chosenWidth = widthFor(width)
+        chosenWidth = if (width > 0) widthFor(width) else 0f
         card.requestLayout()
     }
 
@@ -216,8 +222,16 @@ class KeyboardFrame(
         private fun nextSize() {
             val usual = widthFor(0f)
             val sizes = SIZES.map { widthFor(usual * it) }
-            resize(sizes.find { it > card.width + 1 } ?: sizes.first())
+            val next = sizes.find { it > card.width + 1 } ?: sizes.first()
+            resize(if (abs(next - usual) < 1) 0f else next) // the usual size goes on following the screen
             keepSize()
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            size.stateDescription = NumberFormat.getPercentInstance().format(card.measuredWidth / widthFor(0f))
+            // Close to the edge, making the keyboard smaller is the same movement as going back
+            size.systemGestureExclusionRects = listOf(Rect(0, 0, size.width, size.height))
         }
 
         @SuppressLint("ClickableViewAccessibility") // see performClick
@@ -251,6 +265,7 @@ class KeyboardFrame(
     private inner class Resizing : View.OnTouchListener {
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private var isDragged = false
+        private var finger = 0
         private var fromX = 0f
         private var fromWidth = 0
 
@@ -262,17 +277,21 @@ class KeyboardFrame(
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     isDragged = false
+                    finger = event.getPointerId(0)
                     fromX = event.rawX
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!isDragged && abs(event.rawX - fromX) > slop) {
+                    val index = event.findPointerIndex(finger)
+                    if (index < 0) return isDragged // only a second finger is left
+                    val x = event.getRawX(index)
+                    if (!isDragged && abs(x - fromX) > slop) {
                         isDragged = true
-                        fromX = event.rawX
+                        fromX += if (x > fromX) slop else -slop
                         fromWidth = card.width
                         growth = 1 / preferences.floatsAt(isUpright).first.coerceAtLeast(0.5f)
                         MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }.also(button::onTouchEvent).recycle()
                     }
-                    if (isDragged) resize(maxOf(1f, fromWidth + (fromX - event.rawX) * growth))
+                    if (isDragged) resize(maxOf(1f, fromWidth + (fromX - x) * growth))
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (isDragged) keepSize()
             }
@@ -288,6 +307,9 @@ class KeyboardFrame(
 
         /** What a tap goes through, as parts of the usual size. */
         val SIZES = listOf(0.8f, 1f, 1.2f)
+
+        /** Less room than this to move the card is none. */
+        const val LITTLE = 16
         const val GRIP_WIDTH = 44
         const val GRIP_HEIGHT = 4
 

@@ -569,7 +569,7 @@ clear_field
 # The button at the other end of the handle, dragged to the right, makes it smaller
 size=$(key_at RESIZE) wide=$(key_x)
 adb shell input swipe "${size% *}" "${size#* }" $((${size% *} + 200)) "${size#* }" 500
-wait_for "the keys to get smaller" keys_at_the_left $((wide - 40))
+wait_for "the keys to get smaller" keys_at_the_left $((wide - 25))
 letters nihao; sleep 1; shot resized; press CANDIDATE 0
 expect "你好"
 press DOCK
