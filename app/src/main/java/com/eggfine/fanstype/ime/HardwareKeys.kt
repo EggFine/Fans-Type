@@ -2,6 +2,7 @@ package com.eggfine.fanstype.ime
 
 import android.view.KeyEvent
 import com.eggfine.fanstype.engine.EngineKey
+import com.eggfine.fanstype.engine.Spelling
 
 /**
  * A key of a keyboard that is connected to the phone goes down or up.
@@ -24,11 +25,27 @@ internal data class HardwareKey(
  * @property hasTurned whether the user has gone on to other candidates for this word
  * @property isNine whether the engine is there for nine or fourteen keys
  * @property spacesOut whether the last space may be one that the user has not typed
+ * @property signs see [hardwareSigns]
  */
 internal data class Typing(
     val takesChinese: Boolean = true, val isChinese: Boolean = true, val composing: Boolean = false, val hasCandidates: Boolean = false,
     val hasTurned: Boolean = false, val isNine: Boolean = false, val spacesOut: Boolean = false,
+    val signs: Map<Char, String> = emptyMap(),
 )
+
+private val ZHUYIN_SIGNS = "1234567890-qwertyuiopasdfghjkl;zxcvbnm,./".zip("ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ") { key, sign -> key to "$sign" }.toMap()
+private val STROKE_SIGNS = "hspnzx".zip("一丨丿丶乛＊") { key, sign -> key to "$sign" }.toMap()
+
+/** What the keys type where signs take the place of letters: Zhuyin as it is on the keyboards of Taiwan, and strokes by the first letters of their names. */
+internal val Spelling.hardwareSigns
+    get() = when (this) {
+        Spelling.ZHUYIN -> ZHUYIN_SIGNS
+        Spelling.STROKE -> STROKE_SIGNS
+        else -> emptyMap()
+    }
+
+/** Whether the digits choose a candidate. In Zhuyin they are signs themselves. */
+internal val Spelling.choosesByDigit get() = this != Spelling.ZHUYIN
 
 internal sealed interface HardwareAction {
     /** The app gets the key. */
@@ -94,6 +111,8 @@ internal class HardwareKeys {
         if (!typing.isChinese || key.code in MODIFIERS) return HardwareAction.Pass
         val leave = if (typing.composing) HardwareAction.LetGo else HardwareAction.Pass
         if (key.hasCommand) return leave
+        val isOnPad = key.code in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9
+        if (!key.isCapsLocked && !isOnPad) typing.signs[key.character]?.let { return HardwareAction.Type(EngineKey.Character(it)) }
         if (typing.composing) whileComposing(key, typing)?.let { return it }
         if (key.code == KeyEvent.KEYCODE_DEL && typing.spacesOut) return HardwareAction.Type(EngineKey.Backspace) // it takes such a space along
         if (key.code == KeyEvent.KEYCODE_SPACE || key.code in LEAVING) return leave
