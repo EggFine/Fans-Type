@@ -747,9 +747,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 justCopied = null
                 dropCleared()
                 inputView?.showKeys() // a panel would hide the candidates
-                // A sign ends the word, with the candidate that is marked
-                val isSign = (action.key as? EngineKey.Character)?.text?.let { it.none(Char::isLetter) && it !in preferences.spelling.hardwareSigns.values } == true
-                if (isSign && candidates.isNotEmpty() && bar != null && bar.marked > 0) controller.selectCandidate(bar.marked)
+                // A sign ends the word, with the candidate that is marked. So does a letter where words are not spelled with letters.
+                val signs = preferences.spelling.hardwareSigns.values
+                val endsWord = (action.key as? EngineKey.Character)?.text?.let { if (signs.isEmpty()) it.none(Char::isLetter) else it !in signs } == true
+                if (endsWord && candidates.isNotEmpty() && bar != null && bar.marked > 0) controller.selectCandidate(bar.marked)
                 controller.onKey(action.key)
             }
             HardwareAction.Choose -> if (candidates.isEmpty() || bar == null || bar.marked == 0) controller.onKey(EngineKey.Space) else controller.selectCandidate(bar.marked)

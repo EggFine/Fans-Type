@@ -125,6 +125,8 @@ class InputView(
     init {
         val barHeight = look.barHeight
         background = KeyboardBackground(look)
+        // The keys of a connected keyboard go to the app. Without this, Android can mark a part of the keyboard in grey as what they go to.
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         barRow.addView(tools, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(bar, LinearLayout.LayoutParams(0, barHeight, 1f))
         barRow.addView(expand, barHeight, barHeight)

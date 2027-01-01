@@ -146,6 +146,12 @@ class HardwareKeysTest {
         assertEquals("ㄋㄧˇㄏㄠˇ", "su3cl3".map { ((type(it, zhuyin) as HardwareAction.Type).key as EngineKey.Character).text }.joinToString(""))
         for ((character, sign) in mapOf('1' to "ㄅ", '-' to "ㄦ", '/' to "ㄥ", ';' to "ㄤ", '.' to "ㄡ")) assertEquals(typed(sign), type(character, zhuyin))
         assertEquals("the digits beside the letters still choose", HardwareAction.Pick(1), press(KeyEvent.KEYCODE_NUMPAD_1, '1', zhuyin))
+        val between = zhuyin.copy(composing = false, hasCandidates = false)
+        for ((code, character) in mapOf(KeyEvent.KEYCODE_NUMPAD_DOT to '.', KeyEvent.KEYCODE_NUMPAD_SUBTRACT to '-', KeyEvent.KEYCODE_NUMPAD_DIVIDE to '/')) {
+            assertEquals("nor are the others there signs", typed("$character"), press(code, character, between))
+        }
+        val capsLocked = HardwareKey(KeyEvent.KEYCODE_2, '2', isCapsLocked = true)
+        assertEquals("nothing is chosen with Caps Lock either", typed("2"), keys.press(capsLocked, zhuyin))
         assertEquals("not with Ctrl", HardwareAction.LetGo, keys.press(HardwareKey(KeyEvent.KEYCODE_S, 's', hasCommand = true), zhuyin))
         val strokes = word.copy(signs = Spelling.STROKE.hardwareSigns)
         assertEquals(typed("一"), type('h', strokes))

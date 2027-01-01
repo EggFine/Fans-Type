@@ -111,9 +111,9 @@ internal class HardwareKeys {
         if (!typing.isChinese || key.code in MODIFIERS) return HardwareAction.Pass
         val leave = if (typing.composing) HardwareAction.LetGo else HardwareAction.Pass
         if (key.hasCommand) return leave
-        val isOnPad = key.code in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9
-        if (!key.isCapsLocked && !isOnPad) typing.signs[key.character]?.let { return HardwareAction.Type(EngineKey.Character(it)) }
-        if (typing.composing) whileComposing(key, typing)?.let { return it }
+        val sign = if (key.code in NUMBER_PAD) null else typing.signs[key.character]
+        if (sign != null && !key.isCapsLocked) return HardwareAction.Type(EngineKey.Character(sign))
+        if (typing.composing) whileComposing(key, typing, isSign = sign != null)?.let { return it }
         if (key.code == KeyEvent.KEYCODE_DEL && typing.spacesOut) return HardwareAction.Type(EngineKey.Backspace) // it takes such a space along
         if (key.code == KeyEvent.KEYCODE_SPACE || key.code in LEAVING) return leave
         val character = key.character ?: return HardwareAction.Pass
@@ -127,8 +127,8 @@ internal class HardwareKeys {
         }
     }
 
-    /** What a key does to the word and its candidates. Null when it means the same as always. */
-    private fun whileComposing(key: HardwareKey, typing: Typing): HardwareAction? {
+    /** What a key does to the word and its candidates. Null when it means the same as always. One with a sign of its own never chooses. */
+    private fun whileComposing(key: HardwareKey, typing: Typing, isSign: Boolean): HardwareAction? {
         when (key.code) {
             KeyEvent.KEYCODE_SPACE -> return HardwareAction.Choose
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> return HardwareAction.Type(EngineKey.Enter)
@@ -139,7 +139,7 @@ internal class HardwareKeys {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_PAGE_UP -> return HardwareAction.Turn(isForward = false)
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> return HardwareAction.Turn(isForward = true)
         }
-        if (!typing.hasCandidates) return null
+        if (!typing.hasCandidates || isSign) return null
         return when (val character = key.character) {
             in '1'..'9' -> HardwareAction.Pick(character!! - '0')
             '-' -> HardwareAction.Turn(isForward = false)
@@ -161,6 +161,9 @@ internal class HardwareKeys {
             KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT, KeyEvent.KEYCODE_CAPS_LOCK, KeyEvent.KEYCODE_NUM_LOCK,
             KeyEvent.KEYCODE_SCROLL_LOCK, KeyEvent.KEYCODE_SYM, KeyEvent.KEYCODE_FUNCTION,
         )
+
+        /** From its 0 to its closing bracket, with all there is between them. */
+        val NUMBER_PAD = KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_RIGHT_PAREN
 
         /** They take the cursor away from the word. */
         val LEAVING = setOf(

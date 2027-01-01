@@ -175,6 +175,11 @@ if [[ $(adb shell am get-config) = *qwerty* ]]; then
   adb shell input keyevent 42 37 36 29 43
   wait_for "the bar for a connected keyboard" key_known BAR KEYS
   sleep 1; shot hardware-bar
+  # No focus is shown: the end of the candidates has the colour of the button behind them
+  read -r x y <<< "$(key_at BAR KEYS)"
+  screen || fail "no screenshot of the bar"
+  ends=$(pixel $((x - 56)) $((y - 40))) button=$(pixel $((x - 40)) $((y - 40))); rm "$raw"
+  [ "$ends" = "$button" ] || fail "the candidates are$ends, the button behind them$button"
   adb shell input keyevent 8 # the digit 1
   expect "你好"
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
