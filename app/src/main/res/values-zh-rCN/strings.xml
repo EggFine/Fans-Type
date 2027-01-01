@@ -432,13 +432,13 @@
     <string name="footer_note">竖屏并使用手势导航时显示。系统自己在那里放了按钮时，不会重复显示。</string>
     <string name="import_words">导入词库</string>
     <string name="import_words_summary">从文件加入一批词，如专业词汇、游戏人物</string>
-    <string name="import_words_intro">支持搜狗（.scel）、QQ（.qcel）、百度（.bdict）和 Rime（.dict.yaml）的词库，也支持每行一个词的文本文件，词旁边可以带拼音。</string>
+    <string name="import_words_intro">支持搜狗（.scel）、QQ（.qcel、.qpyd）、百度（.bdict）和 Rime（.dict.yaml）的词库，也支持每行一个词的文本文件，词旁边可以带拼音。</string>
     <string name="import_words_add">选择文件</string>
     <string name="import_words_busy">正在处理…</string>
     <string name="import_words_taken">导入了 %1$d 个词。</string>
     <string name="import_words_taken_some">导入了 %1$d 个词，跳过 %2$d 条（重复、单字、读不出来、不是中文词，或总数超过 20 万）。</string>
     <string name="import_words_cut">文件太大，只读了前 20 MB。</string>
-    <string name="import_words_no_text">不支持这种文件。其他输入法的词库，例如旧版 QQ 的 .qpyd，要先转换成文本再导入。</string>
+    <string name="import_words_no_text">不支持这种文件。其他输入法的词库，要先转换成文本再导入。</string>
     <string name="import_words_none">文件里没有能用的词。</string>
     <string name="import_words_full">已经有 20 万个词，先移除一份再导入。</string>
     <string name="import_words_failed">没有完成，请检查文件和存储空间再试。</string>

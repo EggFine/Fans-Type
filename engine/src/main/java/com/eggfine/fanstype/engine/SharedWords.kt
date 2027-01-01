@@ -3,10 +3,13 @@ package com.eggfine.fanstype.engine
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.DataFormatException
+import java.util.zip.Inflater
 
 /**
- * Reads the dictionaries that Sogou (.scel), QQ (.qcel, which is the same) and Baidu (.bdict) offer for download. Their
- * formats are not documented: this is what the files have in common. A damaged one is read up to where it makes no sense.
+ * Reads the dictionaries that Sogou (.scel), QQ (.qcel, which is the same, and .qpyd before that) and Baidu (.bdict) offer
+ * for download. Their formats are not documented: this is what the files have in common. A damaged one is read up to where
+ * it makes no sense.
  * @param onWord gets each word with its Pinyin, or without any where the file has none that fits
  * @return how many more words there are, by what the file says itself, or null when it is none of these formats
  */
@@ -15,6 +18,7 @@ internal fun sharedWordsIn(bytes: ByteArray, size: Int, onWord: (String, List<St
     val (counts, read) = when {
         file.startsWith(SOGOU) -> listOf(SOGOU_COUNT) to ::readSogou
         file.startsWith(BAIDU) -> listOf(BAIDU_COUNT, BAIDU_MIXED_COUNT) to ::readBaidu
+        file.isOldQQ() -> listOf(OLD_QQ_COUNT) to ::readOldQQ
         else -> return null
     }
     var words = 0
@@ -85,6 +89,57 @@ private fun readBaidu(file: ByteBuffer, onWord: (String, List<String>) -> Unit) 
         onWord(file.text(2 * characters), emptyList())
     }
 }
+
+private const val OLD_QQ_WORDS = 0x38
+private const val OLD_QQ_PACKED = 0x3c
+private const val OLD_QQ_UNPACKED = 0x40
+private const val OLD_QQ_COUNT = 0x44
+private const val OLD_QQ_HEAD = 0x48
+private const val OLD_QQ_ENTRY = 10
+
+/** It may have no mark of its own: its numbers have to fit together, and the words to be packed as in a zip file. */
+private fun ByteBuffer.isOldQQ(): Boolean {
+    if (limit() < OLD_QQ_HEAD) return false
+    val start = getInt(OLD_QQ_WORDS)
+    val count = getInt(OLD_QQ_COUNT)
+    return start in OLD_QQ_HEAD..limit() - 2 && getInt(OLD_QQ_PACKED) > 0 && getShort(start).toInt() and 0x0f == 8 &&
+        ((get(start).toInt() and 0xff) * 256 + (get(start + 1).toInt() and 0xff)) % 31 == 0 &&
+        count > 0 && getInt(OLD_QQ_UNPACKED) / OLD_QQ_ENTRY >= count
+}
+
+/** First an entry for each word: how long its Pinyin is, how long the word is, and where the two are. */
+private fun readOldQQ(file: ByteBuffer, onWord: (String, List<String>) -> Unit) {
+    val count = file.getInt(OLD_QQ_COUNT)
+    val words = file.unpacked(file.getInt(OLD_QQ_WORDS), file.getInt(OLD_QQ_UNPACKED))
+    repeat(count) { index ->
+        words.position(index * OLD_QQ_ENTRY)
+        val spelled = words.get().toInt() and 0xff
+        val length = words.get().toInt() and 0xff
+        words.int // for a few words something else than 0
+        words.position(words.int)
+        val pinyin = String(ByteArray(spelled).also(words::get), Charsets.US_ASCII)
+        onWord(words.text(length), pinyin.split('\''))
+    }
+}
+
+/** @param size what the file says. What is left of a damaged one is read as well. */
+private fun ByteBuffer.unpacked(start: Int, size: Int): ByteBuffer {
+    val inflater = Inflater()
+    val bytes = ByteArray(minOf(size, MOST_UNPACKED))
+    var length = 0
+    try {
+        inflater.setInput(array(), start, limit() - start)
+        // In small parts, as the one in which it finds the damage is lost
+        while (length < bytes.size) length += inflater.inflate(bytes, length, minOf(1024, bytes.size - length)).also { if (it == 0) break }
+    } catch (_: DataFormatException) {
+        // Up to there
+    } finally {
+        inflater.end()
+    }
+    return ByteBuffer.wrap(bytes, 0, length).order(ByteOrder.LITTLE_ENDIAN)
+}
+
+private const val MOST_UNPACKED = 40 shl 20 // about a million words
 
 /** @param at where the file says where the part begins, and how long it is */
 private fun ByteBuffer.readPart(at: Int, readWord: () -> Unit) {
