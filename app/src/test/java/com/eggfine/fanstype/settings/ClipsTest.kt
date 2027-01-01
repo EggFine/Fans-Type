@@ -39,4 +39,16 @@ class ClipsTest {
         assertEquals(emptyList<Clip>(), clipsOf(null))
         assertEquals(emptyList<Clip>(), clipsOf("[{\"text\":1}"))
     }
+
+    @Test
+    fun filtersAreOfferedForALongListWithDifferentThings() {
+        val plain = (1..5L).map { Clip("第${it}条", it) }
+        assertEquals("nothing to tell apart", emptyList<ClipFilter>(), plain.filters())
+        val mixed = plain + Clip("https://example.com", 6) + Clip("验证码 482913", 7)
+        assertEquals(listOf(ClipFilter.ALL, ClipFilter.LINKS, ClipFilter.NUMBERS), mixed.filters())
+        assertEquals("a short list needs none", emptyList<ClipFilter>(), mixed.takeLast(4).filters())
+        assertEquals(listOf("验证码 482913"), mixed.filter(ClipFilter.NUMBERS.matches).map { it.text })
+        assertEquals("one that would leave all is of no use", emptyList<ClipFilter>(), plain.map { it.copy(isPinned = true) }.filters())
+        assertEquals(listOf(ClipFilter.ALL, ClipFilter.PINNED), (plain + Clip("pinned", 0, isPinned = true)).filters())
+    }
 }
