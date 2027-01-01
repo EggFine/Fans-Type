@@ -64,6 +64,10 @@ class Feedback(context: Context, private val preferences: Preferences, private v
     /** Whether to show a pressed key enlarged above the finger. */
     val enlarges get() = preferences.enlarge
 
+    /** Whether a finger that goes up from a key types the sign in its corner, and one that goes left from Backspace clears the text. */
+    val swipesUp get() = preferences.swipeUp
+    val swipesToClear get() = preferences.swipeToClear
+
     private companion object {
         /** With a volume the sound is played even when the system has its own touch sounds turned off. */
         const val SYSTEM_VOLUME = -1f
