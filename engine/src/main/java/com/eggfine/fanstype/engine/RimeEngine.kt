@@ -90,6 +90,13 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         return output(handled = true)
     }
 
+    override fun pinAt(index: Int) = parse(RimeNative.pinAt(handle, index)).takeIf { it.size == 2 }?.let { (pinyin, text) -> Pin(pinyin, text) }
+
+    override fun setPins(pins: List<Pin>): EngineOutput {
+        RimeNative.setPins(handle, pinBytes(pins))
+        return output(handled = true)
+    }
+
     override fun candidates(from: Int, count: Int) = parse(RimeNative.candidates(handle, from, count))
 
     override fun reset() {

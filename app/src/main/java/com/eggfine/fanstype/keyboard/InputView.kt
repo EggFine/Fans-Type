@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.engine.Pin
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Page
 import com.eggfine.fanstype.settings.Preferences
@@ -49,6 +50,9 @@ class InputView(
     onSlide: () -> ((Int) -> Unit)? = { null },
     /** The user wants to change more than there is room for here. */
     onPage: (Page) -> Unit = {},
+    /** How the candidate at this position is fixed to the first place, or would be: null for what is no word. And the wish to change that. */
+    private val pinAt: (Int) -> Pin? = { null },
+    private val onPin: (Pin) -> Unit = {},
 ) : FrameLayout(context) {
     val keyboard = KeyboardView(context, look, feedback)
 
@@ -68,8 +72,8 @@ class InputView(
             tools.traditional = value
         }
 
-    private val bar = CandidateBar(context, look, onSelect, ::askToForget, onMore, feedback)
-    private val panel = CandidatePanel(context, look, onSelect, ::askToForget, onMore, onBackspace, onCollapse = ::showKeys, feedback)
+    private val bar = CandidateBar(context, look, onSelect, ::askAbout, onMore, feedback)
+    private val panel = CandidatePanel(context, look, onSelect, ::askAbout, onMore, onBackspace, onCollapse = ::showKeys, feedback)
     private val panels = lazy { Panels(context, look, preferences, onPanel, onBackspace, onCollapse = ::showKeys, feedback) }
 
     private val toolBox = lazy { ToolBox(context, look, preferences, onTool, onPage, onCollapse = ::showKeys, feedback) }
@@ -181,9 +185,15 @@ class InputView(
         dropSuggestions.visibility = if (suggests) VISIBLE else GONE
     }
 
-    private fun askToForget(index: Int, word: String): Boolean {
-        if (!isLearned(index)) return false
-        askBar.askToForget(word) { onForget(index) }
+    /** What to do with a candidate that is held. Returns whether there is anything. */
+    private fun askAbout(index: Int, word: String): Boolean {
+        val pin = pinAt(index)
+        val forget = if (isLearned(index)) fun() = onForget(index) else null
+        when {
+            pin != null -> askBar.offerToPin(pin, isPinned = pin in preferences.pins, { onPin(pin) }, forget)
+            forget != null -> askBar.askToForget(word, forget)
+            else -> return false
+        }
         return true
     }
 

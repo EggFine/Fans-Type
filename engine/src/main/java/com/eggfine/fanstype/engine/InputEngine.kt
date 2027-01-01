@@ -19,6 +19,12 @@ interface InputEngine {
     /** Drops what was learned about a candidate, until it is chosen again. */
     fun forget(index: Int): EngineOutput
 
+    /** How this candidate is fixed to the first place, or would be. Null when it is no word, such as an emoji or a date. */
+    fun pinAt(index: Int): Pin?
+
+    /** The words that come first for what is typed for them, whatever was learned. The first one wins. */
+    fun setPins(pins: List<Pin>): EngineOutput
+
     /** Candidates beyond those in the last output, for scrolling. Empty at the end of the list. */
     fun candidates(from: Int, count: Int): List<String>
 
@@ -85,6 +91,10 @@ object DirectEngine : InputEngine {
     override fun isLearned(index: Int) = false
 
     override fun forget(index: Int) = notHandled
+
+    override fun pinAt(index: Int): Pin? = null
+
+    override fun setPins(pins: List<Pin>) = notHandled
 
     override fun candidates(from: Int, count: Int) = emptyList<String>()
 

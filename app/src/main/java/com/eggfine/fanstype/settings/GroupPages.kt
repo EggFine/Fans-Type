@@ -89,6 +89,12 @@ internal fun TypingPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Pa
             preferences.traditional, { preferences.traditional = it }, stringResource(R.string.traditional),
             summary = stringResource(R.string.traditional_summary),
         )
+        val pins = preferences.pins.size
+        ArrowPreference(
+            stringResource(R.string.pins), summary = stringResource(R.string.pins_summary),
+            endActions = { if (pins > 0) Value(pluralStringResource(R.plurals.pins_count, pins, pins)) },
+            onClick = { onOpen(Page.PINS) },
+        )
     }
     Group {
         SwitchPreference(
@@ -241,7 +247,7 @@ private fun LearnedRows(settings: SettingsState) {
     settings.learned?.let { learned ->
         ConfirmDialog(
             stringResource(R.string.learned_question),
-            stringResource(R.string.learned_contents, learned.wordCount, learned.phrases.size),
+            stringResource(R.string.learned_contents, learned.wordCount, learned.phrases.size, learned.pins.size),
             onDismiss = settings::dropLearned, onConfirm = settings::takeLearned,
         )
     }

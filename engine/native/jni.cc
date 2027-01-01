@@ -1,6 +1,8 @@
 #include <jni.h>
 
 #include <exception>
+#include <string>
+#include <vector>
 
 #include "session.h"
 
@@ -36,6 +38,15 @@ jboolean Process(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)-
 void Select(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Select(index); }
 jboolean IsLearned(JNIEnv*, jclass, jlong handle, jint index) { return From(handle)->IsLearned(index); }
 void Forget(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Forget(index); }
+jbyteArray PinAt(JNIEnv* env, jclass, jlong handle, jint index) { return Bytes(env, From(handle)->PinAt(index)); }
+void SetPins(JNIEnv* env, jclass, jlong handle, jbyteArray bytes) {
+  std::string text(env->GetArrayLength(bytes), '\0');
+  env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(text.size()), reinterpret_cast<jbyte*>(text.data()));
+  std::vector<std::string> pins;
+  for (size_t start = 0, end; (end = text.find('\0', start)) != std::string::npos; start = end + 1)
+    pins.push_back(text.substr(start, end - start));
+  From(handle)->SetPins(pins);
+}
 void PickReading(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->PickReading(index); }
 void Commit(JNIEnv*, jclass, jlong handle) { From(handle)->Commit(); }
 void Clear(JNIEnv*, jclass, jlong handle) { From(handle)->Clear(); }
@@ -64,6 +75,8 @@ const JNINativeMethod kMethods[] = {
     {"select", "(JI)V", reinterpret_cast<void*>(Select)},
     {"isLearned", "(JI)Z", reinterpret_cast<void*>(IsLearned)},
     {"forget", "(JI)V", reinterpret_cast<void*>(Forget)},
+    {"pinAt", "(JI)[B", reinterpret_cast<void*>(PinAt)},
+    {"setPins", "(J[B)V", reinterpret_cast<void*>(SetPins)},
     {"readings", "(J)[B", reinterpret_cast<void*>(Readings)},
     {"pickReading", "(JI)V", reinterpret_cast<void*>(PickReading)},
     {"commit", "(J)V", reinterpret_cast<void*>(Commit)},

@@ -5,6 +5,7 @@ import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.EngineOutput
 import com.eggfine.fanstype.engine.InputEngine
 import com.eggfine.fanstype.engine.NextWords
+import com.eggfine.fanstype.engine.Pin
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -72,6 +73,13 @@ class InputControllerTest {
             learned = -1
             return EngineOutput(handled = true, composition = typed, candidates = listOf("你", "尼"))
         }
+        var pins = emptyList<Pin>()
+        override fun pinAt(index: Int) = Pin(typed, words[index])
+        override fun setPins(pins: List<Pin>): EngineOutput {
+            this.pins = pins
+            val first = pins.filter { it.pinyin == typed }.map { it.text }
+            return EngineOutput(handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else (first + words).distinct())
+        }
         override fun candidates(from: Int, count: Int) = listOf("你", "尼").drop(from)
         override fun reset() { typed = "" }
         override fun setPrivate(isPrivate: Boolean) { learns = !isPrivate }
@@ -110,6 +118,11 @@ class InputControllerTest {
         override fun forget(index: Int): EngineOutput {
             forgotten = index
             chinese = chinese - chinese[index]
+            return output()
+        }
+        override fun pinAt(index: Int) = Pin(typed, chinese[index])
+        override fun setPins(pins: List<Pin>): EngineOutput {
+            chinese = (pins.map { it.text } + chinese).distinct()
             return output()
         }
         override fun candidates(from: Int, count: Int) = chinese.drop(from).take(count)
@@ -224,6 +237,42 @@ class InputControllerTest {
         assertEquals(emptyList<String>(), editor.candidates)
         controller.selectCandidate(0) // a second tap while the row is being emptied
         assertEquals("尼", editor.text)
+    }
+
+    @Test
+    fun aWordComesFirstAsSoonAsItIsPinned() {
+        val controller = InputController(FakePinyin(), editor)
+        assertEquals("nothing is offered yet", null, controller.pinAt(1))
+        controller.type("ni")
+        val pin = controller.pinAt(1)!!
+        assertEquals(Pin("ni", "尼"), pin)
+        controller.pins = listOf(pin)
+        assertEquals(listOf("尼", "你"), editor.candidates)
+        assertEquals("the word goes on", "ni", editor.composing)
+        controller.pins = emptyList()
+        assertEquals(listOf("你", "尼"), editor.candidates)
+        controller.finish()
+        controller.pins = listOf(pin)
+        assertEquals("nothing is shown for it", emptyList<String>(), editor.candidates)
+    }
+
+    @Test
+    fun anotherEngineGetsThePinsAsWell() {
+        val controller = InputController(DirectEngine, editor)
+        controller.pins = listOf(Pin("ni", "尼"))
+        val engine = FakePinyin()
+        controller.engine = engine
+        assertEquals(listOf(Pin("ni", "尼")), engine.pins)
+    }
+
+    @Test
+    fun inAPrivateFieldNoWordIsPinnedButOneCanBeLetGo() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.pins = listOf(Pin("ni", "尼"))
+        controller.start(bypassEngine = false, isPrivate = true)
+        controller.type("ni")
+        assertEquals(null, controller.pinAt(0))
+        assertEquals(Pin("ni", "尼"), controller.pinAt(1))
     }
 
     @Test
@@ -633,6 +682,19 @@ class InputControllerTest {
         controller.forgetCandidate(3)
         assertEquals(1, engine.forgotten)
         assertEquals(listOf("字0", "hello", "gekko", "字2"), editor.candidates.take(4))
+    }
+
+    @Test
+    fun pinningFindsTheRightWordBehindAnEnglishOne() {
+        val controller = InputController(FakeNineKeys(), editor).apply { english = hello }
+        controller.typeHello()
+        assertEquals("an English word stays where it is", null, controller.pinAt(1))
+        val pin = controller.pinAt(4)!!
+        assertEquals(editor.candidates[4], pin.text)
+        controller.pins = listOf(pin)
+        assertEquals(listOf("字2", "hello", "gekko", "字0", "字1", "字3"), editor.candidates.take(6))
+        controller.selectCandidate(0)
+        assertEquals("字2", editor.text)
     }
 
     @Test

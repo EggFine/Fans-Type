@@ -11,6 +11,15 @@
     <string name="forget_question">不再记住「%1$s」？</string>
     <string name="forget">忘掉</string>
     <string name="keep">保留</string>
+    <string name="word_with_pinyin">%1$s（%2$s）</string>
+    <string name="pin_first">固定到首位</string>
+    <string name="unpin_word">取消固定 %1$s</string>
+    <string name="pins">固定在首位的词</string>
+    <string name="pins_summary">长按候选词就能固定</string>
+    <string name="pins_intro">打字时长按候选词，选「固定到首位」，以后打同样的拼音它总排第一个。在这里移除后，恢复原来的顺序。</string>
+    <plurals name="pins_count">
+        <item quantity="other">%d 个</item>
+    </plurals>
     <string name="clear_text">清空</string>
     <plurals name="cleared">
         <item quantity="other">已清空 %d 字</item>
@@ -55,7 +64,7 @@
     <string name="import_learned">导入记住的词和短语</string>
     <string name="import_learned_summary">和现在的合并，不会替换或删除</string>
     <string name="learned_question">合并进来？</string>
-    <string name="learned_contents">文件里有 %1$d 个词、%2$d 条短语。会加到现有的里面，不会替换或删除现在的。</string>
+    <string name="learned_contents">文件里有 %1$d 个词、%2$d 条短语、%3$d 个固定在首位的词。会加到现有的里面，不会替换或删除现在的。</string>
     <string name="learned_added">已合并</string>
     <string name="learned_not_added">没有导入，请清理一些存储空间再试</string>
     <string name="no_learned">这个文件里没有记住的词</string>

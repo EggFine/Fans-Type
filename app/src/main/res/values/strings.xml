@@ -12,6 +12,16 @@
     <string name="forget_question">Forget that “%1$s” was chosen before?</string>
     <string name="forget">Forget</string>
     <string name="keep">Keep</string>
+    <string name="word_with_pinyin">%1$s (%2$s)</string>
+    <string name="pin_first">Pin first</string>
+    <string name="unpin_word">Unpin %1$s</string>
+    <string name="pins">Pinned words</string>
+    <string name="pins_summary">Hold a candidate to keep it in the first place</string>
+    <string name="pins_intro">Hold a candidate while typing and choose “Pin first”: from then on it comes first for the same Pinyin. Once removed here, a word goes back to its usual place.</string>
+    <plurals name="pins_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
     <string name="clear_text">Clear</string>
     <plurals name="cleared">
         <item quantity="one">Cleared %d character</item>
@@ -58,7 +68,7 @@
     <string name="import_learned">Add learned words and phrases</string>
     <string name="import_learned_summary">From such a file. Those you have stay.</string>
     <string name="learned_question">Add them?</string>
-    <string name="learned_contents">Words: %1$d. Phrases: %2$d. They are added to what you have, and nothing is replaced or removed.</string>
+    <string name="learned_contents">Words: %1$d. Phrases: %2$d. Pinned words: %3$d. They are added to what you have, and nothing is replaced or removed.</string>
     <string name="learned_added">Added</string>
     <string name="learned_not_added">Nothing was added. Free some storage and try again.</string>
     <string name="no_learned">There are no learned words in this file</string>

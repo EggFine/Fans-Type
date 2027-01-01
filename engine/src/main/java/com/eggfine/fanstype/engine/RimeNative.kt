@@ -13,6 +13,10 @@ internal object RimeNative {
     @JvmStatic external fun select(handle: Long, index: Int)
     @JvmStatic external fun isLearned(handle: Long, index: Int): Boolean
     @JvmStatic external fun forget(handle: Long, index: Int)
+
+    /** The two parts of a [Pin], or nothing, each followed by a zero byte. [setPins] takes any number of them like that. */
+    @JvmStatic external fun pinAt(handle: Long, index: Int): ByteArray
+    @JvmStatic external fun setPins(handle: Long, pins: ByteArray)
     @JvmStatic external fun pickReading(handle: Long, index: Int)
     @JvmStatic external fun commit(handle: Long)
     @JvmStatic external fun clear(handle: Long)

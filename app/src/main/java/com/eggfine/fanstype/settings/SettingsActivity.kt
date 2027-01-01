@@ -91,14 +91,14 @@ class SettingsActivity : ComponentActivity() {
 }
 
 enum class Page {
-    HOME, LOOK, COLORS, SIZES, KEYS, TOOLS, FOOTER, TYPING, FUZZY, FEEL, CLIPS, PHRASES, BACKUP, ABOUT, LICENSES;
+    HOME, LOOK, COLORS, SIZES, KEYS, TOOLS, FOOTER, TYPING, FUZZY, PINS, FEEL, CLIPS, PHRASES, BACKUP, ABOUT, LICENSES;
 
     /** The page that has the way to this one, and to which Back returns. */
     val parent: Page?
         get() = when (this) {
             HOME -> null
             COLORS, SIZES, KEYS, TOOLS, FOOTER -> LOOK
-            FUZZY -> TYPING
+            FUZZY, PINS -> TYPING
             PHRASES -> CLIPS
             LICENSES -> ABOUT
             LOOK, TYPING, FEEL, CLIPS, BACKUP, ABOUT -> HOME
@@ -139,6 +139,7 @@ internal fun Pages(settings: SettingsState, setup: Setup, wanted: Page? = null, 
                 Page.TYPING -> TypingPage(settings, back, open)
                 Page.FEEL -> FeelPage(settings, back)
                 Page.FUZZY -> FuzzyPage(settings, back)
+                Page.PINS -> PinsPage(settings, back)
                 Page.CLIPS -> ClipsPage(settings, back, open)
                 Page.PHRASES -> PhrasesPage(settings, back)
                 Page.BACKUP -> BackupPage(settings, back)

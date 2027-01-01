@@ -97,8 +97,9 @@ internal class SettingsState(private val context: Context, val preferences: Pref
 
     fun writeLearned(uri: Uri) {
         val phrases = preferences.phrases
+        val pins = preferences.pins
         work(R.string.not_exported, {
-            val learned = Learned(RimeEngine.exportWords(context) { preferences.engineChoices }, phrases)
+            val learned = Learned(RimeEngine.exportWords(context) { preferences.engineChoices }, phrases, pins)
             outputTo(uri).use(learned::writeTo) // empties the file, so only now
         }) { say(R.string.exported) }
     }
@@ -115,7 +116,7 @@ internal class SettingsState(private val context: Context, val preferences: Pref
         isMerging = true
         dropLearned()
         work(R.string.learned_not_added, { RimeEngine.importWords(context, learned.words) }, onFailure = { isMerging = false }) {
-            preferences.addImported(learned.phrases) // the keyboard lets go of its engine before this returns
+            preferences.addImported(learned.phrases, learned.pins) // the keyboard lets go of its engine before this returns
             // Without a keyboard in use nobody else would open the engine, which takes the words in
             work(R.string.engine_failed, { RimeEngine.takeImports(context) { preferences.engineChoices } }, onFailure = { isMerging = false }) {
                 isMerging = false

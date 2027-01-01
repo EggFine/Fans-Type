@@ -8,6 +8,7 @@ import com.eggfine.fanstype.design.toJson
 import com.eggfine.fanstype.engine.EngineChoices
 import com.eggfine.fanstype.engine.FuzzyPinyin
 import com.eggfine.fanstype.engine.Phrase
+import com.eggfine.fanstype.engine.Pin
 import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
 import kotlin.properties.ReadWriteProperty
@@ -122,9 +123,15 @@ class Preferences(context: Context) {
         get() = phrasesOf(store.getString(PHRASES, null))
         set(phrases) = store.edit().putString(PHRASES, phrases.toJson()).apply()
 
+    /** The words that come first, the latest first. Not in the design either. */
+    var pins: List<Pin>
+        get() = pinsOf(store.getString(PINS, null))
+        set(pins) = store.edit().putString(PINS, pins.toJson()).apply()
+
     /** To be called after [RimeEngine.importWords] as well: the keyboard starts its engine anew, which then takes the words in. */
-    fun addImported(new: List<Phrase>) =
-        store.edit().putString(PHRASES, (phrases + new).distinct().toJson()).putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
+    fun addImported(newPhrases: List<Phrase>, newPins: List<Pin> = emptyList()) =
+        store.edit().putString(PHRASES, (phrases + newPhrases).distinct().toJson()).putString(PINS, (pins + newPins).distinct().toJson())
+            .putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
 
     val engineChoices get() = EngineChoices(spelling, fuzzy, phrases)
 
@@ -152,6 +159,7 @@ class Preferences(context: Context) {
         const val FUZZY = "fuzzy_"
         const val DESIGN = "design"
         const val PHRASES = "phrases"
+        const val PINS = "pins"
         const val SPELLING = "spelling"
         const val IMPORTS = "imports"
     }
