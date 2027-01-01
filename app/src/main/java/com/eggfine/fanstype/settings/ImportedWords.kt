@@ -70,7 +70,8 @@ internal class WordsState(private val context: Context, private val preferences:
             context.mainExecutor.execute {
                 isBusy = false
                 message = result.getOrElse { context.getString(titleOf(it)) }
-                if (result.isSuccess) preferences.restartEngine()
+                // Also when only the last step has failed: the files may be others by then
+                if (result.exceptionOrNull() !is WordFileException) preferences.restartEngine()
             }
         }
     }

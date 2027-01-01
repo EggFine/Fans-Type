@@ -110,7 +110,7 @@ object ImportedWords {
         if (!new.renameTo(table)) throw IOException("cannot rename $new")
     }
 
-    /** After a change to the files. An engine that has it open can go on with it. */
+    /** Before a change to the files. An engine that has it open can go on with it. */
     internal fun dropTable(data: File) {
         File(data, TABLE).delete()
     }

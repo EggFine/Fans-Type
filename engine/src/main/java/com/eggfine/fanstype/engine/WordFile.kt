@@ -3,6 +3,7 @@ package com.eggfine.fanstype.engine
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.Reader
 import java.nio.charset.Charset
 
 /** Why no words could be taken from a file. */
@@ -31,6 +32,9 @@ private const val MOST_BYTES = 20 shl 20
 private const val LONGEST_WORD = 20
 private const val SAMPLE = 1 shl 16
 
+/** In characters. What is longer is read in parts, as all of a file may be in one line. */
+private const val LONGEST_LINE = 4096
+
 /** Between the parts of a line, wide spaces as well. */
 private val GAP = Regex("[\\s,，、。;；|\u00a0\u3000]+")
 private val NUMBER = Regex("""\d{1,15}(\.\d{1,6})?""")
@@ -43,26 +47,26 @@ private val NUMBER = Regex("""\d{1,15}(\.\d{1,6})?""")
  * @throws IOException when it cannot be read
  */
 internal fun wordsIn(input: InputStream, readings: Readings, room: Int): WordFile {
-    val bytes = input.readUpTo(MOST_BYTES + 1)
-    val size = minOf(bytes.size, MOST_BYTES)
+    val (bytes, length) = input.readUpTo(MOST_BYTES + 1)
+    val size = minOf(length, MOST_BYTES)
     val charset = charsetOf(bytes, size) ?: throw WordFileException(WordFileProblem.NO_TEXT)
     val weights = LinkedHashMap<Entry, Double>()
     var leftOut = 0
     var isHeader: Boolean? = null // of a dictionary of Rime, which begins behind it. Null until the first line that says something
-    ByteArrayInputStream(bytes, 0, size).reader(charset).forEachLine { raw ->
+    ByteArrayInputStream(bytes, 0, size).reader(charset).forEachShortLine { raw ->
         val line = raw.trim { it.isWhitespace() || it == '\uFEFF' }
-        if (line.isEmpty() || line.startsWith('#')) return@forEachLine
+        if (line.isEmpty() || line.startsWith('#')) return@forEachShortLine
         if (isHeader != false) {
             val wasHeader = isHeader == true
             isHeader = if (wasHeader) line != "..." else line == "---"
-            if (wasHeader || isHeader == true) return@forEachLine
+            if (wasHeader || isHeader == true) return@forEachShortLine
         }
         val (found, weight) = entriesIn(line, readings)
         for (entry in found) if (entry == null || entry in weights || weights.size >= room) leftOut++ else weights[entry] = weight
     }
     if (weights.isEmpty()) throw WordFileException(WordFileProblem.NO_WORDS)
     val words = weights.entries.sortedByDescending { it.value }.map { (entry, _) -> SpelledWord(entry.text, entry.syllables.toIntArray()) }
-    return WordFile(words, leftOut, isCut = bytes.size > size)
+    return WordFile(words, leftOut, isCut = length > size)
 }
 
 private data class Entry(val text: String, val syllables: List<Int>)
@@ -101,11 +105,34 @@ private fun charsetOf(bytes: ByteArray, size: Int): Charset? {
             listOf(Charsets.UTF_16LE, Charsets.UTF_16BE).maxBy { charset -> String(bytes, 0, sample, charset).count { it < '\u007f' } }
                 .takeIf { charset -> String(bytes, 0, sample, charset).let { text -> text.count(::isUsual) >= text.length * 0.9 } } ?: return null
         isUtf8(bytes, size) -> Charsets.UTF_8
-        else -> Charset.forName("GB18030")
+        else -> { // nearly every pair of bytes means something in both, but not something that people write
+            val (charset, share) = listOf(SIMPLIFIED, TRADITIONAL).map { it to shareOfUsual(String(bytes, 0, sample, it)) }.maxBy { it.second }
+            if (share < 0.5) return null
+            charset
+        }
     }
     val text = String(bytes, 0, sample, likely)
     return likely.takeIf { text.none { it < ' ' && it !in "\t\n\r\u000b\u000c\u001a" } && text.count { it == '\uFFFD' } <= text.length / 20 }
 }
+
+private val SIMPLIFIED = Charset.forName("GB18030")
+private val TRADITIONAL = Charset.forName("Big5")
+
+/** Both encodings begin with the characters that are used most, and have the rare ones behind them. */
+private val COMMON by lazy {
+    fun from(charset: Charset, first: IntRange, second: List<Int>) =
+        first.flatMap { a -> second.map { b -> String(byteArrayOf(a.toByte(), b.toByte()), charset) } }.filter { it.length == 1 && isHan(it[0].code) }.map { it[0] }
+    from(SIMPLIFIED, 0xb0..0xd7, (0xa1..0xfe).toList()).toHashSet() + from(TRADITIONAL, 0xa4..0xc6, (0x40..0x7e) + (0xa1..0xfe))
+}
+
+/** How much of what is not ASCII are common characters. All of it when there is none, or too little to tell that it is no Chinese. */
+private fun shareOfUsual(text: String): Double {
+    val others = text.filter { it > '\u007f' }
+    val share = if (others.isEmpty()) 1.0 else others.count { it in COMMON }.toDouble() / others.length
+    return if (others.length < FEW) maxOf(share, 0.5) else share
+}
+
+private const val FEW = 20
 
 /** In a Chinese text. */
 private fun isUsual(character: Char) = character < '\u0250' || character in '\u2000'..'\u206f' || character in '\u3000'..'\u303f' ||
@@ -132,7 +159,26 @@ private fun isUtf8(bytes: ByteArray, size: Int): Boolean {
     return bad * 20 <= good
 }
 
-private fun InputStream.readUpTo(most: Int): ByteArray {
+/** Like forEachLine, but with a long line in parts that end between two words, if there are any. */
+private fun Reader.forEachShortLine(onLine: (String) -> Unit) = buffered().use { reader ->
+    val line = StringBuilder()
+    fun end() {
+        onLine(line.toString())
+        line.setLength(0)
+    }
+    while (true) {
+        val next = reader.read()
+        if (next < 0) break
+        val character = next.toChar()
+        val isLong = line.length >= LONGEST_LINE && (character.isWhitespace() || character in ",，、;；|") || line.length >= 2 * LONGEST_LINE
+        if (character == '\n' || character == '\r' || isLong) end()
+        if (character != '\n' && character != '\r') line.append(character)
+    }
+    end()
+}
+
+/** The bytes and how many of them there are. */
+private fun InputStream.readUpTo(most: Int): Pair<ByteArray, Int> {
     var bytes = ByteArray(1 shl 16)
     var size = 0
     while (size < most) {
@@ -141,5 +187,5 @@ private fun InputStream.readUpTo(most: Int): ByteArray {
         if (count < 0) break
         size += count
     }
-    return bytes.copyOf(size)
+    return bytes to size
 }

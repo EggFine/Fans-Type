@@ -247,7 +247,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        counter.endWord()
+        if (!restarting) counter.endWord() // some apps do that after every key
         selectionStart = attribute.initialSelStart
         selectionEnd = attribute.initialSelEnd
         showSpaces(attribute)
@@ -562,7 +562,13 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     /** Every key that types or deletes something ends up in one of the functions below. Nothing is counted in private fields. */
     private fun count(text: String) {
-        if (preferences.countsTyping && !controller.isPrivate) counter.type(text, SystemClock.uptimeMillis())
+        if (!preferences.countsTyping || controller.isPrivate) return
+        // The cursor may have moved away from the word
+        if (counter.isInWord && text.firstOrNull()?.isLetter() == true) {
+            val before = currentInputConnection?.getTextBeforeCursor(1, 0)
+            if (before != null && before.lastOrNull()?.let { it.isLetter() || it == '\'' } != true) counter.endWord()
+        }
+        counter.type(text, SystemClock.uptimeMillis())
     }
 
     /** For a text that is there already, such as a copied one. */
@@ -621,6 +627,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     }
 
     override fun performEnter() {
+        count("")
+        counter.endWord()
         if (!sendDefaultEditorAction(true)) sendKeyChar('\n')
     }
 

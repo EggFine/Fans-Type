@@ -113,6 +113,28 @@ class WordFileTest {
     }
 
     @Test
+    fun `a list in Big5 is not taken for another encoding`() {
+        val words = listOf("中國", "銀行", "臺灣", "電腦", "軟體", "網路", "學習", "時間", "問題", "開發", "資料", "圖書館", "經濟", "歷史", "藝術")
+        val all = Readings((listOf("o\t" + words.joinToString("")) + "").asSequence())
+        fun textsIn(charset: String) = wordsIn(words.joinToString("\n").toByteArray(Charset.forName(charset)).inputStream(), all, 100).words.map { it.text }
+        for (charset in listOf("Big5", "GB18030", "UTF-8")) assertEquals(charset, words, textsIn(charset))
+    }
+
+    @Test
+    fun `Japanese in its old encoding is refused`() {
+        val japanese = "ひらがなとカタカナのじしょ、日本語の単語を並べたファイルです\n".repeat(5)
+        assertEquals(WordFileProblem.NO_TEXT, problemOf(japanese.toByteArray(Charset.forName("Shift_JIS"))))
+    }
+
+    @Test
+    fun `everything may be in one line`() {
+        val file = read("芙宁娜 原神、".repeat(700_000)) // nearly 20 MB
+        assertEquals(listOf("芙宁娜", "原神"), file.words.map { it.text })
+        assertEquals(1_399_998, file.leftOut)
+        assertEquals(WordFileProblem.NO_WORDS, problemOf("国".repeat(100_000).toByteArray()))
+    }
+
+    @Test
     fun `a damaged character costs only its own line`() {
         val good = "芙宁娜\n".repeat(30).toByteArray()
         val file = read(good + byteArrayOf(0xe5.toByte(), 0x8e.toByte(), '\n'.code.toByte()) + "原神\n".toByteArray())

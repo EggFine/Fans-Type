@@ -244,11 +244,14 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         @Synchronized
         internal fun changeWords(context: Context, change: () -> Unit) {
             val root = rootIn(context).apply { mkdirs() }
-            change()
-            hasOtherWords = true
             val data = installData(context, root)
-            ImportedWords.dropTable(data)
-            ImportedWords.writeTable(context, root, data) // now, as the keyboard cannot type Chinese while it waits for that
+            hasOtherWords = true
+            ImportedWords.dropTable(data) // first: without one, the next [open] makes it, whatever ends this here
+            try {
+                change()
+            } finally {
+                ImportedWords.writeTable(context, root, data) // now, as the keyboard cannot type Chinese while it waits for that
+            }
         }
 
         /** session.cc looks here as well. */

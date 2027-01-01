@@ -30,7 +30,7 @@ class TypingCounterTest {
         type("a")
         counter.endWord()
         type("b")
-        assertEquals("another field", Typed(words = 2), counted())
+        assertEquals("another place", Typed(words = 2), counted())
     }
 
     @Test

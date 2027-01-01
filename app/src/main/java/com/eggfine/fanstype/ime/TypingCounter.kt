@@ -12,7 +12,8 @@ class TypingCounter(private val today: () -> Long = { LocalDate.now().toEpochDay
     private var last: Long? = null
 
     /** Whether the last character was a letter: the next one belongs to the same word then. */
-    private var isInWord = false
+    var isInWord = false
+        private set
 
     /** While what arrives was not typed. */
     var isPaused = false
@@ -40,7 +41,7 @@ class TypingCounter(private val today: () -> Long = { LocalDate.now().toEpochDay
         if (new != Typed()) days.merge(today(), new, Typed::plus)
     }
 
-    /** For another field. */
+    /** When what comes next stands somewhere else. */
     fun endWord() {
         isInWord = false
     }
