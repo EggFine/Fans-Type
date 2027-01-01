@@ -323,7 +323,7 @@ to_first_page() {
 }
 shot home
 # The pages below the first one move with the finger as well
-row_y() { find_field 'text="Pinyin typing"' && [ -n "$y1" ] && echo "$y1"; }
+row_y() { find_field 'text="Chinese typing"' && [ -n "$y1" ] && echo "$y1"; }
 moves_up() {
   local before after
   swipe_page 500 1100
@@ -401,7 +401,7 @@ clear_field
 echo "ok after ${SECONDS}s: traditional characters"
 
 # Another way of spelling, chosen in the settings. The engine starts again for it.
-choose_spelling() { on_screen "text=\"$1\"" || tap_on 'text="Pinyin typing"'; find_field "text=\"$1\"" && tap_on "text=\"$1\""; }
+choose_spelling() { on_screen "text=\"$1\"" || tap_on 'text="Chinese typing"'; find_field "text=\"$1\"" && tap_on "text=\"$1\""; }
 # spells <letters> <word>
 spells() { letters "$1"; sleep 1; press SPACE; sleep 1; field_is "$2" || { clear_field; return 1; }; }
 adb shell input keyevent 4; sleep 1
@@ -440,6 +440,19 @@ expect "你好你好ni7.ok"
 nine GHI DEF JKL JKL MNO; sleep 1; shot nine-english; press CANDIDATE 1 # behind the Chinese for the first keys
 expect "你好你好ni7.okhello"
 echo "ok after ${SECONDS}s: nine keys"
+clear_field
+
+# Strokes have keys of their own
+strokes_work() { press TEXT 一; press TEXT 丨; sleep 1; press SPACE; sleep 1; field_is "十" || { clear_field; return 1; }; }
+adb shell input keyevent 4; sleep 1
+open_page "Typing"
+list_x=$(($(adb shell wm size | grep -o '[0-9]*' | tail -2 | head -1) * 7 / 10)) # the list opens at the right
+choose_below() { choose_spelling "$1" || { adb shell input swipe $list_x 1000 $list_x 600 300; sleep 1; return 1; }; }
+wait_for "strokes" choose_below "Strokes"
+wait_for "the keyboard for strokes" back_to_field
+wait_for "一丨 to become 十" strokes_work
+shot strokes
+echo "ok after ${SECONDS}s: strokes"
 clear_field
 adb shell input keyevent 4; sleep 1
 open_page "Typing"

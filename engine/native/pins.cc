@@ -33,10 +33,12 @@ std::string LettersOf(const std::string& pinyin) {
 
 bool IsInPinyin(char c) { return c == ' ' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
-// What was typed for a word. In double Pinyin librime shows it in full, and on nine keys it is in the comment.
+// What was typed for a word. In double Pinyin librime shows it in full, and on nine keys it is in the comment. So it is in
+// Zhuyin, whose signs are all the shown text has.
 std::string PinyinOf(const rime::an<rime::Phrase>& word) {
   const auto typed = word->preedit(), comment = word->comment();
   const bool is_pinyin = !comment.empty() && std::all_of(comment.begin(), comment.end(), IsInPinyin);
+  if (is_pinyin && !typed.empty() && typed[0] & 0x80) return comment;
   return is_pinyin ? SpellOut(typed, comment) : typed;
 }
 

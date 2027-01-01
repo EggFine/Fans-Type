@@ -8,7 +8,7 @@ import org.junit.Test
 
 class KeyboardLayoutTest {
     private val pads = listOf(KeyboardLayout.Number, KeyboardLayout.Phone, KeyboardLayout.DateTime)
-    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols, KeyboardLayout.NineKeys) + pads
+    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols, KeyboardLayout.NineKeys, StrokeKeys, ZhuyinKeys) + pads
 
     @Test
     fun rowsFitTheWidthWithoutOverlap() {
@@ -95,6 +95,17 @@ class KeyboardLayoutTest {
         assertEquals("23456789", keys.filter { it.action == KeyAction.NINE }.joinToString("") { it.held.first() })
         assertTrue(keys.filter { it.action == KeyAction.NINE }.all { key -> key.held.containsAll(key.label.lowercase().map { it.toString() }) })
         assertTrue("a full row", KeyboardLayout.NineKeys.rows.all { row -> kotlin.math.abs(row.sumOf { it.weight.toDouble() } - 10) < 0.01 })
+    }
+
+    @Test
+    fun theStrokesAndZhuyinAreAllThere() {
+        fun labels(layout: KeyboardLayout) = layout.rows.flatten().filter { it.action == KeyAction.TEXT }.map { it.label }
+        assertTrue(labels(StrokeKeys).containsAll(Spelling.STROKE.sounds.keys))
+        val zhuyin = labels(ZhuyinKeys)
+        assertTrue(zhuyin.containsAll("ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˊˇˋ˙".map { "$it" }))
+        assertEquals(zhuyin.distinct(), zhuyin)
+        assertTrue("full rows", StrokeKeys.rows.all { row -> kotlin.math.abs(row.sumOf { it.weight.toDouble() } - 10) < 0.01 })
+        assertTrue("full rows", ZhuyinKeys.rows.all { row -> kotlin.math.abs(row.sumOf { it.weight.toDouble() } - 11) < 0.01 })
     }
 
     @Test

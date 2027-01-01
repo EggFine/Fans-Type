@@ -2,6 +2,7 @@
 
 #include "dates.h"
 #include "pins.h"
+#include "strokes.h"
 #include "words.h"
 
 #include <rime/algo/algebra.h>
@@ -277,12 +278,14 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   api->initialize(&traits);
   RegisterDates();
   RegisterPins();
+  RegisterStrokes();
   MergeAll(std::filesystem::path(user_dir) / "import");
   RimeSessionId id = api->create_session();
   if (!id || !api->select_schema(id, schema)) return nullptr;
   Session* session = new Session(api, id);
   if (auto* component = dynamic_cast<rime::UserDictionaryComponent*>(rime::UserDictionary::Require("user_dictionary"))) {
     const std::unique_ptr<rime::UserDictionary> words(component->Create(kLearned, "userdb"));  // shares its database
+    words->Load();  // for the schemas that do not use them, or they could not be exported
     session->words_ = std::dynamic_pointer_cast<rime::LevelDb>(DatabaseOf(*words));
   }
   if (std::string(schema) == kNineKeys) {
@@ -292,7 +295,11 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   }
   // A session without its dictionary still exists, but offers nothing except for the user's own phrases: this is longer
   // than any of their shortcuts
-  for (char key : std::string("nihaonihaonihao")) session->Process(key);
+  std::string probe = "nihaonihaonihao";
+  if (std::string(schema) == "fanstype_stroke") probe = "hs";
+  if (std::string(schema) == "fanstype_wubi") probe = "gg";  // a fifth letter would commit it
+  if (std::string(schema) == "fanstype_zhuyin") probe = "nihOnihO";
+  for (char key : probe) session->Process(key);
   bool works = !session->Candidates(0, 1).empty();
   session->Clear();
   if (works) return session;

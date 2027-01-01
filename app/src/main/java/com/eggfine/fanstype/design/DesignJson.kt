@@ -88,6 +88,8 @@ private val Board.id
     get() = when (this) {
         Board.LETTERS -> "letters"
         Board.NINE_KEYS -> "nineKeys"
+        Board.STROKE -> "stroke"
+        Board.ZHUYIN -> "zhuyin"
         Board.SYMBOLS -> "symbols"
         Board.NUMBER -> "number"
         Board.PHONE -> "phone"

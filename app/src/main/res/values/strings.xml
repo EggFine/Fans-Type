@@ -29,7 +29,7 @@
     </plurals>
     <string name="restore">Restore</string>
     <string name="close">Close</string>
-    <string name="spelling">Pinyin typing</string>
+    <string name="spelling">Chinese typing</string>
     <string name="spelling_full">Full Pinyin</string>
     <string name="spelling_nine">Nine keys</string>
     <string name="spelling_flypy">Double: Xiaohe</string>
@@ -39,10 +39,16 @@
     <string name="spelling_abc">Double: Zhineng ABC</string>
     <string name="spelling_ziguang">Double: Ziguang</string>
     <string name="spelling_jiajia">Double: Jiajia</string>
+    <string name="stroke">Strokes</string>
+    <string name="spelling_wubi">Wubi 86</string>
+    <string name="zhuyin">Zhuyin</string>
     <string name="traditional">Traditional characters</string>
     <string name="traditional_summary">Type as before; the candidates are 繁體. Phrases of your own stay as they are.</string>
     <string name="dates_hint">rq offers today\'s date, sj the time and xq the day of the week, right behind the first candidates.</string>
     <string name="parts_hint">For a character you cannot read, type u and the Pinyin of its parts: uniuniuniu finds 犇.</string>
+    <string name="stroke_hint">＊ stands for any stroke, when you are not sure of one. Common characters come before the last stroke.</string>
+    <string name="wubi_hint">Type z and the Pinyin of a character that you cannot write in Wubi: zni finds 你. The order of the words never changes.</string>
+    <string name="zhuyin_hint">You can leave out the tones, and type only the first sign of each syllable of a word: ㄕㄐ finds 时间, and the time right behind it.</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
     <string name="suggestions">Suggestions</string>
@@ -225,6 +231,7 @@
     <string name="action_clear">Drop the word being typed</string>
     <string name="key_letters">Letters on the key</string>
     <string name="nine_hint">This page is for Chinese, when nine keys are chosen for typing Pinyin. English has the page with all letters.</string>
+    <string name="signs_hint">This page is for Chinese, when this way of typing is chosen. English has the page with all letters.</string>
     <string name="pad_hint">Fields that take only numbers, a phone number or a date bring up this page by themselves.</string>
     <string name="held">When held</string>
     <string name="pick_hint">Touch a key above to change it.</string>
@@ -297,6 +304,17 @@
     <string name="space_pinyin">Pinyin</string>
     <string name="space_nine">Nine keys</string>
     <string name="space_double">Double Pinyin</string>
+    <string name="space_wubi">Wubi</string>
+    <string name="stroke_across">Horizontal stroke</string>
+    <string name="stroke_down">Vertical stroke</string>
+    <string name="stroke_left">Left-falling stroke</string>
+    <string name="stroke_dot">Dot or right-falling stroke</string>
+    <string name="stroke_turn">Turning stroke</string>
+    <string name="stroke_any">Any stroke</string>
+    <string name="tone_second">Second tone</string>
+    <string name="tone_third">Third tone</string>
+    <string name="tone_fourth">Fourth tone</string>
+    <string name="tone_light">Light tone</string>
     <string name="kaomoji">Kaomoji</string>
     <string name="all_signs">All symbols</string>
     <string name="editing">Move the cursor and edit</string>

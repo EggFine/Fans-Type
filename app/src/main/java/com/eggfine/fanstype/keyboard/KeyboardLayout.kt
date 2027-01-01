@@ -211,6 +211,8 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
 enum class Board(val usual: KeyboardLayout) {
     LETTERS(KeyboardLayout.Letters),
     NINE_KEYS(KeyboardLayout.NineKeys),
+    STROKE(StrokeKeys),
+    ZHUYIN(ZhuyinKeys),
     SYMBOLS(KeyboardLayout.Symbols),
     NUMBER(KeyboardLayout.Number),
     PHONE(KeyboardLayout.Phone),

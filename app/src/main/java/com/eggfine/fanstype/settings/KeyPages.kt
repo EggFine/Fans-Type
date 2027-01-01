@@ -27,6 +27,7 @@ import com.eggfine.fanstype.keyboard.KeyboardLayout
 import com.eggfine.fanstype.keyboard.labelOfTraditional
 import com.eggfine.fanstype.keyboard.nameOf
 import com.eggfine.fanstype.keyboard.pictureOf
+import com.eggfine.fanstype.keyboard.signBoard
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
@@ -68,6 +69,8 @@ private val Board.title
     @StringRes get() = when (this) {
         Board.LETTERS -> R.string.letters
         Board.NINE_KEYS -> R.string.nine_keys
+        Board.STROKE -> R.string.stroke
+        Board.ZHUYIN -> R.string.zhuyin
         Board.SYMBOLS -> R.string.symbols
         Board.NUMBER -> R.string.numbers
         Board.PHONE -> R.string.phone
@@ -83,6 +86,9 @@ private fun labelOf(action: KeyAction) = when (action) {
     KeyAction.TEXT, KeyAction.READING, KeyAction.SEPARATOR -> "，"
     else -> ""
 }
+
+/** What the preview shows beside the keys, such as the names of the strokes. */
+private fun spellingOf(board: Board) = Spelling.entries.find { it.signBoard == board } ?: Spelling.FULL
 
 /** The user picks a key on the keyboard and changes it below. */
 @Composable
@@ -101,7 +107,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
     SettingsPage(
         stringResource(R.string.layout), onBack,
         onReset = { change(board.usual.rows, null) },
-        pinned = { KeyboardPreview(settings, board = board, picked = picked ?: -1, onPick = { picked = it.takeUnless { it == picked } }) },
+        pinned = { KeyboardPreview(settings, board = board, spelling = spellingOf(board), picked = picked ?: -1, onPick = { picked = it.takeUnless { it == picked } }) },
     ) {
         Group {
             Tabs(Board.entries.map { stringResource(it.title) }, board.ordinal) {
@@ -110,6 +116,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
             }
             if (board.isPad) Note(stringResource(R.string.pad_hint))
             if (board == Board.NINE_KEYS) Note(stringResource(R.string.nine_hint))
+            if (board == Board.STROKE || board == Board.ZHUYIN) Note(stringResource(R.string.signs_hint))
         }
         if (position == null) {
             Group {

@@ -60,6 +60,7 @@ import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.PanelListener
 import com.eggfine.fanstype.keyboard.Picks
+import com.eggfine.fanstype.keyboard.signBoard
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -340,6 +341,7 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
         keyboard.picked = picked
         keyboard.spelling = spelling
         keyboard.nineKeys = spelling == Spelling.NINE_KEYS
+        keyboard.signs = spelling.signBoard
         keyboard.onPick = onPick
     }
 

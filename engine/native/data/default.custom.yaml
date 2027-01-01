@@ -10,3 +10,6 @@ patch:
     - schema: fanstype_abc
     - schema: fanstype_ziguang
     - schema: fanstype_jiajia
+    - schema: fanstype_stroke
+    - schema: fanstype_wubi
+    - schema: fanstype_zhuyin

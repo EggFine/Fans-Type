@@ -26,7 +26,7 @@
     </plurals>
     <string name="restore">恢复</string>
     <string name="close">关闭</string>
-    <string name="spelling">拼音输入方式</string>
+    <string name="spelling">中文输入方式</string>
     <string name="spelling_full">全拼</string>
     <string name="spelling_nine">九键</string>
     <string name="spelling_flypy">小鹤双拼</string>
@@ -36,10 +36,16 @@
     <string name="spelling_abc">智能 ABC 双拼</string>
     <string name="spelling_ziguang">紫光双拼</string>
     <string name="spelling_jiajia">拼音加加双拼</string>
+    <string name="stroke">笔画</string>
+    <string name="spelling_wubi">五笔 86</string>
+    <string name="zhuyin">注音</string>
     <string name="traditional">输出繁体</string>
     <string name="traditional_summary">照常打拼音就出繁体，自己存的短语不变</string>
     <string name="dates_hint">打 rq、sj、xq，前几个候选里就有今天的日期、现在的时间和星期几。</string>
     <string name="parts_hint">不会读的字可以拆开打：先打 u，再打每个部件的拼音，例如 uniuniuniu 找到「犇」。</string>
+    <string name="stroke_hint">不确定的一笔可以按 ＊ 代替。常用字不用写完就会出来。</string>
+    <string name="wubi_hint">不会拆的字，先打 z 再打全拼，例如 zni 找到「你」。候选的顺序固定不变。</string>
+    <string name="zhuyin_hint">声调可以不打，词语也可以只打每个音节的第一个符号，例如 ㄕㄐ 是「时间」，后面还有现在的时间。</string>
     <string name="fuzzy">模糊音</string>
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
     <string name="suggestions">联想</string>
@@ -218,7 +224,8 @@
     <string name="action_separator">符号，打字时分词</string>
     <string name="action_clear">重输（清掉正在打的拼音）</string>
     <string name="key_letters">键上的字母</string>
-    <string name="nine_hint">拼音输入方式选「九键」后，打中文时用这一页；打英文时用字母页。</string>
+    <string name="nine_hint">中文输入方式选「九键」后，打中文时用这一页；打英文时用字母页。</string>
+    <string name="signs_hint">选了这种输入方式后，打中文时用这一页；打英文时用字母页。</string>
     <string name="pad_hint">输入框只收数字、电话或日期时，会自动换成对应的这一页。</string>
     <string name="held">长按</string>
     <string name="pick_hint">点上面的任意一个键来修改它。</string>
@@ -289,6 +296,17 @@
     <string name="space_pinyin">拼音</string>
     <string name="space_nine">九键拼音</string>
     <string name="space_double">双拼</string>
+    <string name="space_wubi">五笔</string>
+    <string name="stroke_across">横</string>
+    <string name="stroke_down">竖</string>
+    <string name="stroke_left">撇</string>
+    <string name="stroke_dot">点或捺</string>
+    <string name="stroke_turn">折</string>
+    <string name="stroke_any">任意一笔</string>
+    <string name="tone_second">第二声</string>
+    <string name="tone_third">第三声</string>
+    <string name="tone_fourth">第四声</string>
+    <string name="tone_light">轻声</string>
     <string name="kaomoji">颜文字</string>
     <string name="all_signs">全部符号</string>
     <string name="editing">移动光标和编辑文字</string>

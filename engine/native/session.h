@@ -27,7 +27,7 @@ class Session {
   Session& operator=(const Session&) = delete;
 
   // key is an X11 key code. Returns whether the engine used it. With the schema for nine keys, which are the letters
-  // A D G J M P T W, the text being composed is shown in Pinyin.
+  // A D G J M P T W, the text being composed is shown in Pinyin. Strokes and Zhuyin are the letters in their schemas.
   bool Process(int key);
   // Picks a candidate counted from the first one, whatever page librime thinks it shows.
   void Select(int index);

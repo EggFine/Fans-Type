@@ -31,6 +31,7 @@ import com.eggfine.fanstype.keyboard.Panel
 import com.eggfine.fanstype.keyboard.PanelListener
 import com.eggfine.fanstype.keyboard.Picks
 import com.eggfine.fanstype.keyboard.isPair
+import com.eggfine.fanstype.keyboard.signBoard
 import com.eggfine.fanstype.settings.Clip
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Page
@@ -239,6 +240,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         inputView?.keyboard?.spelling = preferences.spelling
         // Also before the engine is there, or the keys would change under the first finger. Without it at all, letters are needed.
         inputView?.keyboard?.nineKeys = preferences.spelling == Spelling.NINE_KEYS && controller.usesEngine && message != R.string.engine_failed
+        inputView?.keyboard?.signs = preferences.spelling.signBoard?.takeIf { controller.usesEngine && message != R.string.engine_failed }
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         inputView?.showMessage(if (controller.usesEngine && message != null) getString(message) else "")
     }

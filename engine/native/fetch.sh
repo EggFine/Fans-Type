@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 
 librime_commit=5365634b5c127be7eff693669de5c6973df2e575 # 1.19.1
 rime_ice_commit=1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9 # 2026-12
+rime_stroke_commit=f82e1d854e8bed022a743e6bbdeb798b6193ce07 # 2026-12
+rime_wubi_commit=3c3ae84262477f41dadb20aff6bc2b39fa3b38de # 2026-12
 boost_version=1.92.0 # the version librime builds with; only its headers are used
 boost_sha256=c4a3b310ddd2472416e091067166b0713be97c63f38c212c484ada022fd296ce
 
@@ -33,6 +35,8 @@ fetch_boost() {
 pids=()
 fetch_git librime https://github.com/rime/librime "$librime_commit" & pids+=($!)
 fetch_git rime-ice https://github.com/iDvel/rime-ice "$rime_ice_commit" & pids+=($!)
+fetch_git rime-stroke https://github.com/rime/rime-stroke "$rime_stroke_commit" & pids+=($!)
+fetch_git rime-wubi https://github.com/rime/rime-wubi "$rime_wubi_commit" & pids+=($!)
 fetch_boost & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 ln -sfn "boost-$boost_version" src/boost

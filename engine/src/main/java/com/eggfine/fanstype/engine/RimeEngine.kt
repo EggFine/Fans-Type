@@ -30,10 +30,14 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private var composition = ""
     private var hasCandidates = false
     private val hasNineKeys = choices.spelling == Spelling.NINE_KEYS
+    private val signs = choices.spelling.signs
     private val typed = TypedKeys()
 
     override fun process(key: EngineKey): EngineOutput {
-        if (hasNineKeys && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
+        (key as? EngineKey.Character)?.let { signs?.letterFor(it.text) }?.let { return typeSign(it) }
+        // Strokes are not a text that anyone wants
+        if (key == EngineKey.Enter && choices.spelling == Spelling.STROKE && hasCandidates) return process(EngineKey.Space)
+        if ((hasNineKeys || signs != null) && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
         typed.add(key)
         val code = when (key) {
             // Such a key can be on any page of a design, but only one way of spelling knows it
@@ -57,7 +61,15 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         return output(handled = RimeNative.process(handle, code))
     }
 
-    /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for the nine keys. */
+    private fun typeSign(letter: Char): EngineOutput {
+        if (letter.isDigit()) {
+            val last = composition.lastOrNull() ?: return output(handled = true) // a tone of nothing
+            if (signs!!.isTone(last)) RimeNative.process(handle, XK_BACKSPACE) // the user has thought of another
+        }
+        return output(handled = RimeNative.process(handle, letter.code))
+    }
+
+    /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for the nine keys or the signs. */
     private fun endsLetters(key: EngineKey) = when (key) {
         is EngineKey.Letters, EngineKey.Separator, EngineKey.Backspace -> false
         EngineKey.Enter -> true
@@ -122,7 +134,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private fun output(handled: Boolean): EngineOutput {
         val parts = parse(RimeNative.output(handle, InputEngine.FIRST_CANDIDATES))
         // Keys that spell nothing are shown as the engine calls them, in upper case
-        composition = if (hasNineKeys) parts[1].lowercase() else parts[1]
+        composition = if (hasNineKeys) parts[1].lowercase() else signs?.show(parts[1]) ?: parts[1]
         val candidates = parts.drop(2)
         hasCandidates = candidates.isNotEmpty()
         val readings = if (hasNineKeys && composition.isNotEmpty()) parse(RimeNative.readings(handle)) else emptyList()
@@ -164,8 +176,9 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             val data = installData(context, root)
             writePhrases(userDir, chosen)
             hasImports = false
+            val fuzzy = if (chosen.spelling.hasPinyin) chosen.fuzzy else emptySet()
             val handle = RimeNative.open(
-                data.path, userDir.path, chosen.spelling.schema, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
+                data.path, userDir.path, chosen.spelling.schema, fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
             )
             if (handle == 0L) {
                 data.deleteRecursively() // copied again at the next start, in case it is damaged
