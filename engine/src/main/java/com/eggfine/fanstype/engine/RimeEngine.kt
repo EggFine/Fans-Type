@@ -30,9 +30,11 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private var composition = ""
     private var hasCandidates = false
     private val hasNineKeys = choices.spelling == Spelling.NINE_KEYS
+    private val typed = TypedKeys()
 
     override fun process(key: EngineKey): EngineOutput {
         if (hasNineKeys && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
+        typed.add(key)
         val code = when (key) {
             // Such a key can be on any page of a design, but only one way of spelling knows it
             is EngineKey.Letters -> if (hasNineKeys) key.letters.first().code else return output(handled = true)
@@ -70,11 +72,13 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     }
 
     override fun pickReading(index: Int): EngineOutput {
+        typed.choose()
         RimeNative.pickReading(handle, index)
         return output(handled = true)
     }
 
     override fun selectCandidate(index: Int): EngineOutput {
+        typed.choose()
         RimeNative.select(handle, index)
         return output(handled = true)
     }
@@ -93,6 +97,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         RimeNative.flush(handle)
         composition = ""
         hasCandidates = false
+        typed.clear()
     }
 
     override fun setPrivate(isPrivate: Boolean) = RimeNative.setPrivate(handle, isPrivate)
@@ -114,7 +119,9 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         val candidates = parts.drop(2)
         hasCandidates = candidates.isNotEmpty()
         val readings = if (hasNineKeys && composition.isNotEmpty()) parse(RimeNative.readings(handle)) else emptyList()
-        return EngineOutput(handled, commit = parts[0], composition, candidates, readings)
+        if (composition.isEmpty()) typed.clear()
+        val nineKeys = if (hasNineKeys) typed.keys else ""
+        return EngineOutput(handled, commit = parts[0], composition, candidates, readings, nineKeys, isPinyin = Spelling.isPinyin(parts[1]))
     }
 
     private fun parse(bytes: ByteArray) = bytes.decodeToString().split('\u0000').dropLast(1)

@@ -58,6 +58,9 @@ sealed interface EngineKey {
  * [commit] is still valid then: an engine may finish the current word and leave the key itself to the keyboard.
  * @property composition everything being composed after this key, handled or not. Empty removes it from the text field.
  * @property readings what the next keys may spell, the likely ones first. Only for [Spelling.NINE_KEYS].
+ * @property nineKeys the keys that are being composed, by their names, while they may be a word of another language as well:
+ * the user has not chosen anything for a part of them yet. Only for [Spelling.NINE_KEYS].
+ * @property isPinyin whether the first candidate has a whole syllable for all of the [nineKeys]. Otherwise it is not likely what is meant.
  */
 data class EngineOutput(
     val handled: Boolean,
@@ -65,6 +68,8 @@ data class EngineOutput(
     val composition: String = "",
     val candidates: List<String> = emptyList(),
     val readings: List<String> = emptyList(),
+    val nineKeys: String = "",
+    val isPinyin: Boolean = true,
 )
 
 /** Leaves every key to the keyboard, so letters are typed as they are. Used until librime has started. */

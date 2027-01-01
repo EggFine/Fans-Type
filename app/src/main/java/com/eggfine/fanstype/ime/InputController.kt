@@ -88,6 +88,12 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         }
     private var suggestions = emptyList<String>()
 
+    /** Null while there are no English words for nine keys. */
+    @Volatile var english: NineKeyEnglish? = null
+
+    /** These words among the candidates, by their position there. The engine does not know of them. */
+    private var words = emptyMap<Int, String>()
+
     /** What was typed last without a break, to look for what follows it. */
     private var lately = ""
 
@@ -135,6 +141,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         if (composing) editor.finishComposing()
         composing = false
         composed = 0
+        words = emptyMap()
         engine.reset()
         editor.showCandidates(emptyList())
         editor.showReadings(emptyList())
@@ -158,6 +165,10 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     fun onKey(key: EngineKey) {
         if (spacesOut && !bypassEngine && key == EngineKey.Backspace && !composing)
             unspaced = editor.textBefore(3).let { if (it.endsWith(' ')) it.dropLast(1) else "" }
+        if (composing && 0 in words && (key == EngineKey.Space || key is EngineKey.Character || key is EngineKey.Symbol)) {
+            selectCandidate(0) // without any Chinese, which the engine would choose
+            if (key == EngineKey.Space) return
+        }
         if (usesEngine) {
             val output = engine.process(key)
             apply(output)
@@ -210,7 +221,9 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** Also one of the suggestions, when these are shown instead. */
     fun selectCandidate(index: Int) {
         if (composing) {
-            val output = engine.selectCandidate(index)
+            val word = words[index]
+            if (word != null) engine.reset() // or it would learn what the keys are in Chinese
+            val output = if (word == null) engine.selectCandidate(inEngine(index)) else EngineOutput(handled = true, commit = word)
             apply(output)
             return suggestAfter(output.commit)
         }
@@ -289,14 +302,18 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         if (composing) apply(engine.pickReading(index))
     }
 
-    fun isLearned(index: Int) = composing && engine.isLearned(index)
+    /** The position that the engine has for a candidate, which has no [words] in between. */
+    private fun inEngine(index: Int) = index - words.keys.count { it < index }
+
+    fun isLearned(index: Int) = composing && index !in words && engine.isLearned(inEngine(index))
 
     /** Only after [isLearned]. The word stays in the list when the dictionary has it as well. */
     fun forgetCandidate(index: Int) {
-        if (isLearned(index)) apply(engine.forget(index))
+        if (isLearned(index)) apply(engine.forget(inEngine(index)))
     }
 
-    fun moreCandidates(from: Int, count: Int) = if (composing) engine.candidates(from, count) else emptyList()
+    /** @param from behind those that were shown at first, which have all of the [words] */
+    fun moreCandidates(from: Int, count: Int) = if (composing) engine.candidates(inEngine(from), count) else emptyList()
 
     private fun apply(output: EngineOutput) {
         if (output.commit.isNotEmpty()) {
@@ -309,7 +326,10 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             composing = output.composition.isNotEmpty()
             composed = output.composition.length
         }
-        editor.showCandidates(output.candidates)
+        words = english?.among(output).orEmpty()
+        val candidates = output.candidates.toMutableList()
+        for ((index, word) in words) candidates.add(index, word)
+        editor.showCandidates(candidates)
         editor.showReadings(output.readings)
     }
 

@@ -437,6 +437,8 @@ press TEXT 7; press SYMBOLS; sleep 1; press READING .
 expect "你好你好ni7."
 press SWITCH_LANGUAGE; letters ok; press SWITCH_LANGUAGE
 expect "你好你好ni7.ok"
+nine GHI DEF JKL JKL MNO; sleep 1; shot nine-english; press CANDIDATE 1 # behind the Chinese for the first keys
+expect "你好你好ni7.okhello"
 echo "ok after ${SECONDS}s: nine keys"
 clear_field
 adb shell input keyevent 4; sleep 1

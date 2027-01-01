@@ -124,6 +124,11 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 engineMessage = if (engine == null) R.string.engine_failed else null
                 showMode()
             }
+            // Chinese does not wait for these
+            if (preferences.spelling == Spelling.NINE_KEYS && controller.english == null) {
+                val words = english?.onNineKeys()
+                mainExecutor.execute { controller.english = words }
+            }
         }
     }
 
