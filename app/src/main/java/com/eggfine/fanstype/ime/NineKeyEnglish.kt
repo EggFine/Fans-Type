@@ -5,14 +5,16 @@ import com.eggfine.fanstype.engine.Spelling
 import java.util.Arrays
 
 /**
- * The English words that nine keys spell, and where they stand among the Chinese for the same keys.
+ * The English words that nine or fourteen keys spell, and where they stand among the Chinese for the same keys.
  * @param table as for [English]
+ * @property keys the letters on them, one of [Spelling.letterKeys]
  */
-class NineKeyEnglish(private val table: ByteArray) {
+class NineKeyEnglish(private val table: ByteArray, val keys: List<String> = Spelling.NINE) {
     private class Word(val text: String, val common: Int)
 
     /** For each word its first keys and then where its line begins, in the order of the keys. */
     private val index = LongArray(table.count { it == NEW_LINE })
+    private val keyOfLetter = IntArray(26) { letter -> keys.indexOfFirst { 'A' + letter in it } }
 
     init {
         var start = 0
@@ -65,7 +67,9 @@ class NineKeyEnglish(private val table: ByteArray) {
         return Word(line.substringBefore(' '), line.substringAfter(' ').toInt())
     }
 
-    /** Those of a word in the [table]. Nine keys have no apostrophe. */
+    private fun keyOf(letter: Char) = keyOfLetter[letter.uppercaseChar() - 'A']
+
+    /** Those of a word in the [table]. These keys have no apostrophe. */
     private fun firstKeys(start: Int, end: Int): Long {
         var keys = 0L
         var room = KEYS_IN_INDEX
@@ -80,8 +84,8 @@ class NineKeyEnglish(private val table: ByteArray) {
     private companion object {
         const val NEW_LINE = '\n'.code.toByte()
         const val SPACE = ' '.code.toByte()
-        const val KEY_BITS = 3
-        const val KEYS_IN_INDEX = 14
+        const val KEY_BITS = 4
+        const val KEYS_IN_INDEX = 10
         const val PLACE_BITS = 21
         const val PLACE = (1L shl PLACE_BITS) - 1
 
@@ -93,10 +97,6 @@ class NineKeyEnglish(private val table: ByteArray) {
         const val VISIBLE = 15.5f
         const val AROUND = 1.2f
         const val LETTER = 0.55f
-
-        val KEY_OF_LETTER = IntArray(26) { letter -> Spelling.NINE.indexOfFirst { 'A' + letter in it } }
-
-        fun keyOf(letter: Char) = KEY_OF_LETTER[letter.uppercaseChar() - 'A']
 
         /** How common a word has to be, on the scale of [English]: the fewer keys, the more often they are meant as Chinese. */
         fun leastCommon(keys: Int) = when (keys) {

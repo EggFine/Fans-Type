@@ -81,8 +81,8 @@ class English(private val table: ByteArray) {
         else -> this
     }
 
-    /** The same words for nine keys. Not for the main thread. */
-    fun onNineKeys() = NineKeyEnglish(table)
+    /** The same words for [Spelling.letterKeys]. Not for the main thread. */
+    fun onKeys(keys: List<String>) = NineKeyEnglish(table, keys)
 
     companion object {
         private const val NEW_LINE = '\n'.code.toByte()

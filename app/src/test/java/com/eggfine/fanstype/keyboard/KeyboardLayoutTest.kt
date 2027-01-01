@@ -8,7 +8,7 @@ import org.junit.Test
 
 class KeyboardLayoutTest {
     private val pads = listOf(KeyboardLayout.Number, KeyboardLayout.Phone, KeyboardLayout.DateTime)
-    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols, KeyboardLayout.NineKeys, StrokeKeys, ZhuyinKeys) + pads
+    private val layouts = listOf(KeyboardLayout.Letters, KeyboardLayout.Symbols, KeyboardLayout.NineKeys, KeyboardLayout.FourteenKeys, StrokeKeys, ZhuyinKeys) + pads
 
     @Test
     fun rowsFitTheWidthWithoutOverlap() {
@@ -86,6 +86,18 @@ class KeyboardLayoutTest {
             assertTrue(keys.map { it.label }.containsAll(('0'..'9').map { it.toString() }))
             assertTrue(keys.map { it.action }.containsAll(listOf(KeyAction.BACKSPACE, KeyAction.ENTER, KeyAction.SYMBOLS, KeyAction.SWITCH_IME)))
         }
+    }
+
+    @Test
+    fun theFourteenKeysAreWhereTheLettersAre() {
+        val rows = KeyboardLayout.FourteenKeys.rows
+        val keys = rows.flatten().filter { it.action == KeyAction.NINE }
+        assertEquals(listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", ""), rows.map { row -> row.filter { it.action == KeyAction.NINE }.joinToString("") { it.label } })
+        assertEquals(Spelling.FOURTEEN, keys.map { it.label })
+        assertEquals(listOf("1", "2", "q", "w", "Q", "W"), keys.first().held)
+        assertEquals(listOf("）", "l", "L"), keys.first { it.label == "L" }.held)
+        assertTrue("nothing twice", keys.all { it.held.distinct() == it.held })
+        assertTrue("a full row", rows.all { row -> kotlin.math.abs(row.sumOf { it.weight.toDouble() } - 10) < 0.01 })
     }
 
     @Test

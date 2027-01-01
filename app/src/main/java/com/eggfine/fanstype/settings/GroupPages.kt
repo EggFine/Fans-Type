@@ -80,6 +80,7 @@ internal fun TypingPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Pa
             Spelling.entries.map { stringResource(it.title) }, preferences.spelling.ordinal, stringResource(R.string.spelling),
             onSelectedIndexChange = { preferences.spelling = Spelling.entries[it] },
         )
+        if (preferences.spelling == Spelling.CUSTOM) SchemeRow(preferences) { onOpen(Page.SCHEME) }
         val count = preferences.fuzzy.size
         ArrowPreference(
             stringResource(R.string.fuzzy), enabled = preferences.spelling.hasPinyin,
@@ -107,8 +108,8 @@ internal fun TypingPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Pa
     }
     Group(stringResource(R.string.tips)) {
         Tip(R.string.slide_hint)
-        // Nine keys have no letters of their own to type these
-        if (preferences.spelling != Spelling.NINE_KEYS && preferences.spelling.signBoard == null && preferences.spelling.hasPinyin) Tip(R.string.dates_hint)
+        // Nine or fourteen keys have no letters of their own to type these
+        if (preferences.spelling.letterKeys.isEmpty() && preferences.spelling.signBoard == null && preferences.spelling.hasPinyin) Tip(R.string.dates_hint)
         if (preferences.spelling == Spelling.FULL) Tip(R.string.parts_hint)
         if (preferences.spelling == Spelling.STROKE) Tip(R.string.stroke_hint)
         if (preferences.spelling == Spelling.WUBI) Tip(R.string.wubi_hint)
@@ -122,10 +123,11 @@ private fun Tip(@StringRes text: Int) = Row(Modifier.padding(horizontal = 16.dp,
     Text(stringResource(text), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
 }
 
-private val Spelling.title
+internal val Spelling.title
     @StringRes get() = when (this) {
         Spelling.FULL -> R.string.spelling_full
         Spelling.NINE_KEYS -> R.string.spelling_nine
+        Spelling.FOURTEEN_KEYS -> R.string.spelling_fourteen
         Spelling.FLYPY -> R.string.spelling_flypy
         Spelling.ZIRANMA -> R.string.spelling_ziranma
         Spelling.MSPY -> R.string.spelling_mspy
@@ -133,6 +135,7 @@ private val Spelling.title
         Spelling.ABC -> R.string.spelling_abc
         Spelling.ZIGUANG -> R.string.spelling_ziguang
         Spelling.JIAJIA -> R.string.spelling_jiajia
+        Spelling.CUSTOM -> R.string.spelling_custom
         Spelling.STROKE -> R.string.stroke
         Spelling.WUBI -> R.string.spelling_wubi
         Spelling.ZHUYIN -> R.string.zhuyin

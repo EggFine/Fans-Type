@@ -12,10 +12,10 @@ enum class KeyAction {
     /** Everything that has no button of its own above the keys. */
     MORE,
 
-    /** Three or four letters, of which the engine finds the right one. The label is one of [Spelling.NINE]. */
+    /** Several letters, of which the engine finds the right one. The label is one of [Spelling.letterKeys]. */
     NINE,
 
-    /** Types its label, but while a word is composed on nine keys it offers one of the syllables that the keys may spell. */
+    /** Types its label, but while a word is composed on nine or fourteen keys it offers one of the syllables that the keys may spell. */
     READING,
 
     /** Types its label, but while a word is composed it ends the syllable. */
@@ -176,6 +176,27 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
             ),
         )
 
+        /** The signs of both letters in the corner, and then the letters themselves. */
+        private val fourteen = Spelling.FOURTEEN.map { letters ->
+            val single = letters.lowercase().map { it.toString() }
+            val signs = single.mapNotNull { HELD.getValue(it).last().firstOrNull() }
+            held(letters, KeyAction.NINE, 1.7f, *(signs + single + letters.map { it.toString() }).toTypedArray())
+        }
+
+        /** Full Pinyin on fourteen keys: the letters are where everyone knows them, but the keys are wider. */
+        val FourteenKeys = KeyboardLayout(
+            firstId = 900,
+            listOf(
+                listOf(held(",", KeyAction.READING, 1.5f, "、", "；", "：", ",")) + fourteen.subList(0, 5),
+                listOf(held(".", KeyAction.READING, 1.5f, "……", "·", ".")) + fourteen.subList(5, 10),
+                listOf(held("?", KeyAction.READING, 1.5f, "！", "?", "!")) + fourteen.subList(10, 14) + Key(KeyAction.BACKSPACE, "⌫", 1.7f),
+                listOf(
+                    Key(KeyAction.SYMBOLS, "?123", 1.5f), Key(KeyAction.SWITCH_IME, "🌐", 1.2f), Key(KeyAction.SWITCH_LANGUAGE, "中", 1.2f),
+                    Key(KeyAction.SPACE, "", 2.9f), held("@", KeyAction.SEPARATOR, 1.5f, "'", "#", "/", "_"), Key(KeyAction.ENTER, "⏎", 1.7f),
+                ),
+            ),
+        )
+
         /**
          * Large digits for fields that take nothing else.
          * @param signs the keys below Backspace and the one beside 0
@@ -211,6 +232,7 @@ class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
 enum class Board(val usual: KeyboardLayout) {
     LETTERS(KeyboardLayout.Letters),
     NINE_KEYS(KeyboardLayout.NineKeys),
+    FOURTEEN_KEYS(KeyboardLayout.FourteenKeys),
     STROKE(StrokeKeys),
     ZHUYIN(ZhuyinKeys),
     SYMBOLS(KeyboardLayout.Symbols),
@@ -219,6 +241,13 @@ enum class Board(val usual: KeyboardLayout) {
     DATE_TIME(KeyboardLayout.DateTime);
 
     val isPad get() = this == NUMBER || this == PHONE || this == DATE_TIME
+
+    /** What the keys for several letters can have on this page. */
+    val letterKeys get() = when (this) {
+        NINE_KEYS -> Spelling.NINE
+        FOURTEEN_KEYS -> Spelling.FOURTEEN
+        else -> emptyList()
+    }
 
     /** Whether the page is there both for Chinese and for English, with other signs for each. */
     val hasBothLanguages get() = this == LETTERS || this == SYMBOLS

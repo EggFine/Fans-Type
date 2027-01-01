@@ -415,6 +415,22 @@ expect "中国你好"
 clear_field
 echo "ok after ${SECONDS}s: double Pinyin"
 
+# A scheme of one's own, which begins as the one before. The engine makes the index for it on the phone.
+choose_own() {
+  on_screen 'text="My double Pinyin"' && return
+  on_screen 'text="Double: Sogou"' || tap_on 'text="Chinese typing"'
+  find_field 'text="Double: Sogou"' && { adb shell input swipe "$x1" "$y1" "$x1" $((y1 - 500)) 300; sleep 1; } # further down in the list
+  find_field 'text="Double: my own"' && tap_on 'text="Double: my own"'
+  return 1
+}
+adb shell input keyevent 4; sleep 1
+open_page "Typing"
+wait_for "the scheme of one's own" choose_own
+wait_for "the keyboard for it" back_to_field
+wait_for "vsgo to become 中国 in it" spells vsgo 中国
+clear_field
+echo "ok after ${SECONDS}s: own double Pinyin"
+
 # Nine keys, first as they are and then with the syllables picked at the left
 nine() { local key; for key in "$@"; do press NINE "$key"; done; }
 nine_works() { nine MNO GHI GHI ABC MNO; sleep 1; press SPACE; sleep 1; field_is "你好" || { clear_field; return 1; }; }
@@ -440,6 +456,18 @@ expect "你好你好ni7.ok"
 nine GHI DEF JKL JKL MNO; sleep 1; shot nine-english; press CANDIDATE 1 # behind the Chinese for the first keys
 expect "你好你好ni7.okhello"
 echo "ok after ${SECONDS}s: nine keys"
+clear_field
+
+# Fourteen keys, which are otherwise like nine
+fourteen_works() { nine BN UI GH AS OP; sleep 1; press SPACE; sleep 1; field_is "你好" || { clear_field; return 1; }; }
+adb shell input keyevent 4; sleep 1
+open_page "Typing"
+wait_for "fourteen keys" choose_spelling "Fourteen keys"
+wait_for "the keyboard with fourteen keys" back_to_field
+wait_for "BN UI GH AS OP to become 你好" fourteen_works
+nine BN UI GH AS OP; sleep 1; shot fourteen; press ENTER
+expect "你好nihao"
+echo "ok after ${SECONDS}s: fourteen keys"
 clear_field
 
 # Strokes have keys of their own

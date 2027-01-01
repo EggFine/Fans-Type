@@ -32,6 +32,7 @@
     <string name="spelling">Chinese typing</string>
     <string name="spelling_full">Full Pinyin</string>
     <string name="spelling_nine">Nine keys</string>
+    <string name="spelling_fourteen">Fourteen keys</string>
     <string name="spelling_flypy">Double: Xiaohe</string>
     <string name="spelling_ziranma">Double: Ziranma</string>
     <string name="spelling_mspy">Double: Microsoft</string>
@@ -39,6 +40,33 @@
     <string name="spelling_abc">Double: Zhineng ABC</string>
     <string name="spelling_ziguang">Double: Ziguang</string>
     <string name="spelling_jiajia">Double: Jiajia</string>
+    <string name="spelling_custom">Double: my own</string>
+    <string name="scheme">My double Pinyin</string>
+    <string name="scheme_summary">Choose the key for each sound</string>
+    <string name="scheme_hint">Tap a sound, then its key on the keyboard. Sounds of one letter are on their own keys.</string>
+    <string name="scheme_base">Start from</string>
+    <string name="scheme_own">Changed by me</string>
+    <string name="scheme_replace">All sounds go to the keys of this scheme. What you have changed is lost.</string>
+    <string name="scheme_initials">Initials</string>
+    <string name="scheme_finals">Finals</string>
+    <string name="scheme_zero">Syllables with a, o or e in front</string>
+    <string name="scheme_zero_summary">Such as 安, 爱 and 欧, which have no initial</string>
+    <string name="scheme_first_letter">First letter</string>
+    <string name="scheme_zero_key">%s first</string>
+    <string name="scheme_conflict">Typed like another sound</string>
+    <plurals name="scheme_conflicts">
+        <item quantity="one">%d pair of keys has two meanings</item>
+        <item quantity="other">%d pairs of keys have two meanings</item>
+    </plurals>
+    <plurals name="scheme_conflicts_short">
+        <item quantity="one">%d conflict</item>
+        <item quantity="other">%d conflicts</item>
+    </plurals>
+    <plurals name="scheme_more_conflicts">
+        <item quantity="one">And %d more</item>
+        <item quantity="other">And %d more</item>
+    </plurals>
+    <string name="scheme_conflicts_hint">You can still type with it, but get the characters of both. Move one of the sounds in red to another key.</string>
     <string name="stroke">Strokes</string>
     <string name="spelling_wubi">Wubi 86</string>
     <string name="zhuyin">Zhuyin</string>
@@ -224,6 +252,7 @@
     <string name="phone">Phone</string>
     <string name="date">Date</string>
     <string name="nine_keys">Nine keys</string>
+    <string name="fourteen_keys">14 keys</string>
     <string name="key_clear">Clear</string>
     <string name="key_separator">Split</string>
     <string name="action_nine">Several letters</string>
@@ -232,6 +261,7 @@
     <string name="action_clear">Drop the word being typed</string>
     <string name="key_letters">Letters on the key</string>
     <string name="nine_hint">This page is for Chinese, when nine keys are chosen for typing Pinyin. English has the page with all letters.</string>
+    <string name="fourteen_hint">This page is for Chinese, when fourteen keys are chosen for typing Pinyin. English has the page with all letters.</string>
     <string name="signs_hint">This page is for Chinese, when this way of typing is chosen. English has the page with all letters.</string>
     <string name="pad_hint">Fields that take only numbers, a phone number or a date bring up this page by themselves.</string>
     <string name="held">When held</string>
@@ -304,6 +334,7 @@
     <string name="space_english" translatable="false">English</string>
     <string name="space_pinyin">Pinyin</string>
     <string name="space_nine">Nine keys</string>
+    <string name="space_fourteen">Fourteen keys</string>
     <string name="space_double">Double Pinyin</string>
     <string name="space_wubi">Wubi</string>
     <string name="stroke_across">Horizontal stroke</string>

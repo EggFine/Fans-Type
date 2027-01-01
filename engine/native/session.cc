@@ -1,6 +1,7 @@
 #include "session.h"
 
 #include "dates.h"
+#include "double_pinyin.h"
 #include "pins.h"
 #include "strokes.h"
 #include "words.h"
@@ -56,20 +57,36 @@ constexpr const char* kFuzzy[][2] = {
     {"fuzz/in$/ing/", "fuzz/ing$/in/"},
 };
 
+// What spells a syllable in full Pinyin, by the keys for it in the user's own scheme
+rime::Script InPairs(const rime::Script& script, const DoublePinyin& own) {
+  rime::Script pairs, others;
+  for (const auto& [pinyin, syllables] : script) {
+    if (std::isupper(static_cast<unsigned char>(pinyin[0]))) continue;  // the T of T恤
+    const auto [keys, more] = own.KeysFor(pinyin);
+    if (!keys.empty()) pairs.Merge(keys, rime::SpellingProperties(), syllables);
+    for (const auto& other : more) others.Merge(other, rime::SpellingProperties(), syllables);
+  }
+  for (const auto& [keys, syllables] : others) {
+    if (!pairs.count(keys)) pairs.Merge(keys, rime::SpellingProperties(), syllables);
+  }
+  return pairs;
+}
+
 // The rules are compiled into the prism, a small index from spellings to the syllables of the dictionary. librime
 // prefers one in the user directory over the one that comes with the dictionary. Written anew at every start, so that it
 // always belongs to the dictionary it is used with: that takes 25 to 50 ms on a computer.
-// Throws when a file cannot be read or written.
-void BuildPrism(const std::filesystem::path& shared_build, const std::filesystem::path& user_build,
-                const std::string& schema_id, unsigned fuzzy) {
+// Returns whether there is one now, and throws when a file cannot be read or written.
+// own is for the schema that OpenOwn has written: a scheme of the user's own in the place of rules.
+bool BuildPrism(const std::filesystem::path& shared_build, const std::filesystem::path& user_build,
+                const std::string& schema_id, unsigned fuzzy, const DoublePinyin* own = nullptr) {
   // The file is written through a memory mapping, where running out of space is a signal that ends the process
-  if (std::filesystem::space(user_build).available < kPrismSpace) return;
+  if (std::filesystem::space(user_build).available < kPrismSpace) return false;
   rime::Config schema;
-  if (!schema.LoadFromFile(rime::path(shared_build / (schema_id + ".schema.yaml")))) return;
+  if (!schema.LoadFromFile(rime::path((own ? user_build : shared_build) / (schema_id + ".schema.yaml")))) return false;
   std::string name = "rime_ice";
   schema.GetString("translator/prism", &name);
-  auto rules = schema.GetList("speller/algebra");
-  if (!rules) return;
+  auto rules = own ? rime::New<rime::ConfigList>() : schema.GetList("speller/algebra");
+  if (!rules) return false;
   size_t position = 0;  // before the abbreviations, so that these also cover the added spellings
   for (size_t column = 0; column < 2; column++) {
     for (size_t i = 0; i < std::size(kFuzzy); i++) {
@@ -79,16 +96,46 @@ void BuildPrism(const std::filesystem::path& shared_build, const std::filesystem
   rime::Projection projection;
   rime::Table table(rime::path(shared_build / "rime_ice.table.bin"));
   rime::Syllabary syllables;
-  if (!projection.Load(rules) || !table.Load() || !table.GetSyllabary(&syllables)) return;
+  if (!projection.Load(rules) || !table.Load() || !table.GetSyllabary(&syllables)) return false;
   rime::Script script;
   for (const auto& syllable : syllables) script.AddSyllable(syllable);
+  bool is_spelled = projection.Apply(&script);
+  if (own) {
+    script = InPairs(script, *own);
+    is_spelled = !script.empty();
+  }
   const auto file = user_build / (name + ".prism.bin");
   rime::Prism prism{rime::path(file)};
-  if (projection.Apply(&script) && prism.Build(syllables, &script, table.dict_file_checksum()) && prism.Save()) return;
+  if (is_spelled && prism.Build(syllables, &script, table.dict_file_checksum()) && prism.Save()) return true;
   throw std::runtime_error("cannot write the prism");
 }
 
-constexpr const char* kNineKeys = "fanstype_nine";
+// Where there are several letters on a key: the name of the key for each letter from a to z, as the rules in the schema have it
+std::string KeyNames(const std::string& schema) {
+  if (schema == "fanstype_nine") return "AAADDDGGGJJJMMMPPPPTTTWWWW";
+  if (schema == "fanstype_fourteen") return "ABCDEDGGUJJLMBOOQEATUCQZTZ";
+  return "";
+}
+
+// A schema and a prism for the user's own scheme, both written anew at every start. Returns whether that has worked.
+constexpr const char* kOwn = "fanstype_custom";
+bool OpenOwn(const std::filesystem::path& shared_build, const std::filesystem::path& user_build, const std::string& scheme, unsigned fuzzy) {
+  const DoublePinyin own(scheme);
+  rime::Config schema;
+  // Everything else is as in the schemes that come with the app, of which only some type a semicolon
+  const auto like = shared_build / (own.HasSemicolon() ? "fanstype_mspy.schema.yaml" : "fanstype_flypy.schema.yaml");
+  if (!schema.LoadFromFile(rime::path(like))) return false;
+  schema.SetString("schema/schema_id", kOwn);
+  schema.SetString("translator/prism", kOwn);
+  // The Pinyin of a candidate as its comment, as on nine keys: the rules to show what is typed are for the other scheme
+  schema.SetInt("translator/spelling_hints", 100);
+  schema.SetBool("translator/always_show_comments", true);
+  schema.SetItem("translator/comment_format", rime::New<rime::ConfigList>());
+  schema.SetItem("translator/preedit_format", rime::New<rime::ConfigList>());
+  return schema.SaveToFile(rime::path(user_build / (std::string(kOwn) + ".schema.yaml"))) &&
+         BuildPrism(shared_build, user_build, kOwn, fuzzy, &own);
+}
+
 constexpr int kBackSpace = 0xff08;
 constexpr int kLikely = 30;  // candidates, to look at their Pinyin
 constexpr size_t kMostReadings = 24;
@@ -274,18 +321,26 @@ void MergeAll(const std::filesystem::path& directory) {
 }
 }  // namespace
 
-Session* Session::Open(const char* shared_dir, const char* user_dir, const char* schema, unsigned fuzzy) {
-  // Holds nothing but a prism, which may be that of another schema or an older dictionary
+Session* Session::Open(const char* shared_dir, const char* user_dir, const char* schema, unsigned fuzzy, const char* scheme) {
+  // Holds nothing but a prism and its schema, which may be those of another way of typing or an older dictionary
+  const auto shared_build = std::filesystem::path(shared_dir) / "build";
   const auto user_build = std::filesystem::path(user_dir) / "build";
   std::error_code ignored;
   std::filesystem::remove_all(user_build, ignored);
   std::filesystem::create_directories(user_build, ignored);
+  const bool is_own = std::string(schema) == kOwn;
+  bool is_built = false;
   try {
-    if (fuzzy) BuildPrism(std::filesystem::path(shared_dir) / "build", user_build, schema, fuzzy);
+    if (is_own) {
+      is_built = OpenOwn(shared_build, user_build, scheme, fuzzy);
+    } else if (fuzzy) {
+      is_built = BuildPrism(shared_build, user_build, schema, fuzzy);
+    }
   } catch (const std::exception&) {
     // Without the prism, for example when the storage is full, everything but the fuzzy sounds still works
-    std::filesystem::remove_all(user_build, ignored);
   }
+  if (!is_built && (is_own || fuzzy)) std::filesystem::remove_all(user_build, ignored);
+  if (is_own && !is_built) schema = "fanstype";  // better full Pinyin than nothing
 
   RimeApi* api = rime_get_api();
   RIME_STRUCT(RimeTraits, traits);
@@ -313,8 +368,11 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
     words->Load();  // for the schemas that do not use them, or they could not be exported
     session->words_ = std::dynamic_pointer_cast<rime::LevelDb>(DatabaseOf(*words));
   }
-  if (std::string(schema) == kNineKeys) {
-    const auto syllables = SyllablesOf(std::filesystem::path(shared_dir) / "build");
+  const auto names = KeyNames(schema);
+  session->is_own_ = is_own && is_built;
+  SetSpelling(names, session->is_own_);
+  if (!names.empty()) {
+    const auto syllables = SyllablesOf(shared_build);
     session->syllables_ = ByKeys(syllables);
     session->initials_ = ByKeys(InitialsOf(syllables));
   }
@@ -598,7 +656,7 @@ std::string Session::Words() {
 }
 
 std::string Session::Output(int count) {
-  if (!syllables_.empty()) ShowPinyin();
+  if (!syllables_.empty() || is_own_) ShowPinyin();
   std::string out;
   Append(&out, (committed_ + TakeCommit()).c_str());
   committed_.clear();

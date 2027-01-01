@@ -114,6 +114,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         engineMessage = R.string.engine_starting
         showMode()
         val start = ++engineStarts
+        val letterKeys = preferences.spelling.letterKeys
+        if (controller.english?.keys != letterKeys) controller.english = null
         engineStarter.execute {
             val engine = runCatching { RimeEngine.open(applicationContext, preferences.traditional) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
@@ -129,9 +131,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 showMode()
             }
             // Chinese does not wait for these
-            if (preferences.spelling == Spelling.NINE_KEYS && controller.english == null) {
-                val words = english?.onNineKeys()
-                mainExecutor.execute { controller.english = words }
+            if (letterKeys.isNotEmpty() && controller.english == null) {
+                val words = english?.onKeys(letterKeys)
+                mainExecutor.execute { if (start == engineStarts) controller.english = words }
             }
         }
     }
@@ -237,9 +239,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     private fun showMode() {
         val message = engineMessage
+        inputView?.keyboard?.scheme = preferences.scheme
         inputView?.keyboard?.spelling = preferences.spelling
         // Also before the engine is there, or the keys would change under the first finger. Without it at all, letters are needed.
-        inputView?.keyboard?.nineKeys = preferences.spelling == Spelling.NINE_KEYS && controller.usesEngine && message != R.string.engine_failed
+        inputView?.keyboard?.nineKeys = preferences.spelling.letterKeys.isNotEmpty() && controller.usesEngine && message != R.string.engine_failed
         inputView?.keyboard?.signs = preferences.spelling.signBoard?.takeIf { controller.usesEngine && message != R.string.engine_failed }
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         inputView?.showMessage(if (controller.usesEngine && message != null) getString(message) else "")

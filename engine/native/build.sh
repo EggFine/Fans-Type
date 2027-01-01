@@ -48,6 +48,10 @@ LC_ALL=C awk -F '\t' 'FNR == NR { usual[$1]; next } !is_list || $1 < "\360" || $
 LC_ALL=C awk -F '\t' 'FNR == NR { usual[$1]; next } !is_list || $2 !~ /^z/ && ($1 !~ /[\360-\367]/ || $1 in usual) { print } $0 == "..." { is_list = 1 }' \
   src/rime-ice/cn_dicts/8105.dict.yaml src/rime-wubi/wubi86.dict.yaml > "$data/wubi86.dict.yaml"
 cp data/*.yaml "$data/"
+# Fourteen keys: as nine, with the letters in other places. session.cc has the same names for the keys.
+for name in nine nine_short; do
+  sed 's/fanstype_nine/fanstype_fourteen/g; s#- xlit/.*#- xlit/FHIKNPRSVWXY/DGUJBOEACQZT/#' "data/fanstype_$name.schema.yaml" > "$data/fanstype_${name/nine/fourteen}.schema.yaml"
+done
 # Double Pinyin: the schema for full Pinyin with the spelling rules of each scheme
 for scheme in abc flypy jiajia mspy sogou ziguang ziranma; do
   file=double_pinyin_$scheme.schema
