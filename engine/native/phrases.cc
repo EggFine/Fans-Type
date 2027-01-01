@@ -1,6 +1,7 @@
 #include "phrases.h"
 
 #include "put_in.h"
+#include "words.h"
 
 #include <rime/candidate.h>
 #include <rime/component.h>
@@ -20,6 +21,7 @@
 
 namespace {
 // The translator puts the phrases in front. But nine keys have a few combinations only: hd is typed as 个 is, and dh as 地.
+// The Pinyin of the character has to have just these keys. G alone, for the shortcut h, is not how 个 is typed.
 class PhraseFilter : public rime::Filter {
  public:
   explicit PhraseFilter(const rime::Ticket& ticket) : Filter(ticket) {
@@ -28,23 +30,21 @@ class PhraseFilter : public rime::Filter {
 
   bool AppliesToSegment(rime::Segment* segment) override {
     if (!behind_character_ || !segment->HasTag("abc")) return false;
-    const auto keys = engine_->context()->input().substr(segment->start, segment->end - segment->start);
-    return std::any_of(keys.begin(), keys.end(), [](unsigned char c) { return std::isupper(c); });  // not for the letters of a connected keyboard
+    keys_ = engine_->context()->input().substr(segment->start, segment->end - segment->start);
+    return keys_.size() > 1 && std::any_of(keys_.begin(), keys_.end(), [](unsigned char c) { return std::isupper(c); });  // not for letters
   }
 
   rime::an<rime::Translation> Apply(rime::an<rime::Translation> words, rime::CandidateList*) override {
     std::deque<rime::an<rime::Candidate>> phrases;
     for (; !words->exhausted() && words->Peek()->type() == "user_table"; words->Next()) phrases.push_back(words->Peek());
-    bool is_character = false;
-    if (!phrases.empty() && !words->exhausted() && words->Peek()->end() == phrases.front()->end()) {
-      const std::string text = words->Peek()->text();
-      is_character = std::count_if(text.begin(), text.end(), [](unsigned char c) { return c < 0x80 || c >= 0xc0; }) == 1;
-    }
+    // The comment is the Pinyin. One syllable means one character.
+    const bool is_character = !phrases.empty() && !words->exhausted() && KeysFor(words->Peek()->comment()) == keys_;
     return rime::New<WithOthers>(words, std::move(phrases), is_character ? 1 : 0);
   }
 
  private:
   bool behind_character_ = false;
+  std::string keys_;
 };
 }  // namespace
 
