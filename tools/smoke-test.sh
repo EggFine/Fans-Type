@@ -10,10 +10,15 @@ mkdir -p "$out"
 fail() { echo "FAIL: $*" >&2; adb exec-out screencap -p > "$out/failure.png" || true; adb logcat -d -t 400 > "$out/logcat.txt" || true; exit 1; }
 trap 'fail "line $LINENO: $BASH_COMMAND"' ERR
 
-# wait_for <description> <command...>: retries for up to 45 seconds
+# wait_for <description> <command...>: retries for up to 45 seconds. Not everything that is waited for looks at the screen,
+# where a dialog of the system may have come up: after a while, dump does, and closes it.
 wait_for() {
   local what=$1 end=$((SECONDS + 45)); shift
-  while [ $SECONDS -lt $end ]; do if "$@"; then return; fi; sleep 0.5; done
+  while [ $SECONDS -lt $end ]; do
+    if "$@"; then return; fi
+    sleep 0.5
+    [ $SECONDS -lt $((end - 30)) ] || dump > /dev/null || true
+  done
   fail "timed out waiting for $what"
 }
 
