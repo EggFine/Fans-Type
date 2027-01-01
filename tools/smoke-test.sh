@@ -19,7 +19,7 @@ wait_for() {
     sleep 0.5
     [ $SECONDS -lt $((end - 30)) ] || dump > /dev/null || true
   done
-  fail "timed out waiting for $what"
+  fail "timed out waiting for $what (the field last read '${last_read:-}')"
 }
 
 # Prints what is on screen. A slow emulator may cover it with "System UI isn't responding": choose Wait and fail.
@@ -42,7 +42,7 @@ dump() {
 node() { dump | grep -o "<node[^>]*${1:-resource-id=\"try_it\"}[^>]*>" | head -1; }
 # Emoji are written as &#128512; there
 field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/' | perl -CIO -pe 's/&#(\d+);/chr $1/ge'; }
-field_is() { [ "$(field_text)" = "$1" ]; }
+field_is() { last_read=$(field_text) || true; [ "$last_read" = "$1" ]; }
 # Reading the screen fails now and then on a busy device, so the position is kept from the attempt that worked
 find_field() {
   read -r x1 y1 x2 y2 < <(node "$@" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
@@ -80,8 +80,8 @@ press_once() {
   adb shell "dumpsys window displays | grep 'mCurrentFocus=.* ${ime%%/*}/' > /dev/null || exit 1; input keyevent $2; exit 0"
 }
 # How often our own app has not responded so far
-hangs() { adb logcat -d -s ActivityManager:E | grep -c "ANR in ${ime%%/*}" || true; }
-expect() { wait_for "the field to read '$1' (reads '$(field_text || true)')" field_is "$1"; echo "ok after ${SECONDS}s: $1"; }
+hangs() { adb logcat -d -b events -s am_anr | grep -c ",${ime%%/*}," || true; }
+expect() { wait_for "the field to read '$1'" field_is "$1"; echo "ok after ${SECONDS}s: $1"; }
 
 adb install -r "$apk" > /dev/null
 adb shell setprop log.tag.FansType DEBUG
@@ -214,7 +214,7 @@ if [[ $(adb shell am get-config) = *qwerty* ]]; then
   wait_for "the candidates in the bar" bar_has_candidates
   wait_for "the page to take the digit 1" press_once "ni hao" 8
   expect "你好"
-  echo "probe: pressed, launcher pid $(adb shell pidof com.android.launcher3), focus $(focus)"; adb logcat -d -s ActivityManager:E | grep 'ANR in' || true
+  echo "probe: pressed, launcher pid $(adb shell pidof com.android.launcher3), focus $(focus)"; adb logcat -d -b events -s am_anr
   [ "$(hangs)" -le "$hung" ] || fail "the keyboard did not respond for a while"
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
   wait_for "the keys on the screen" open_keyboard
