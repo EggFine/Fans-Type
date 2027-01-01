@@ -64,6 +64,14 @@ class InputView(
             applyInsets()
         }
 
+    /** Whether the keyboard is apart from the edges of the screen, on the card of a [KeyboardFrame]. Nothing is in its way there. */
+    var floats = false
+        set(value) {
+            if (value == field) return
+            field = value
+            applyInsets()
+        }
+
     /** Whether Chinese comes in traditional characters. */
     var traditional = false
         set(value) {
@@ -72,7 +80,7 @@ class InputView(
             tools.traditional = value
         }
 
-    private val bar = CandidateBar(context, look, onSelect, ::askAbout, onMore, feedback)
+    internal val bar = CandidateBar(context, look, onSelect, ::askAbout, onMore, feedback)
     private val panel = CandidatePanel(context, look, onSelect, ::askAbout, onMore, onBackspace, onCollapse = ::showKeys, feedback)
     private val panels = lazy { Panels(context, look, preferences, onPanel, onBackspace, onCollapse = ::showKeys, feedback) }
 
@@ -102,6 +110,7 @@ class InputView(
     private val footer = FooterBar(context, look, onSlide, onTool, feedback)
     private var systemInsets = Insets.NONE
     private var hasGestureLine = false
+    private val cardPadding = resources.getDimensionPixelSize(R.dimen.float_padding) // its corners are round
     private var wasLaidOut = false
     private val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     private val stripWidth = if (isUpright) (resources.displayMetrics.widthPixels * STRIP_SHARE).toInt() else 0
@@ -152,7 +161,7 @@ class InputView(
     fun showMessage(message: String) {
         if (message.isNotEmpty()) suggestions = emptyList()
         bar.message = message
-        showBar()
+        if (candidates.isEmpty()) showBar() // or they would begin again with the first one
     }
 
     fun showCandidates(candidates: List<String>) {
@@ -282,7 +291,7 @@ class InputView(
         } else {
             systemInsets = Insets.max(insets, before) // a window without a height has nothing in the way
         }
-        if (wasLaidOut && isUpright && isShown && context is InputMethodService) {
+        if (wasLaidOut && isUpright && isShown && (context as? InputMethodService)?.isInputViewShown == true) {
             val space = insets.bottom to hasGestureLine
             if (space != preferences.spaceBelow) preferences.spaceBelow = space
         }
@@ -300,10 +309,11 @@ class InputView(
 
     @SuppressLint("RtlHardcoded") // the left hand is on the left in every language
     private fun applyInsets() {
-        val side = if (isUpright) oneHanded else OneHanded.OFF
+        val side = if (isUpright && !floats) oneHanded else OneHanded.OFF
+        val systemInsets = if (floats) Insets.of(cardPadding, 0, cardPadding, 0) else systemInsets
         val left = systemInsets.left + if (side == OneHanded.RIGHT) stripWidth else 0
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
-        val showsFooter = hasGestureLine && isUpright && look.design.footer.isOn
+        val showsFooter = hasGestureLine && isUpright && !floats && look.design.footer.isOn
         bottomInset = if (showsFooter) FooterBar.heightFor(context, systemInsets.bottom) else systemInsets.bottom
         footer.visibility = if (showsFooter) VISIBLE else GONE
         footer.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, bottomInset, Gravity.BOTTOM)

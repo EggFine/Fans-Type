@@ -98,7 +98,7 @@ internal class KeyAccessibility(private val view: KeyboardView) : AccessibilityN
         if (!manager.isTouchExplorationEnabled) return false
         val under = when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
-                val key = view.keys.keyAt(event.x, event.y)
+                val key = view.keyAt(event.x, event.y)
                 if (key == null) HOST_VIEW_ID else view.firstKeyId + view.keys.indexOfFirst { it === key }
             }
             else -> HOST_VIEW_ID

@@ -371,6 +371,17 @@ int main(int, char* argv[]) {
   out = Type(*session, "MGGAM");
   Expect("nine keys", out.at(2), "你好");
   Expect("shown in Pinyin", out.at(1), "ni hao");
+  // A keyboard that is connected to the phone has the letters themselves, also together with the keys
+  session->Clear();
+  Expect("letters on nine keys", Type(*session, "nihao").at(2), "你好");
+  session->Clear();
+  Expect("letters are not their keys", Type(*session, "ok").at(1), "o k");
+  session->Clear();
+  Expect("keys and then letters", Type(*session, "MGhao").at(2), "你好");
+  session->Clear();
+  Expect("letters and then keys", Type(*session, "niGAM").at(2), "你好");
+  session->Clear();
+  out = Type(*session, "MGGAM");
   Expect("also the second time", Split(session->Output(1)).at(1), "ni hao");
   Expect("the most likely reading first", readings(), "ni mi");
   pick("mi");
@@ -484,12 +495,14 @@ int main(int, char* argv[]) {
   for (char key : std::string("3.14")) session->Process(key);
   Expect("digits are digits", Split(session->Output(1)).at(0), ".");
   session->Clear();
-  std::ofstream(file) << "# no comment\n" << mail << "\tWW\t1\n";
+  std::ofstream(file) << "# no comment\n" << mail << "\tWW\t1\n" << mail << "\tyx\t1\n";
   session.reset();
   session.reset(Session::Open(argv[1], argv[2], "fanstype_nine", 1));
   out = Type(*session, "WW");
   Expect("a phrase on nine keys", out.at(2), mail);
   Expect("shows letters and no keys", out.at(1).find('W') == std::string::npos ? "letters" : out.at(1), "letters");
+  session->Clear();
+  Expect("the same by its letters", Type(*session, "yx").at(2), mail);
   session->Clear();
   Expect("fuzzy sounds on nine keys", offers("WMMGGTM", "中国"), "offered");
   session.reset();

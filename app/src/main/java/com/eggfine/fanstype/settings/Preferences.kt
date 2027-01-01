@@ -19,6 +19,9 @@ import org.json.JSONObject
 /** Where the keys go when one hand has to reach them all. */
 enum class OneHanded { OFF, LEFT, RIGHT }
 
+/** Where the keyboard is: at the bottom of the screen, on a card that floats over the app, or in two halves at the edges. */
+enum class Form { DOCKED, FLOATING, SPLIT }
+
 /** What a changed setting is about. */
 enum class Setting { ENGINE, DESIGN, OTHER }
 
@@ -26,6 +29,7 @@ enum class Setting { ENGINE, DESIGN, OTHER }
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val clipStore = context.getSharedPreferences("clips", Context.MODE_PRIVATE)
+    private val typedStore = context.getSharedPreferences("typed", Context.MODE_PRIVATE)
     private val windowStore = context.getSharedPreferences("window", Context.MODE_PRIVATE)
 
     var vibrate: Boolean
@@ -49,6 +53,11 @@ class Preferences(context: Context) {
         get() = store.getBoolean("suggest", true)
         set(on) = store.edit().putBoolean("suggest", on).apply()
 
+    /** Whether a finger that slides over the letters of an English word writes it. */
+    var glides: Boolean
+        get() = store.getBoolean("glide", false)
+        set(on) = store.edit().putBoolean("glide", on).apply()
+
     /** Whether a space goes between Chinese and the letters or digits next to it. */
     var spacesOut: Boolean
         get() = store.getBoolean("space_out", false)
@@ -66,7 +75,12 @@ class Preferences(context: Context) {
 
     var oneHanded: OneHanded
         get() = store.getString("one_handed", null).let { name -> OneHanded.entries.find { it.name == name } } ?: OneHanded.OFF
-        set(side) = store.edit().putString("one_handed", side.name).apply()
+        set(side) = store.edit().putString("one_handed", side.name).apply { if (side != OneHanded.OFF) remove("form") }.apply()
+
+    /** Never anything else than docked for one hand: choosing the one ends the other. */
+    var form: Form
+        get() = store.getString("form", null).let { name -> Form.entries.find { it.name == name } } ?: Form.DOCKED
+        set(form) = store.edit().putString("form", form.name).remove("one_handed").apply()
 
     /** The latest first. */
     var recentEmoji: List<String>
@@ -96,6 +110,23 @@ class Preferences(context: Context) {
         get() = clipsOf(clipStore.getString("clips", null))
         set(clips) = clipStore.edit().putString("clips", clips.toJson()).apply()
 
+    /** Whether to count what is typed. Off until the user asks for it. */
+    var countsTyping: Boolean
+        get() = store.getBoolean("count_typing", false)
+        set(on) = store.edit().putBoolean("count_typing", on).apply()
+
+    /** Only numbers, which never leave this phone. */
+    var typed: TypedHistory
+        get() = typedHistoryOf(typedStore.getString("days", null))
+        set(history) = typedStore.edit().putString("days", history.toText()).apply()
+
+    /** Like [observe], for [typed] alone. */
+    fun observeTyped(onChange: () -> Unit): () -> Unit {
+        val listener = OnSharedPreferenceChangeListener { _, _ -> onChange() }
+        typedStore.registerOnSharedPreferenceChangeListener(listener)
+        return { typedStore.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     /**
      * What was below the keys when they were last on screen, upright: how many pixels, and whether there was only the line
      * for gestures. Nobody has chosen this, so [observe] does not tell.
@@ -103,6 +134,14 @@ class Preferences(context: Context) {
     var spaceBelow: Pair<Int, Boolean>
         get() = windowStore.getInt("below", 0) to windowStore.getBoolean("gesture_line", false)
         set(space) = windowStore.edit().putInt("below", space.first).putBoolean("gesture_line", space.second).apply()
+
+    /** Where the user has left the floating keyboard, as parts of the room for it: from the left and from the top. Nobody is told either. */
+    fun floatsAt(isUpright: Boolean) = placeKey(isUpright).let { windowStore.getFloat("${it}_x", 0.5f) to windowStore.getFloat("${it}_y", 1f) }
+
+    fun keepFloatsAt(isUpright: Boolean, place: Pair<Float, Float>) =
+        placeKey(isUpright).let { windowStore.edit().putFloat("${it}_x", place.first).putFloat("${it}_y", place.second).apply() }
+
+    private fun placeKey(isUpright: Boolean) = if (isUpright) "float_upright" else "float_sideways"
 
     /** How the user has made the keyboard their own. */
     var design: Design
@@ -149,6 +188,9 @@ class Preferences(context: Context) {
     fun addImported(newPhrases: List<Phrase>, newPins: List<Pin> = emptyList()) =
         store.edit().putString(PHRASES, (phrases + newPhrases).distinct().toJson()).putString(PINS, (pins + newPins).distinct().toJson())
             .putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
+
+    /** To be called after a change to ImportedWords: the keyboard starts its engine anew, which then knows them. */
+    fun restartEngine() = store.edit().putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
 
     val engineChoices get() = EngineChoices(spelling, fuzzy, phrases, scheme.takeIf { spelling == Spelling.CUSTOM })
 

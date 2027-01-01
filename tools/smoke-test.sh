@@ -161,6 +161,27 @@ letters hao; press SPACE
 expect "ni好"
 clear_field
 
+# The keys of a connected keyboard type Chinese as well, which is where adb's key events go. Shift alone switches to English and back.
+adb shell input keyevent 42 37 36 29 43 # nihao
+sleep 1; shot hardware
+adb shell input keyevent 62
+expect "你好"
+adb shell input keyevent 59; adb shell input keyevent 42 37; adb shell input keyevent 59
+expect "你好ni"
+clear_field
+# Unless the system is to show the keys all the same, there is only a bar with the candidates then
+if [[ $(adb shell am get-config) = *qwerty* ]]; then
+  adb shell settings put secure show_ime_with_hard_keyboard 0; sleep 2
+  adb shell input keyevent 42 37 36 29 43
+  wait_for "the bar for a connected keyboard" key_known BAR KEYS
+  sleep 1; shot hardware-bar
+  adb shell input keyevent 8 # the digit 1
+  expect "你好"
+  adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
+  wait_for "the keys on the screen" open_keyboard
+  clear_field
+fi
+
 # What may follow a word, one after the other, and what a sum comes to
 letters jintian; press SPACE
 wait_for "what follows a word" key_known NO_SUGGESTIONS
@@ -296,6 +317,7 @@ expect "你"
 clear_field
 
 # Fuzzy sounds are turned on in the settings and work at once
+press SWITCH_LANGUAGE # or what adb types into the fields there would become Chinese
 adb shell input keyevent 4; sleep 1 # hides the keyboard
 swipe_page() { adb shell input swipe 300 "$1" 300 "$2" 300; sleep 1; }
 on_screen() { [ -n "$(node "$1")" ]; }
@@ -367,6 +389,7 @@ wait_for "the first page after the phrases" to_first_page
 # The steps to turn the keyboard on may still stand above the field, and push it off the screen.
 back_to_field() { to_first_page || return 1; swipe_page 500 1100; { reach || reach || reach; } && open_keyboard; }
 wait_for "the keyboard after the settings" back_to_field
+press SWITCH_LANGUAGE
 # The engine starts again when the switch changes; until then letters are typed as they are
 fuzzy_works() { letters zongguo; sleep 1; press SPACE; sleep 1; field_is "中国" || { clear_field; return 1; }; }
 wait_for "zongguo to become 中国" fuzzy_works
@@ -383,6 +406,7 @@ adb shell input keyevent 4; sleep 1
 open_page "Typing"
 wait_for "the switch for traditional characters" tap_on 'text="Traditional characters"'
 shot traditional-switch
+wait_for "the switch for gliding" tap_on 'text="Glide typing in English"'
 # Together with the spaces around letters and digits
 wait_for "the switch for spaces" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for traditional characters" back_to_field
@@ -390,14 +414,40 @@ letters toufa; sleep 1; shot traditional; press SPACE
 swipe_up q; letters toufa; press SPACE
 expect "頭髮 1 頭髮"
 clear_field
+# A finger that slides over the letters of an English word. In one command, or the first key would count as held.
+press SWITCH_LANGUAGE; sleep 1
+# shellcheck disable=SC2046
+adb shell input swipe $(key_at TEXT t) $(key_at TEXT o) 400
+expect "to "
+sleep 1; shot glide
+press BACKSPACE; press TEXT x # the whole word is gone at once
+expect "x"
+press SWITCH_LANGUAGE; clear_field
 adb shell input keyevent 4; sleep 1
 open_page "Typing"
 wait_for "the switch for traditional characters again" tap_on 'text="Traditional characters"'
+wait_for "the switch for gliding again" tap_on 'text="Glide typing in English"'
 wait_for "the switch for spaces again" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for simplified characters" back_to_field
 letters toufa; press SPACE; swipe_up q
 expect "头发1"
 clear_field
+
+# Statistics, turned on, with something typed, and off again
+adb shell input keyevent 4; sleep 1
+open_page "Typing statistics"
+wait_for "the switch for statistics" tap_on 'text="Count what I type"'
+wait_for "the keyboard that counts" back_to_field
+letters nihao; press SPACE
+expect "你好"
+clear_field
+adb shell input keyevent 4; sleep 1 # only now they are stored
+open_page "Typing statistics"
+wait_for "the numbers" reach 'text="In total"'
+shot statistics
+swipe_page 500 1100; swipe_page 500 1100
+wait_for "the switch for statistics again" tap_on 'text="Count what I type"'
+wait_for "the keyboard after the statistics" back_to_field
 echo "ok after ${SECONDS}s: traditional characters"
 
 # Another way of spelling, chosen in the settings. The engine starts again for it.
@@ -455,6 +505,8 @@ press SWITCH_LANGUAGE; letters ok; press SWITCH_LANGUAGE
 expect "你好你好ni7.ok"
 nine GHI DEF JKL JKL MNO; sleep 1; shot nine-english; press CANDIDATE 1 # behind the Chinese for the first keys
 expect "你好你好ni7.okhello"
+adb shell input keyevent 43 39 66 # ok and Enter on a connected keyboard, which has the letters themselves
+expect "你好你好ni7.okhellook"
 echo "ok after ${SECONDS}s: nine keys"
 clear_field
 
@@ -479,7 +531,7 @@ clear_field
 # One-handed: the keys move to one side, and the button beside them brings the full width back
 key_x() { key_at TEXT p | cut -d' ' -f1; }
 keys_at_the_left() { [ "$(key_x)" -lt "$1" ]; }
-turn_on_left() { on_screen 'text="Left"' || tap_on 'text="One-handed keyboard"'; find_field 'text="Left"' && tap_on 'text="Left"'; }
+turn_on_left() { on_screen 'text="One hand, left"' || tap_on 'text="Arrangement of the keys"'; find_field 'text="One hand, left"' && tap_on 'text="One hand, left"'; }
 full=$(key_x)
 adb shell input keyevent 4; sleep 1
 open_page "Appearance"
@@ -490,6 +542,21 @@ letters nihao; sleep 1; shot onehanded; press CANDIDATE 0
 expect "你好"
 press FULL_WIDTH
 wait_for "the keys to use the full width" eval '[ "$(key_x)" = "$full" ]'
+clear_field
+
+# Floating: smaller, wherever the handle is dragged to, until the button beside the handle docks it again
+key_y() { key_at TEXT p | cut -d' ' -f2; }
+keys_above() { [ "$(key_y)" -lt "$1" ]; }
+press TOOL MORE; wait_for "the switch for the floating keyboard" key_known BOX FLOATING; press BOX FLOATING
+wait_for "the handle" key_known HANDLE
+wait_for "the keys to get narrower" keys_at_the_left $((full - 20))
+docked=$(key_y) handle=$(key_at HANDLE)
+adb shell input swipe $((${handle% *} - 30)) "${handle#* }" $((${handle% *} - 30)) $((${handle#* } - 200)) 500
+wait_for "the keys to move up" keys_above $((docked - 100))
+letters nihao; sleep 1; shot floating; press CANDIDATE 0
+expect "你好"
+press DOCK
+wait_for "the keys to be docked again" eval '[ "$(key_x)" = "$full" ]'
 clear_field
 
 # Sideways the keys are lower, and everything still works. The last of many lines stays in view (see the picture).

@@ -44,7 +44,10 @@ interface InputEngine {
 }
 
 sealed interface EngineKey {
-    data class Character(val text: String) : EngineKey
+    data class Character(val text: String) : EngineKey {
+        /** One that spells Pinyin. */
+        val isLetter get() = text.singleOrNull() in 'a'..'z'
+    }
 
     /** One of [Spelling.letterKeys]. */
     data class Letters(val letters: String) : EngineKey

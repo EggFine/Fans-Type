@@ -16,3 +16,4 @@ speller:
 translator:
   __include: @file@:/translator # also shows what is being composed in full Pinyin
   max_sentences: 2
+  packs: [fanstype_words]

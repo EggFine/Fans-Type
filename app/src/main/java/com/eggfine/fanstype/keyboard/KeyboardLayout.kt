@@ -7,7 +7,10 @@ enum class KeyAction {
     TEXT, SPACE, BACKSPACE, ENTER, SHIFT, SYMBOLS, LETTERS, SWITCH_IME, SWITCH_LANGUAGE,
 
     // Not on the usual keyboard, for those who add keys of their own
-    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL, PHRASES,
+    LEFT, RIGHT, SELECT_ALL, COPY, CUT, PASTE, UNDO, HIDE, ONE_HANDED, SETTINGS, EMOJI, CLIPBOARD, SIGNS, EDITING, TRADITIONAL, PHRASES, FLOATING, SPLIT,
+
+    /** To another keyboard, for speaking. */
+    VOICE,
 
     /** Everything that has no button of its own above the keys. */
     MORE,
@@ -51,8 +54,12 @@ data class PlacedKey(val key: Key, val left: Float, val top: Float, val right: F
 class KeyboardLayout(internal val firstId: Int, val rows: List<List<Key>>) {
     val rowCount get() = rows.size
 
-    /** Fills the area row by row. Rows narrower than the keyboard are centred; in one with too many keys all get narrower. */
-    fun place(width: Float, height: Float): List<PlacedKey> {
+    /**
+     * Fills the area row by row. Rows narrower than the keyboard are centred; in one with too many keys all get narrower.
+     * @param splitKey how wide a letter key is when the rows are in two halves at the edges, or 0 when they are whole
+     */
+    fun place(width: Float, height: Float, splitKey: Float = 0f): List<PlacedKey> {
+        if (splitKey > 0) return placeSplit(rows, width, height, splitKey)
         val rowHeight = height / rows.size
         return rows.flatMapIndexed { row, keys ->
             val units = keys.sumOf { it.weight.toDouble() }.toFloat()
@@ -254,10 +261,12 @@ enum class Board(val usual: KeyboardLayout) {
     fun isUsual(rows: List<List<Key>>) = rows == usual.rows || rows == listOf(KeyboardLayout.DIGITS) + usual.rows
 }
 
-/** The key under a touch. Gaps and the edges beside a short row belong to the nearest key, so no touch is lost. */
-fun List<PlacedKey>.keyAt(x: Float, y: Float): PlacedKey? {
+/**
+ * The key under a touch. Gaps and the edges beside a short row belong to the nearest key, so no touch is lost.
+ * @param reach how far away that may be: less where the keys are in two halves, with room between them
+ */
+fun List<PlacedKey>.keyAt(x: Float, y: Float, reach: Float = Float.MAX_VALUE): PlacedKey? {
     val rowTop = map { it.top }.distinct().let { tops -> tops.lastOrNull { it <= y } ?: tops.firstOrNull() }
-    return filter { it.top == rowTop }.minByOrNull { key ->
-        if (x in key.left..key.right) 0f else minOf(abs(x - key.left), abs(x - key.right))
-    }
+    fun distanceTo(key: PlacedKey) = if (x in key.left..key.right) 0f else minOf(abs(x - key.left), abs(x - key.right))
+    return filter { it.top == rowTop }.minByOrNull(::distanceTo)?.takeIf { distanceTo(it) <= reach }
 }

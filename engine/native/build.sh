@@ -64,12 +64,14 @@ rime=$out/assets/rime
 mkdir -p "$rime/build" "$rime/opencc"
 cp "$data"/build/{default.yaml,fanstype*.schema.yaml,*.bin} "$rime/build/"
 rm "$rime/build/radical_pinyin.reverse.bin" # from characters to their parts, which nothing asks for
+rm "$rime/build/fanstype_words.table.bin" # the phone writes it, when there are words to put in
 cp "$data"/opencc/{emoji.json,emoji.txt,others.txt} data/traditional.json "$rime/opencc/"
 for name in STPhrases STCharacters TWVariants; do
   build/host/opencc/src/tools/opencc_dict --from text --to ocd2 \
     --input "src/librime/deps/opencc/data/dictionary/$name.txt" --output "$rime/opencc/$name.ocd2" > /dev/null
 done
 ./next_words.sh src/rime-ice/cn_dicts/base.dict.yaml "$out/assets/next_words.txt"
+./readings.sh src/rime-ice "$out/assets/readings.txt"
 mkdir -p "$out/assets/licenses"
 cp src/rime-ice/LICENSE "$out/assets/licenses/rime-ice.txt"
 cp src/rime-ice/LICENSE "$out/assets/licenses/rime-radical-pinyin.txt" # the parts of the characters, under GPL-3.0 as well
