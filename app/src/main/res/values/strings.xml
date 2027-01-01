@@ -425,13 +425,13 @@
     <string name="footer_note">Shown while the phone is upright and uses gestures to go back, unless the system has buttons of its own there.</string>
     <string name="import_words">Import words</string>
     <string name="import_words_summary">Add many words from a file, such as names or the terms of a subject</string>
-    <string name="import_words_intro">A text file with one word in each line, with or without Pinyin beside it, or a Rime dictionary (.dict.yaml). Dictionaries in formats of their own, such as .scel, .bdict or .qpyd, have to be converted to text first.</string>
+    <string name="import_words_intro">A dictionary from Sogou (.scel), QQ (.qcel), Baidu (.bdict) or Rime (.dict.yaml), or a text file with one word in each line, with or without Pinyin beside it.</string>
     <string name="import_words_add">Choose a file</string>
     <string name="import_words_busy">Working…</string>
     <string name="import_words_taken">Words added: %1$d.</string>
     <string name="import_words_taken_some">Words added: %1$d. Left out: %2$d (repeated, single characters, not Chinese, or more than 200,000 in all).</string>
     <string name="import_words_cut">The file is too large: only the first 20 MB were read.</string>
-    <string name="import_words_no_text">This is not a text file. Dictionaries such as .scel, .bdict or .qpyd have to be converted to text first.</string>
+    <string name="import_words_no_text">Files of this kind are not supported. Dictionaries of other keyboards, such as the older .qpyd from QQ, have to be converted to text first.</string>
     <string name="import_words_none">There are no usable words in this file.</string>
     <string name="import_words_full">There are 200,000 words already. Remove some of them first.</string>
     <string name="import_words_failed">This did not work. Check the file and the free storage, and try again.</string>

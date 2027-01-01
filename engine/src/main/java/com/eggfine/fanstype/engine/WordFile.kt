@@ -8,7 +8,7 @@ import java.nio.charset.Charset
 
 /** Why no words could be taken from a file. */
 enum class WordFileProblem {
-    /** It is in a format of its own, like the dictionaries of other keyboards. */
+    /** It is in a format that is not known. */
     NO_TEXT,
     NO_WORDS,
 
@@ -41,7 +41,7 @@ private val NUMBER = Regex("""\d{1,15}(\.\d{1,6})?""")
 
 /**
  * Reads a text with a word in each line, or several, with their Pinyin and how common they are beside them or not, in any
- * order: that is what other keyboards export, and the dictionaries of Rime as well.
+ * order: that is what other keyboards export, and the dictionaries of Rime as well. Or one of the formats of [sharedWordsIn].
  * @param room how many words to take
  * @throws WordFileException when there are none
  * @throws IOException when it cannot be read
@@ -49,9 +49,21 @@ private val NUMBER = Regex("""\d{1,15}(\.\d{1,6})?""")
 internal fun wordsIn(input: InputStream, readings: Readings, room: Int): WordFile {
     val (bytes, length) = input.readUpTo(MOST_BYTES + 1)
     val size = minOf(length, MOST_BYTES)
-    val charset = charsetOf(bytes, size) ?: throw WordFileException(WordFileProblem.NO_TEXT)
     val weights = LinkedHashMap<Entry, Double>()
     var leftOut = 0
+    fun take(entry: Entry?, weight: Double = 0.0) {
+        if (entry == null || entry in weights || weights.size >= room) leftOut++ else weights[entry] = weight
+    }
+    val missing = sharedWordsIn(bytes, size) { text, spelled -> take(entryOf(text, readings.syllablesOf(spelled), readings)) }
+    if (missing != null) leftOut += missing else entriesIn(bytes, size, readings, ::take)
+    if (weights.isEmpty()) throw WordFileException(WordFileProblem.NO_WORDS)
+    val words = weights.entries.sortedByDescending { it.value }.map { (entry, _) -> SpelledWord(entry.text, entry.syllables.toIntArray()) }
+    return WordFile(words, leftOut, isCut = length > size)
+}
+
+/** Of a text. */
+private fun entriesIn(bytes: ByteArray, size: Int, readings: Readings, take: (Entry?, Double) -> Unit) {
+    val charset = charsetOf(bytes, size) ?: throw WordFileException(WordFileProblem.NO_TEXT)
     var isHeader: Boolean? = null // of a dictionary of Rime, which begins behind it. Null until the first line that says something
     ByteArrayInputStream(bytes, 0, size).reader(charset).forEachShortLine { raw ->
         val line = raw.trim { it.isWhitespace() || it == '\uFEFF' }
@@ -62,11 +74,8 @@ internal fun wordsIn(input: InputStream, readings: Readings, room: Int): WordFil
             if (wasHeader || isHeader == true) return@forEachShortLine
         }
         val (found, weight) = entriesIn(line, readings)
-        for (entry in found) if (entry == null || entry in weights || weights.size >= room) leftOut++ else weights[entry] = weight
+        for (entry in found) take(entry, weight)
     }
-    if (weights.isEmpty()) throw WordFileException(WordFileProblem.NO_WORDS)
-    val words = weights.entries.sortedByDescending { it.value }.map { (entry, _) -> SpelledWord(entry.text, entry.syllables.toIntArray()) }
-    return WordFile(words, leftOut, isCut = length > size)
 }
 
 private data class Entry(val text: String, val syllables: List<Int>)
@@ -79,12 +88,15 @@ private fun entriesIn(line: String, readings: Readings): Pair<List<Entry?>, Doub
     val weight = numbers.lastOrNull()?.toDouble() ?: 0.0
     if (texts.isEmpty() || texts.size > 1 && spelled.isNotEmpty()) return listOf(null) to weight // which of them would it be?
     val syllables = readings.syllablesOf(spelled.flatMap { it.split('\'', '’', '-', '_') }.filter { it.isNotEmpty() })
-    return texts.map { text ->
-        val letters = text.codePoints().filter { it != Readings.DOT }.toArray()
-        // The dictionary has every character by itself
-        if (letters.size !in 2..LONGEST_WORD || letters.any { !isHan(it) && it !in 'A'.code..'Z'.code }) return@map null
-        (syllables?.takeIf { it.size == letters.size } ?: readings.read(text))?.let { Entry(text, it.asList()) }
-    } to weight
+    return texts.map { entryOf(it, syllables, readings) } to weight
+}
+
+/** @param syllables its Pinyin, if that is known */
+private fun entryOf(text: String, syllables: IntArray?, readings: Readings): Entry? {
+    val letters = text.codePoints().filter { it != Readings.DOT }.toArray()
+    // The dictionary has every character by itself
+    if (letters.size !in 2..LONGEST_WORD || letters.any { !isHan(it) && it !in 'A'.code..'Z'.code }) return null
+    return (syllables?.takeIf { it.size == letters.size } ?: readings.read(text))?.let { Entry(text, it.asList()) }
 }
 
 internal fun isHan(character: Int) = Character.UnicodeScript.of(character) == Character.UnicodeScript.HAN
