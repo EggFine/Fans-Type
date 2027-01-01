@@ -434,7 +434,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
         enlarged?.let { drawEnlarged(canvas, it) }
         popup?.let { drawPopup(canvas, it) }
-        if (glider.draw(canvas)) postInvalidateOnAnimation()
+        if (glider.draw(canvas, width, height)) postInvalidateOnAnimation()
     }
 
     private fun cornerOf(key: Key): String? {

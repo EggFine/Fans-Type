@@ -145,12 +145,13 @@ internal class Glider(look: Look, density: Float) {
     }
 
     /** Returns whether something is left to fade. The trail is thin where the finger was a moment ago. */
-    fun draw(canvas: Canvas): Boolean {
+    fun draw(canvas: Canvas, width: Int, height: Int): Boolean {
+        if (!isOn && pointer != MotionEvent.INVALID_POINTER_ID) return false // these points are of a finger that taps
         val now = SystemClock.uptimeMillis()
         val strength = if (isOn) 1f else 1f - (now - endedAt) / FADES_FOR
         if (endedAt == 0L && !isOn || strength <= 0f || trailSize < 2) return false
         // All of it at once, or it would be darker where its parts overlap
-        val layer = canvas.saveLayerAlpha(null, (strength * OPACITY).toInt())
+        val layer = canvas.saveLayerAlpha(0f, -trailWidth, width.toFloat(), height.toFloat(), (strength * OPACITY).toInt())
         var isVisible = false
         for (i in maxOf(1, trailSize - TRAIL + 1) until trailSize) {
             val share = 1f - (now - trailTimes[i % TRAIL]) / LASTS_FOR

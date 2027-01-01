@@ -59,7 +59,7 @@ internal fun String.with(capitals: Capitals) = when (capitals) {
  * @param table see [English]
  */
 class Glide(private val table: ByteArray) {
-    /** Where the words begin in the [table], sorted by their first and last letters, and where each of these pairs begins. */
+    /** Where the words begin in the [table], sorted by their first and last letters and then the common ones first, and where each of these pairs begins. */
     private val words: IntArray
     private val pairs = IntArray(LETTERS * LETTERS + 1)
 
@@ -84,26 +84,23 @@ class Glide(private val table: ByteArray) {
     private var found = 0
 
     init {
+        val sorted = LongArray(table.count { it == NEW_LINE } + 1)
         var count = 0
-        forEachWord { _, pair ->
-            pairs[pair + 1]++
-            count++
-        }
-        for (pair in 1..LETTERS * LETTERS) pairs[pair] += pairs[pair - 1]
-        words = IntArray(count)
-        val next = pairs.copyOf()
-        forEachWord { start, pair -> words[next[pair]++] = start }
-    }
-
-    /** Those with at least two different letters, as the finger has to go somewhere. */
-    private inline fun forEachWord(action: (Int, Int) -> Unit) {
         var start = 0
         while (start < table.size) {
-            val count = readLetters(start)
-            if (count > 1) action(start, letters[0] * LETTERS + letters[count - 1])
+            val letterCount = readLetters(start)
+            // At least two different ones, as the finger has to go somewhere
+            if (letterCount > 1) {
+                val pair = letters[0] * LETTERS + letters[letterCount - 1]
+                pairs[pair + 1]++
+                sorted[count++] = pair.toLong() shl 48 or (0xffffL - commonness(start) shl 32) or start.toLong()
+            }
             while (start < table.size && table[start] != NEW_LINE) start++
             start++
         }
+        sorted.sort(0, count)
+        words = IntArray(count) { sorted[it].toInt() }
+        for (pair in 1..LETTERS * LETTERS) pairs[pair] += pairs[pair - 1]
     }
 
     /** Returns how many [letters] the word at this place has. */
@@ -128,7 +125,7 @@ class Glide(private val table: ByteArray) {
             if (toPath[first * POINTS] > FARTHEST_END * FARTHEST_END) continue
             for (last in 0 until LETTERS) {
                 if (toPath[last * POINTS + POINTS - 1] > FARTHEST_END * FARTHEST_END) continue
-                for (i in pairs[first * LETTERS + last] until pairs[first * LETTERS + last + 1]) compare(words[i], length)
+                for (i in pairs[first * LETTERS + last] until pairs[first * LETTERS + last + 1]) if (!compare(words[i], length)) break
             }
         }
         val least = bestScores[0] - LESS_LIKELY
@@ -170,28 +167,37 @@ class Glide(private val table: ByteArray) {
         return length
     }
 
-    private fun compare(start: Int, length: Float) {
+    /** Returns false when less common words have no chance any more. */
+    private fun compare(start: Int, length: Float): Boolean {
+        val worst = when (found) {
+            0 -> Float.NEGATIVE_INFINITY
+            MOST -> maxOf(bestScores[MOST - 1], bestScores[0] - LESS_LIKELY)
+            else -> bestScores[0] - LESS_LIKELY
+        }
+        val common = commonness(start) * COMMON
+        if (common <= worst) return false
         val count = readLetters(start)
         var wanted = 0f
         for (i in 1 until count) wanted += between[letters[i - 1] * LETTERS + letters[i]]
         // Corners are cut, and a finger goes too far
-        if (wanted > length * MOST_CUT + ANY_CUT || length > wanted * MOST_CUT + ANY_CUT) return
-        val worst = if (found < MOST) Float.NEGATIVE_INFINITY else bestScores[MOST - 1]
-        val common = commonness(start) * COMMON
-        if (common <= worst) return
+        if (wanted > length * MOST_CUT + ANY_CUT || length > wanted * MOST_CUT + ANY_CUT) return true
         // Where it begins and ends says more than the way in between
         val ends = toPath[letters[0] * POINTS] + toPath[letters[count - 1] * POINTS + POINTS - 1]
-        var misfit = missed(count) + ends * ENDS + abs(wanted - length) * LENGTH
-        if (misfit > WORST_FIT || common - misfit <= worst) return
+        var misfit = ends * ENDS + abs(wanted - length) * LENGTH
+        // From there on it does not matter how bad it is
         val most = minOf(WORST_FIT, common - worst)
+        misfit += missed(count, most - misfit)
+        if (misfit >= most) return true
         misfit += strayed(count, wanted, (most - misfit) / SHAPE) * SHAPE
         if (misfit < most) keep(start, common - misfit)
+        return true
     }
 
-    /** How far the path passes by the letters, in their order: the sum of the squares. */
-    private fun missed(count: Int): Float {
+    /** How far the path passes by the letters, in their order: the sum of the squares, as long as it is below [most]. */
+    private fun missed(count: Int, most: Float): Float {
         for (i in 0 until POINTS) costs[i] = toPath[letters[0] * POINTS]
         for (k in 1 until count) {
+            if (costs[POINTS - 1] >= most) return Float.POSITIVE_INFINITY
             val row = letters[k] * POINTS
             var least = Float.MAX_VALUE
             for (i in 0 until POINTS) {
@@ -204,8 +210,7 @@ class Glide(private val table: ByteArray) {
 
     /**
      * How far the path is from that of the word, point by point: the mean of the squares. One of them may be a little ahead,
-     * or a corner that was cut would count against everything behind it.
-     * @param most from there on it does not matter how much it is
+     * or a corner that was cut would count against everything behind it. Only as long as it is below [most], like [missed].
      */
     private fun strayed(count: Int, wanted: Float, most: Float): Float {
         walk(count, wanted)
@@ -224,7 +229,7 @@ class Glide(private val table: ByteArray) {
                 both = onlyPath
                 least = minOf(least, onlyWord)
             }
-            if (least > most * POINTS) return most
+            if (least > most * POINTS) return Float.POSITIVE_INFINITY
             costs[from] = Float.MAX_VALUE
         }
         return costs[POINTS] / POINTS
@@ -294,7 +299,7 @@ class Glide(private val table: ByteArray) {
         /** How many points one of them may be ahead. */
         const val MOST_AHEAD = 2
 
-        // What counts how much. Tried out with GlideTest: the numbers on both sides of these do worse
+        // What counts how much. Tried out on paths like those in GlideTest, where clearly more or less of each found fewer words
         const val COMMON = 0.065f
         const val SHAPE = 12f
         const val LENGTH = 0.5f
