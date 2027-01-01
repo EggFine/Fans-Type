@@ -895,7 +895,8 @@ int main(int, char* argv[]) {
   Expect("the beginning of a syllable", Type(*session, "nihdv").at(1), "ni hao zh");
   session->Process(kReturn);
   Expect("Enter commits the keys as well", Split(session->Output(1)).at(0), "nihdv");
-  Expect("English", Type(*session, "hello").at(2) + " " + Split(session->Output(1)).at(1), "hello hello");
+  const auto english = Type(*session, "hello");
+  Expect("English", english.at(2) + " " + english.at(1), "hello hello");
   session->Clear();
   // Something that none of the others has
   const auto mine = std::regex_replace(std::regex_replace(owns[0], std::regex("ao=c"), "ao=;"), std::regex("zh=v"), "zh=a");
