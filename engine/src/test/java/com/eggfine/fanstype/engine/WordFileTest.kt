@@ -1,5 +1,7 @@
 package com.eggfine.fanstype.engine
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -141,11 +143,86 @@ class WordFileTest {
         assertEquals(listOf("芙宁娜 fu ning na", "原神 yuan shen"), file.spelled())
     }
 
+    /** As far as such files have been understood: the words begin right behind the syllables, wherever that is. */
+    private fun sogou(kind: Int, vararg groups: Pair<String, List<String>>, syllables: List<String> = listOf("hang", "xing", "yin", "chong", "K", "la")) = bytes {
+        put(byteArrayOf(0x40, 0x15, 0, 0, kind.toByte(), 0x43, 0x53, 1))
+        putInt(0x120, groups.size).putInt(0x124, groups.sumOf { it.second.size })
+        position(0x1540)
+        putInt(syllables.size)
+        fun text(text: String) = text.toByteArray(Charsets.UTF_16LE).let { putShort(it.size.toShort()).put(it) }
+        for ((number, syllable) in syllables.withIndex()) putShort(number.toShort()).also { text(syllable) }
+        for ((spelled, words) in groups) {
+            val numbers = spelled.split(' ').map(syllables::indexOf)
+            putShort(words.size.toShort()).putShort((2 * numbers.size).toShort())
+            for (number in numbers) putShort(number.toShort())
+            for (word in words) text(word).putShort(10).put(ByteArray(10) { 7 })
+        }
+        put(ByteArray(20) { 0x21 }) // some have more behind the words
+    }
+
+    private fun baidu(vararg words: Pair<String, List<Int>>, mixed: List<String> = emptyList()) = bytes {
+        put("biptbdsw".toByteArray()).putInt(0x40, 0x350).putInt(0x44, words.sumOf { 4 + 4 * it.first.length }).putInt(0x70, words.size).putInt(0x78, mixed.size)
+        position(0x350)
+        for ((text, spelled) in words) {
+            putShort(text.length.toShort()).putShort(0)
+            for (number in spelled) put(number.toByte())
+            put(text.toByteArray(Charsets.UTF_16LE))
+        }
+        putInt(0x60, position()).putInt(0x64, mixed.sumOf { 18 + 2 * it.length })
+        for ((index, text) in mixed.withIndex()) {
+            putShort(if (index % 2 == 0) 5 else 0).putShort(0).putShort(if (index % 2 == 0) 0 else 5)
+            putShort(text.length.toShort()).put("abcde$text".toByteArray(Charsets.UTF_16LE))
+        }
+        put(ByteArray(20) { 0x21 })
+    }
+
+    private fun bytes(write: ByteBuffer.() -> Unit) = ByteBuffer.allocate(200_000).order(ByteOrder.LITTLE_ENDIAN).apply(write).run { array().copyOf(position()) }
+
     @Test
-    fun `dictionaries of other keyboards are no text`() {
-        val scel = byteArrayOf(0x40, 0x15, 0, 0, 0x44, 0x43, 0x53, 1, 1, 0, 0, 0) + ByteArray(300) + "中国银行".toByteArray(Charsets.UTF_16LE)
-        assertEquals(WordFileProblem.NO_TEXT, problemOf(scel))
-        assertEquals(WordFileProblem.NO_TEXT, problemOf("biptbdsw".toByteArray() + ByteArray(64) { it.toByte() } + "中国银行".toByteArray(Charsets.UTF_16LE)))
+    fun `the dictionaries of Sogou and QQ bring their Pinyin`() {
+        for (kind in listOf(0x44, 0x45, 0xd2)) { // those with single letters among their syllables begin later
+            val file = read(sogou(kind, "yin hang" to listOf("银行"), "chong hang" to listOf("重行", "虫航"), "K la" to listOf("K拉", "k拉"), "xing" to listOf("星")))
+            assertEquals(listOf("银行 yin hang", "重行 chong hang", "虫航 chong hang", "K拉 K la"), file.spelled())
+            assertEquals(2, file.leftOut)
+        }
+    }
+
+    @Test
+    fun `and so do those of Baidu`() {
+        val file = read(baidu("银行" to listOf(22, 19, 5, 3), "重行" to listOf(6, 8, 21, 7), "中国" to listOf(19, 8, 99, -1), "原神" to listOf(22, 10, 18, 15), mixed = listOf("K国", "卡Kk", "国K拉", "KK")))
+        assertEquals("a guess where it has none", listOf("银行 yin hang", "重行 chong xing", "中国 zhong guo", "原神 yuan shen", "K国 K guo", "国K拉 guo K la"), file.spelled())
+        assertEquals("a small letter, and no Chinese at all", 2, file.leftOut)
+    }
+
+    @Test
+    fun `a damaged dictionary is read up to there`() {
+        val sogou = sogou(0x44, "yin hang" to listOf("银行"), "chong hang" to listOf("重行", "虫航")).dropLast(30).toByteArray()
+        read(sogou).let { assertEquals(listOf("银行 yin hang", "重行 chong hang"), it.spelled()).also { _ -> assertEquals(1, it.leftOut) } }
+        val baidu = baidu("银行" to listOf(22, 19, 5, 3), "中国" to listOf(19, 8, 4, 26)).dropLast(23).toByteArray()
+        read(baidu).let { assertEquals(listOf("银行 yin hang"), it.spelled()).also { _ -> assertEquals(1, it.leftOut) } }
+        val random = java.util.Random(7)
+        for ((file, words) in listOf(sogou to 0x1560, baidu to 0x352)) {
+            for (size in listOf(8, 0x42, 0x74, 0x122, 0x128, 0x340, 0x1542, words).filter { it <= words }) assertEquals("$size", WordFileProblem.NO_WORDS, problemOf(file.copyOf(size)))
+            repeat(2000) { // whatever is in it, it ends
+                val other = file.copyOf().also { all -> repeat(8) { all[8 + random.nextInt(all.size - 8)] = random.nextInt().toByte() } }
+                try { read(other) } catch (_: WordFileException) { }
+            }
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun `a file made to keep the phone busy does not`() {
+        // 16 MB of words without a character, each with the syllables of a long word or of a book
+        val head = sogou(0x44, syllables = listOf("a11111") + (1..3).map { "a" + "1".repeat(8000 * it) }).dropLast(20).toByteArray()
+        ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).putInt(0x120, 60)
+        for (count in listOf(20, 32767)) {
+            val group = ByteBuffer.allocate(4 + 2 * count + 4 * 65535).order(ByteOrder.LITTLE_ENDIAN).putShort(-1).putShort((2 * count).toShort()).array()
+            assertEquals(WordFileProblem.NO_WORDS, problemOf(head + ByteArray(60 * group.size) { group[it % group.size] }))
+        }
+    }
+
+    @Test
+    fun `other formats are no text`() {
         assertEquals(WordFileProblem.NO_TEXT, problemOf(byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4) + ByteArray(5000) { (it * 31).toByte() }))
         assertEquals(WordFileProblem.NO_TEXT, problemOf(java.util.Random(7).let { random -> ByteArray(100_000).also(random::nextBytes) }))
     }
