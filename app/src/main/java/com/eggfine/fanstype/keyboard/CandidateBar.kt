@@ -38,7 +38,7 @@ class CandidateBar(
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
 
     /** For the longest phrases of the user's own: the end of those is left out, or it would take many swipes to get past them. */
-    private val phraseWidth = resources.displayMetrics.widthPixels * 2 / 3
+    private val phraseWidth get() = minOf(resources.displayMetrics.widthPixels * 2 / 3, if (width > 0) width else Int.MAX_VALUE) // a floating one is narrow
     private val messageSize = resources.getDimension(R.dimen.keyboard_label_size)
 
     init {

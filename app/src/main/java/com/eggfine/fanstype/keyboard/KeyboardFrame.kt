@@ -67,7 +67,8 @@ class KeyboardFrame(
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val before = inTheWay
-        inTheWay = insets.getInsets(IN_THE_WAY)
+        // A window without a height has nothing in the way. InputView asks again after the first layout.
+        inTheWay = insets.getInsets(IN_THE_WAY).let { if (isLaidOut) it else Insets.max(it, before) }
         if (floats && inTheWay != before) post(::requestLayout)
         return insets
     }
@@ -86,6 +87,7 @@ class KeyboardFrame(
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         card.layout(0, 0, card.measuredWidth, card.measuredHeight)
+        if (floats && handle.isDragged) return moveTo(card.translationX, card.translationY)
         val (x, y) = if (floats) preferences.floatsAt(isUpright) else 0f to 0f
         card.translationX = if (floats) startOf(x, room.left, room.right, card.width).toFloat() else 0f
         card.translationY = if (floats) startOf(y, room.top, room.bottom, card.height).toFloat() else 0f
@@ -155,6 +157,8 @@ class KeyboardFrame(
     /** The bar that moves the card, with the button that brings the keyboard back to the bottom of the screen. */
     private inner class Handle(feedback: Feedback) : FrameLayout(context) {
         private val dock = panelButton(context, look, R.drawable.ic_dock, R.string.dock, feedback) { preferences.form = Form.DOCKED }
+        var isDragged = false
+            private set
         private var fromX = 0f
         private var fromY = 0f
 
@@ -180,11 +184,15 @@ class KeyboardFrame(
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    isDragged = true
                     fromX = event.rawX - card.translationX
                     fromY = event.rawY - card.translationY
                 }
                 MotionEvent.ACTION_MOVE -> moveTo(event.rawX - fromX, event.rawY - fromY)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> keepPlace()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isDragged = false
+                    keepPlace()
+                }
             }
             return true
         }

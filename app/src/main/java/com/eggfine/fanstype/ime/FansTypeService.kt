@@ -50,6 +50,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private val controller = InputController(DirectEngine, this)
     private var inputView: InputView? = null
     private var frame: KeyboardFrame? = null
+    private var look: Look? = null
     private lateinit var preferences: Preferences
     private val engineStarter = Executors.newSingleThreadExecutor()
 
@@ -101,6 +102,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                     showSpaces(currentInputEditorInfo)
                     inputView?.oneHanded = preferences.oneHanded
                     frame?.form = preferences.form
+                    showNavigationBar()
                     inputView?.clipsChanged()
                 }
             }
@@ -192,7 +194,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         view.keyboard.onBackspaceDown = ::prepareToClear
         view.keyboard.onClear = ::clearText
         inputView = view
-        blendNavigationBar(look)
+        this.look = look
+        blendNavigationBar()
         showMode()
         return KeyboardFrame(this, look, preferences, view, Feedback(this, preferences, design)).also {
             it.form = preferences.form
@@ -222,15 +225,20 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
      * that space to itself without telling [InputView], which could not put its own buttons there.
      * By default there is also a grey veil over the bar, or a colour of its own.
      */
-    private fun blendNavigationBar(look: Look) {
+    private fun blendNavigationBar() {
         val window = window.window ?: return
         window.setDecorFitsSystemWindows(false)
         window.isNavigationBarContrastEnforced = false
         @Suppress("DEPRECATION") // from Android 15 on it is always transparent
         window.navigationBarColor = Color.TRANSPARENT
-        window.insetsController?.setSystemBarsAppearance(
-            if (look.isBackgroundLight) APPEARANCE_LIGHT_NAVIGATION_BARS else 0, APPEARANCE_LIGHT_NAVIGATION_BARS,
-        )
+        showNavigationBar()
+    }
+
+    /** Its buttons are seen on the keyboard, or on the app while the keyboard floats. Most apps are dark when the system is. */
+    private fun showNavigationBar() {
+        val look = look ?: return
+        val isLight = if (preferences.form == Form.FLOATING) !resources.configuration.isNightModeActive else look.isBackgroundLight
+        window.window?.insetsController?.setSystemBarsAppearance(if (isLight) APPEARANCE_LIGHT_NAVIGATION_BARS else 0, APPEARANCE_LIGHT_NAVIGATION_BARS)
     }
 
     /** The keyboard may be open while the user changes it, as the settings have a field to try it. */
