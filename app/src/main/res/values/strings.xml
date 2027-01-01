@@ -142,6 +142,7 @@
     <string name="key_split">Split</string>
     <string name="too_narrow_to_split">Hold the phone sideways to split the keys</string>
     <string name="move_keyboard">Move the keyboard</string>
+    <string name="resize_keyboard">Resize the keyboard</string>
     <string name="dock">Back to the bottom of the screen</string>
     <string name="shift_off">Off</string>
     <string name="shift_on">On</string>

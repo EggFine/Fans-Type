@@ -141,6 +141,11 @@ class Preferences(context: Context) {
     fun keepFloatsAt(isUpright: Boolean, place: Pair<Float, Float>) =
         placeKey(isUpright).let { windowStore.edit().putFloat("${it}_x", place.first).putFloat("${it}_y", place.second).apply() }
 
+    /** How wide the user has made the floating keyboard, in dp, or 0 for as wide as usual. */
+    fun floatWidth(isUpright: Boolean) = windowStore.getFloat("${placeKey(isUpright)}_width", 0f)
+
+    fun keepFloatWidth(isUpright: Boolean, width: Float) = windowStore.edit().putFloat("${placeKey(isUpright)}_width", width).apply()
+
     private fun placeKey(isUpright: Boolean) = if (isUpright) "float_upright" else "float_sideways"
 
     /** How the user has made the keyboard their own. */

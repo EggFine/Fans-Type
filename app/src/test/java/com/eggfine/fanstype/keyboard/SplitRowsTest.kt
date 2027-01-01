@@ -92,4 +92,16 @@ class SplitRowsTest {
         assertEquals("never wider than a phone", 360f, 411 * floatScale(411, 300, 1200, 700, 360, isUpright = false), 0.1f)
         assertTrue("a low screen", 300 * floatScale(411, 300, 800, 200, 360, isUpright = false) <= 200.01f)
     }
+
+    @Test
+    fun aFloatingKeyboardIsAsWideAsTheUserWants() {
+        fun shown(chosen: Float, roomWidth: Int = 400, roomHeight: Int = 800) =
+            411 * floatScale(411, 300, roomWidth, roomHeight, 360, isUpright = true, chosen, narrowest = 240f)
+        assertEquals(300f, shown(300f), 0.1f)
+        assertEquals("the keys stay large enough", 240f, shown(20f), 0.1f)
+        assertEquals("the whole width", 400f, shown(900f), 0.1f)
+        assertEquals("a tablet", 411 * 1.4f, shown(900f, roomWidth = 1200), 0.1f)
+        assertEquals("a low screen", 411 * 2 / 3f, shown(390f, roomHeight = 200), 0.1f)
+        assertEquals("never outside a narrow window", 200f, shown(300f, roomWidth = 200), 0.1f)
+    }
 }

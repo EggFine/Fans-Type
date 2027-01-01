@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -17,6 +18,8 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.settings.Form
 import com.eggfine.fanstype.settings.Preferences
+import java.text.NumberFormat
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -51,6 +54,9 @@ class KeyboardFrame(
 
     /** Where the card may be. */
     private val room = Rect()
+
+    /** How wide the user has made the card, or 0 for as wide as usual. */
+    private var chosenWidth = preferences.floatWidth(isUpright) * density
 
     init {
         // The keys of a connected keyboard go to the app. Without this, Android can mark a part of the keyboard in grey as what they go to.
@@ -106,11 +112,34 @@ class KeyboardFrame(
 
     /** As parts of the room, so that it is at the same edge when the screen gets another size. */
     private fun keepPlace() {
-        preferences.keepFloatsAt(isUpright, shareOf(card.translationX, room.left, room.right, card.width) to shareOf(card.translationY, room.top, room.bottom, card.height))
+        val (x, y) = preferences.floatsAt(isUpright)
+        // A card that fills the room is at no side. Made smaller, it goes back to the one where it was.
+        fun share(start: Float, from: Int, to: Int, size: Int, last: Float) = if (to - from - size < LITTLE * density) last else shareOf(start, from, to, size)
+        preferences.keepFloatsAt(
+            isUpright, share(card.translationX, room.left, room.right, card.width, x) to share(card.translationY, room.top, room.bottom, card.height, y),
+        )
         input.keyboard.requestLayout() // the system asks anew which part takes touches
     }
 
-    /** The keyboard, and while it floats the handle below it. It is laid out like on a phone and then drawn smaller, with everything on it. */
+    /** The scale for a card that is to be [chosen] wide, as the keys were last laid out. */
+    private fun scaleFor(chosen: Float) = floatScale(
+        input.measuredWidth, input.measuredHeight, room.width(), room.height() - handleHeight, (WIDEST * density).toInt(), isUpright, chosen, NARROWEST * density,
+    )
+
+    /** It stays at the part of the room where it is, so it grows to where there is room. */
+    private fun resize(width: Float) {
+        chosenWidth = if (width > 0) widthFor(width) else 0f
+        card.requestLayout()
+    }
+
+    private fun widthFor(chosen: Float) = input.measuredWidth * scaleFor(chosen)
+
+    private fun keepSize() {
+        preferences.keepFloatWidth(isUpright, chosenWidth / density)
+        input.keyboard.requestLayout() // as in keepPlace
+    }
+
+    /** The keyboard, and while it floats the handle below it. It is laid out like on a phone and then drawn in another size, with everything on it. */
     private inner class Card : ViewGroup(context) {
         init {
             addView(input)
@@ -143,10 +172,9 @@ class KeyboardFrame(
                 input.measure(widthMeasureSpec, heightMeasureSpec)
                 return setMeasuredDimension(input.measuredWidth, input.measuredHeight)
             }
-            val most = MeasureSpec.getSize(widthMeasureSpec)
-            val width = minOf(most, (PHONE * density).toInt())
+            val width = minOf(room.width(), (PHONE * density).toInt())
             input.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-            val scale = floatScale(width, input.measuredHeight, most, MeasureSpec.getSize(heightMeasureSpec) - handleHeight, (WIDEST * density).toInt(), isUpright)
+            val scale = scaleFor(chosenWidth)
             scale(scale)
             val shown = (width * scale).roundToInt()
             handle.measure(MeasureSpec.makeMeasureSpec(shown, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(handleHeight, MeasureSpec.EXACTLY))
@@ -159,9 +187,10 @@ class KeyboardFrame(
         }
     }
 
-    /** The bar that moves the card, with the button that brings the keyboard back to the bottom of the screen. */
+    /** The bar that moves the card, with a button for its size and one that brings the keyboard back to the bottom of the screen. */
     private inner class Handle(feedback: Feedback) : FrameLayout(context) {
         private val dock = panelButton(context, look, R.drawable.ic_dock, R.string.dock, feedback) { preferences.form = Form.DOCKED }
+        private val size = panelButton(context, look, R.drawable.ic_size, R.string.resize_keyboard, feedback, onClick = ::nextSize).apply { setOnTouchListener(Resizing()) }
         var isDragged = false
             private set
         private var fromX = 0f
@@ -174,8 +203,11 @@ class KeyboardFrame(
                 setColor(look.hint)
             }
             addView(grip, LayoutParams((GRIP_WIDTH * density).toInt(), (GRIP_HEIGHT * density).toInt(), Gravity.CENTER))
-            @SuppressLint("RtlHardcoded") // like Enter, which is above it
-            addView(dock, LayoutParams(resources.getDimensionPixelSize(R.dimen.footer_button_size), LayoutParams.MATCH_PARENT, Gravity.RIGHT))
+            val buttonWidth = resources.getDimensionPixelSize(R.dimen.footer_button_size)
+            @SuppressLint("RtlHardcoded") // like the keys above them
+            addView(size, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT, Gravity.LEFT))
+            @SuppressLint("RtlHardcoded")
+            addView(dock, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT, Gravity.RIGHT))
             contentDescription = context.getString(R.string.move_keyboard)
             isClickable = true
         }
@@ -183,6 +215,23 @@ class KeyboardFrame(
         fun log() {
             logAsKey("HANDLE")
             dock.logAsKey("DOCK")
+            size.logAsKey("RESIZE")
+        }
+
+        /** For a tap, and for a screen reader: the next larger size, and the smallest one after the largest. */
+        private fun nextSize() {
+            val usual = widthFor(0f)
+            val sizes = SIZES.map { widthFor(usual * it) }
+            val next = sizes.find { it > card.width + 1 } ?: sizes.first()
+            resize(if (abs(next - usual) < 1) 0f else next) // the usual size goes on following the screen
+            keepSize()
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            size.stateDescription = NumberFormat.getPercentInstance().format(card.measuredWidth / widthFor(0f))
+            // Close to the edge, making the keyboard smaller is the same movement as going back
+            size.systemGestureExclusionRects = listOf(Rect(0, 0, size.width, size.height))
         }
 
         @SuppressLint("ClickableViewAccessibility") // see performClick
@@ -212,10 +261,55 @@ class KeyboardFrame(
         }
     }
 
+    /** Drags the left edge of the card. The button below the finger stays one that can be tapped. */
+    private inner class Resizing : View.OnTouchListener {
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var isDragged = false
+        private var finger = 0
+        private var fromX = 0f
+        private var fromWidth = 0
+
+        /** How much wider the card gets for each pixel. The other edge moves as well, unless the card is at the right. */
+        private var growth = 1f
+
+        @SuppressLint("ClickableViewAccessibility") // a click is left to the button
+        override fun onTouch(button: View, event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    isDragged = false
+                    finger = event.getPointerId(0)
+                    fromX = event.rawX
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val index = event.findPointerIndex(finger)
+                    if (index < 0) return isDragged // only a second finger is left
+                    val x = event.getRawX(index)
+                    if (!isDragged && abs(x - fromX) > slop) {
+                        isDragged = true
+                        fromX += if (x > fromX) slop else -slop
+                        fromWidth = card.width
+                        growth = 1 / preferences.floatsAt(isUpright).first.coerceAtLeast(0.5f)
+                        MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }.also(button::onTouchEvent).recycle()
+                    }
+                    if (isDragged) resize(maxOf(1f, fromWidth + (fromX - x) * growth))
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (isDragged) keepSize()
+            }
+            return isDragged
+        }
+    }
+
     private companion object {
-        // In dp. Laid out at most as wide as a phone, and shown at most this wide.
+        // In dp: how wide the keys are laid out at most, how wide the card is usually shown at most, and the least a user can choose.
         const val PHONE = 411
         const val WIDEST = 360
+        const val NARROWEST = 240f
+
+        /** What a tap goes through, as parts of the usual size. */
+        val SIZES = listOf(0.8f, 1f, 1.2f)
+
+        /** Less room than this to move the card is none. */
+        const val LITTLE = 16
         const val GRIP_WIDTH = 44
         const val GRIP_HEIGHT = 4
 
@@ -230,10 +324,19 @@ class KeyboardFrame(
 /** Of the width, for a keyboard that floats on a phone held upright. */
 private const val SHARE_UPRIGHT = 0.8f
 
-/** How much smaller a floating keyboard is shown than it is laid out, so that it always fits into the room. */
-internal fun floatScale(width: Int, height: Int, roomWidth: Int, roomHeight: Int, widest: Int, isUpright: Boolean): Float {
-    val shown = minOf(widest.toFloat(), if (isUpright) roomWidth * SHARE_UPRIGHT else roomWidth.toFloat())
-    return minOf(1f, shown / maxOf(1, width), roomHeight.coerceAtLeast(1).toFloat() / maxOf(1, height))
+/** Above this, the keys of a tablet are larger than a finger needs. */
+private const val LARGEST = 1.4f
+
+/**
+ * How much smaller or larger a floating keyboard is shown than it is laid out, so that it always fits into the room.
+ * It is [chosen] wide, but at least [narrowest], or as wide as usual for 0.
+ */
+internal fun floatScale(
+    width: Int, height: Int, roomWidth: Int, roomHeight: Int, widest: Int, isUpright: Boolean, chosen: Float = 0f, narrowest: Float = 0f,
+): Float {
+    val usual = minOf(widest.toFloat(), if (isUpright) roomWidth * SHARE_UPRIGHT else roomWidth.toFloat())
+    val shown = minOf(if (chosen > 0) maxOf(chosen, narrowest) else usual, roomWidth.toFloat())
+    return minOf(LARGEST, shown / maxOf(1, width), roomHeight.coerceAtLeast(1).toFloat() / maxOf(1, height))
 }
 
 /** Where something begins that is fully between [from] and [to]: at one end for a [share] of 0, and at the other for 1. */
