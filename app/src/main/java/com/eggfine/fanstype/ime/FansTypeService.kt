@@ -28,12 +28,15 @@ import com.eggfine.fanstype.keyboard.HardwareBar
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
+import com.eggfine.fanstype.keyboard.KeyboardFrame
 import com.eggfine.fanstype.keyboard.KeyboardView
 import com.eggfine.fanstype.keyboard.Panel
 import com.eggfine.fanstype.keyboard.PanelListener
 import com.eggfine.fanstype.keyboard.Picks
+import com.eggfine.fanstype.keyboard.canSplit
 import com.eggfine.fanstype.keyboard.isPair
 import com.eggfine.fanstype.settings.Clip
+import com.eggfine.fanstype.settings.Form
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Page
 import com.eggfine.fanstype.settings.Preferences
@@ -48,6 +51,10 @@ import kotlin.math.abs
 class FansTypeService : InputMethodService(), Editor, PanelListener {
     private val controller = InputController(DirectEngine, this)
     private var inputView: InputView? = null
+
+    /** Where [inputView] is, unless the [hardwareBar] takes its place. */
+    private var frame: KeyboardFrame? = null
+    private var look: Look? = null
     private lateinit var preferences: Preferences
     private val counter = TypingCounter()
     private val engineStarter = Executors.newSingleThreadExecutor()
@@ -109,6 +116,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                     changeSuggester()
                     showSpaces(currentInputEditorInfo)
                     inputView?.oneHanded = preferences.oneHanded
+                    frame?.form = preferences.form
+                    showNavigationBar()
                     inputView?.clipsChanged()
                 }
             }
@@ -202,10 +211,23 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         view.keyboard.onClear = ::clearText
         inputView = view
         hardwareBar = if (isSlim()) createBar(look) else null
-        blendNavigationBar(look)
+        frame = if (hardwareBar == null) KeyboardFrame(this, look, preferences, view, Feedback(this, preferences, design)) else null
+        frame?.form = preferences.form
+        this.look = look
+        blendNavigationBar()
         showMode()
         if (candidates.isNotEmpty()) showCandidates(candidates) // typed before there was a view for them
-        return hardwareBar ?: view
+        return hardwareBar ?: frame!!
+    }
+
+    /** A floating keyboard covers nothing: the app keeps its size, and the touches beside the card. */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val card = frame?.takeIf { it.isShown }?.cardInWindow() ?: return
+        outInsets.contentTopInsets = window.window!!.decorView.height
+        outInsets.visibleTopInsets = outInsets.contentTopInsets
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.set(card)
     }
 
     private fun createBar(look: Look) = HardwareBar(
@@ -254,15 +276,20 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
      * that space to itself without telling [InputView], which could not put its own buttons there.
      * By default there is also a grey veil over the bar, or a colour of its own.
      */
-    private fun blendNavigationBar(look: Look) {
+    private fun blendNavigationBar() {
         val window = window.window ?: return
         window.setDecorFitsSystemWindows(false)
         window.isNavigationBarContrastEnforced = false
         @Suppress("DEPRECATION") // from Android 15 on it is always transparent
         window.navigationBarColor = Color.TRANSPARENT
-        window.insetsController?.setSystemBarsAppearance(
-            if (look.isBackgroundLight) APPEARANCE_LIGHT_NAVIGATION_BARS else 0, APPEARANCE_LIGHT_NAVIGATION_BARS,
-        )
+        showNavigationBar()
+    }
+
+    /** Its buttons are seen on the keyboard, or on the app while the keyboard floats. Most apps are dark when the system is. */
+    private fun showNavigationBar() {
+        val look = look ?: return
+        val isLight = if (frame?.form == Form.FLOATING) !resources.configuration.isNightModeActive else look.isBackgroundLight
+        window.window?.insetsController?.setSystemBarsAppearance(if (isLight) APPEARANCE_LIGHT_NAVIGATION_BARS else 0, APPEARANCE_LIGHT_NAVIGATION_BARS)
     }
 
     /** The keyboard may be open while the user changes it, as the settings have a field to try it. */
@@ -292,6 +319,15 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         showMessage(if (controller.usesEngine && message != null) getString(message) else "")
         hardwareBar?.showLanguage(controller.usesEngine, takesChinese = !controller.bypassEngine)
+    }
+
+    /** For a moment, in the place of the buttons or the hint. */
+    private fun tell(message: Int) {
+        (hardwareBar ?: inputView)?.run {
+            removeCallbacks(goBackToBar)
+            postDelayed(goBackToBar, MESSAGE_FOR)
+        }
+        showMessage(getString(message))
     }
 
     private fun showMessage(text: String) {
@@ -441,6 +477,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
+            KeyAction.FLOATING -> preferences.form = if (preferences.form == Form.FLOATING) Form.DOCKED else Form.FLOATING
+            KeyAction.SPLIT ->
+                if (canSplit(this)) preferences.form = if (preferences.form == Form.SPLIT) Form.DOCKED else Form.SPLIT
+                else tell(R.string.too_narrow_to_split)
             KeyAction.SETTINGS -> openSettings()
         }
         if (staysCleared) offerBack() // it goes with the candidates
@@ -610,7 +650,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     /** In a field that takes no Chinese the choice would only show in the next one, as a surprise. */
     private fun switchLanguage() {
         if (controller.bypassEngine) {
-            showMessage(getString(R.string.letters_only))
+            tell(R.string.letters_only)
             return
         }
         controller.chinese = !controller.chinese
@@ -641,12 +681,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val isPassword = currentInputEditorInfo?.let { isPassword(it.inputType) } == true
         val voice = if (isPassword) null else findVoiceInput(getSystemService(InputMethodManager::class.java), packageName)
         if (voice != null && runCatching { switchInputMethod(voice.id, voice.subtype) }.isSuccess) return
-        inputView?.run {
-            showKeys()
-            removeCallbacks(goBackToBar)
-            postDelayed(goBackToBar, MESSAGE_FOR)
-        }
-        showMessage(getString(if (isPassword) R.string.voice_secret else R.string.no_voice))
+        inputView?.showKeys()
+        tell(if (isPassword) R.string.voice_secret else R.string.no_voice)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = typeOnHardware(event) || super.onKeyDown(keyCode, event)
