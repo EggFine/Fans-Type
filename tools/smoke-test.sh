@@ -111,7 +111,7 @@ letters() {
   local taps
   taps=$(adb logcat -d -s FansType:D | tr -d '\r' | awk -v word="$1" '
     { for (i = 1; i < NF; i++) if ($i == "key" && $(i+1) == "TEXT") at[$(i+2)] = $(NF-1) " " $NF }
-    END { for (i = 1; i <= length(word); i++) { c = substr(word, i, 1); if (!(c in at)) exit 1; printf "input tap %s; ", at[c] } }') || fail "not all keys for $1"
+    END { for (i = 1; i <= length(word); i++) { c = substr(word, i, 1); if (!(c in at)) exit 1; printf "%sinput tap %s", i > 1 ? " && " : "", at[c] } }') || fail "not all keys for $1"
   adb shell "$taps"
 }
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
