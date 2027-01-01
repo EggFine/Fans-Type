@@ -290,6 +290,11 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         if (isCopied) uncounted { controller.selectCandidate(index) } else controller.selectCandidate(index)
     }
 
+    /** It would cover the candidate that the keys mark. */
+    private fun hideQuestion() {
+        hardwareBar?.hideQuestion() ?: inputView?.hideOffer()
+    }
+
     private fun pin(pin: Pin) {
         preferences.pins = preferences.pins.toggling(pin)
     }
@@ -761,8 +766,14 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             }
             HardwareAction.Choose -> if (candidates.isEmpty() || bar == null || bar.marked == 0) controller.onKey(EngineKey.Space) else controller.selectCandidate(bar.marked)
             is HardwareAction.Pick -> bar?.withDigit(action.digit)?.let(controller::selectCandidate)
-            is HardwareAction.Move -> bar?.move(action.steps)
-            is HardwareAction.Turn -> bar?.turn(action.isForward)
+            is HardwareAction.Move -> {
+                hideQuestion()
+                bar?.move(action.steps)
+            }
+            is HardwareAction.Turn -> {
+                hideQuestion()
+                bar?.turn(action.isForward)
+            }
             HardwareAction.Clear -> controller.clear()
             HardwareAction.SwitchLanguage -> switchOnHardware()
         }
