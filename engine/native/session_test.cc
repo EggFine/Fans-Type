@@ -111,7 +111,8 @@ void TestWubi(const char* shared_dir, const char* user_dir, std::unique_ptr<Sess
   Expect("and it comes first", first("email"), "a@b.c");
   Expect("another letter ends it", Commit(*session, "emailg") + Commit(*session, "email "), "a@b.ca@b.c");
   Expect("letters that only begin like it", Commit(*session, "emaig") + Commit(*session, "emai "), "股东股东");
-  Expect("no such code", Type(*session, "tgemwq").at(0) + Split(session->Output(1)).at(1), "tgemwq");
+  out = Type(*session, "tgemwq");
+  Expect("no such code", out.at(0) + out.at(1), "tgemwq");
   session->Clear();
   Expect("Pinyin is longer", Commit(*session, "zzhong") + Commit(*session, "zshuang "), "双");
   session->SetTraditional(true);
