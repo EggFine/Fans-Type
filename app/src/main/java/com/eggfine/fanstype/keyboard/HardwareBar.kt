@@ -99,6 +99,7 @@ class HardwareBar(
     }
 
     fun showMessage(message: String) {
+        if (message.isNotEmpty()) suggestions = emptyList() // they would hide it
         bar.message = message
         if (candidates.isEmpty()) show()
     }
