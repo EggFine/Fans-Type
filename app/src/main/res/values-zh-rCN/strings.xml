@@ -128,6 +128,7 @@
     <string name="key_split">分离</string>
     <string name="too_narrow_to_split">屏幕太窄，横屏时才能左右分离</string>
     <string name="move_keyboard">移动键盘</string>
+    <string name="resize_keyboard">调整键盘大小</string>
     <string name="dock">放回屏幕底部</string>
     <string name="shift_off">已关闭</string>
     <string name="shift_on">已打开</string>
