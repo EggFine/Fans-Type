@@ -6,8 +6,11 @@ internal object RimeNative {
         System.loadLibrary("fanstype")
     }
 
-    /** Returns 0 when the dictionary cannot be loaded. [schema] is that of a [Spelling], and [fuzzy] has one bit for each [FuzzyPinyin]. */
-    @JvmStatic external fun open(sharedDir: String, userDir: String, schema: String, fuzzy: Int): Long
+    /**
+     * Returns 0 when the dictionary cannot be loaded. [schema] is that of a [Spelling], [fuzzy] has one bit for each
+     * [FuzzyPinyin], and [scheme] is the [DoublePinyin] for [Spelling.CUSTOM].
+     */
+    @JvmStatic external fun open(sharedDir: String, userDir: String, schema: String, fuzzy: Int, scheme: String): Long
     @JvmStatic external fun close(handle: Long)
     @JvmStatic external fun process(handle: Long, key: Int): Boolean
     @JvmStatic external fun select(handle: Long, index: Int)

@@ -7,7 +7,7 @@ data class Phrase(val shortcut: String, val text: String)
 internal fun phraseTable(phrases: List<Phrase>, spelling: Spelling = Spelling.FULL) = buildString {
     append("# no comment\n") // exactly this turns comments off: a phrase may begin with # as well
     phrases.forEachIndexed { index, (letters, text) ->
-        val shortcut = if (spelling == Spelling.NINE_KEYS) Spelling.nineKeysFor(letters) else letters
+        val shortcut = spelling.keysFor(letters)
         val line = text.map { if (it.isISOControl()) ' ' else it }.joinToString("")
         append(line).append('\t').append(shortcut).append('\t').append(phrases.size - index).append('\n')
     }

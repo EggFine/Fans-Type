@@ -12,6 +12,9 @@ enum class Spelling(val id: String, internal val schema: String, keys: String = 
 
     /** Full Pinyin, but each key has three or four letters and the engine works out which one is meant. */
     NINE_KEYS("nine", "fanstype_nine"),
+
+    /** The same with two letters on most keys, which are where they are on the usual keyboard. */
+    FOURTEEN_KEYS("fourteen", "fanstype_fourteen"),
     FLYPY(
         "flypy", "fanstype_flypy",
         "q=iu w=ei r=uan t=ue y=un u=sh i=ch o=uo p=ie s=ong,iong d=ai f=en g=eng h=ang j=an k=ing,uai l=iang,uang " +
@@ -46,7 +49,10 @@ enum class Spelling(val id: String, internal val schema: String, keys: String = 
         "jiajia", "fanstype_jiajia",
         "q=ing w=ei r=en t=eng y=ong,iong u=ch i=sh o=uo p=ou s=ai d=ao f=an g=ang h=iang,uang j=ian k=iao l=in " +
             "z=un x=uai,ue c=uan v=zh,ui b=ia,ua n=iu m=ie",
-    );
+    ),
+
+    /** Double Pinyin where the keys stand for what the user wants, see [DoublePinyin]. */
+    CUSTOM("custom", "fanstype_custom");
 
     /** What a key stands for besides its own letter, at most two sounds. */
     val sounds: Map<String, List<String>> =
@@ -55,17 +61,27 @@ enum class Spelling(val id: String, internal val schema: String, keys: String = 
     /** Whether a syllable may end with a semicolon, which the usual letters do not have. */
     val needsSemicolon get() = SEMICOLON in sounds
 
+    /** What is on each of the keys with several letters, or nothing when every letter has its own. */
+    val letterKeys: List<String> get() = when (this) {
+        NINE_KEYS -> NINE
+        FOURTEEN_KEYS -> FOURTEEN
+        else -> emptyList()
+    }
+
+    /** The [letters] of a word as the engine knows the keys that it is typed with. */
+    internal fun keysFor(letters: String) =
+        letters.map { letter -> letterKeys.find { letter.uppercaseChar() in it }?.first() ?: letter }.joinToString("")
+
     companion object {
         const val SEMICOLON = ";"
 
         /** The letters on nine keys. A key is known to the engine by its first letter. */
         val NINE = listOf("ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
 
-        /** The keys that a word is typed with on nine keys, as the engine knows them. */
-        internal fun nineKeysFor(letters: String) =
-            letters.map { letter -> NINE.find { letter.uppercaseChar() in it }?.first() ?: letter }.joinToString("")
+        /** The same on fourteen keys. */
+        val FOURTEEN = listOf("QW", "ER", "TY", "UI", "OP", "AS", "DF", "GH", "JK", "L", "ZX", "CV", "BN", "M")
 
-        /** Whether what the engine shows on nine keys is nothing but whole syllables, without names of keys that are left over. */
+        /** Whether what the engine shows for such keys is nothing but whole syllables, without names of keys that are left over. */
         internal fun isPinyin(shown: String) = shown.split(' ').all { part -> part.none(Char::isUpperCase) && part.any { it in "aeiouv" } }
     }
 }

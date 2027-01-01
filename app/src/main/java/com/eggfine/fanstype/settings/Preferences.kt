@@ -5,6 +5,7 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.designOf
 import com.eggfine.fanstype.design.toJson
+import com.eggfine.fanstype.engine.DoublePinyin
 import com.eggfine.fanstype.engine.EngineChoices
 import com.eggfine.fanstype.engine.FuzzyPinyin
 import com.eggfine.fanstype.engine.Phrase
@@ -110,7 +111,23 @@ class Preferences(context: Context) {
 
     var spelling: Spelling
         get() = store.getString(SPELLING, null).let { id -> Spelling.entries.find { it.id == id } } ?: Spelling.FULL
-        set(spelling) = store.edit().putString(SPELLING, spelling.id).apply()
+        set(spelling) {
+            val old = this.spelling
+            val editor = store.edit().putString(SPELLING, spelling.id)
+            if (spelling.letterKeys.isNotEmpty()) editor.putString(FEW_KEYS, spelling.id)
+            // The first time, one's own scheme is the one that was in use
+            if (spelling == Spelling.CUSTOM && !store.contains(SCHEME)) DoublePinyin.BUILT_IN[old]?.let { editor.putString(SCHEME, it.toString()) }
+            editor.apply()
+        }
+
+    /** What the user types on fewer keys with, the last time they did. */
+    val fewKeys: Spelling
+        get() = store.getString(FEW_KEYS, null).let { id -> Spelling.entries.find { it.id == id } } ?: Spelling.NINE_KEYS
+
+    /** For [Spelling.CUSTOM]. */
+    var scheme: DoublePinyin
+        get() = store.getString(SCHEME, null)?.let(DoublePinyin::parse) ?: DoublePinyin.BUILT_IN.getValue(Spelling.FLYPY)
+        set(scheme) = store.edit().putString(SCHEME, scheme.toString()).apply()
 
     val fuzzy: Set<FuzzyPinyin> get() = FuzzyPinyin.entries.filterTo(mutableSetOf(), ::isFuzzy)
 
@@ -133,7 +150,7 @@ class Preferences(context: Context) {
         store.edit().putString(PHRASES, (phrases + newPhrases).distinct().toJson()).putString(PINS, (pins + newPins).distinct().toJson())
             .putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
 
-    val engineChoices get() = EngineChoices(spelling, fuzzy, phrases)
+    val engineChoices get() = EngineChoices(spelling, fuzzy, phrases, scheme.takeIf { spelling == Spelling.CUSTOM })
 
     /**
      * Calls back on the main thread after every change.
@@ -143,7 +160,7 @@ class Preferences(context: Context) {
         val listener = OnSharedPreferenceChangeListener { _, key ->
             onChange(
                 when {
-                    key == null || key.startsWith(FUZZY) || key == PHRASES || key == SPELLING || key == IMPORTS -> Setting.ENGINE
+                    key == null || key.startsWith(FUZZY) || key == PHRASES || key == SPELLING || key == SCHEME || key == IMPORTS -> Setting.ENGINE
                     key == DESIGN -> Setting.DESIGN
                     else -> Setting.OTHER
                 },
@@ -161,6 +178,8 @@ class Preferences(context: Context) {
         const val PHRASES = "phrases"
         const val PINS = "pins"
         const val SPELLING = "spelling"
+        const val FEW_KEYS = "few_keys"
+        const val SCHEME = "double_pinyin"
         const val IMPORTS = "imports"
     }
 }

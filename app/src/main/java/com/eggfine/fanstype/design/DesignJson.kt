@@ -88,6 +88,7 @@ private val Board.id
     get() = when (this) {
         Board.LETTERS -> "letters"
         Board.NINE_KEYS -> "nineKeys"
+        Board.FOURTEEN_KEYS -> "fourteenKeys"
         Board.SYMBOLS -> "symbols"
         Board.NUMBER -> "number"
         Board.PHONE -> "phone"
@@ -128,7 +129,7 @@ private fun keysOf(json: JSONArray?, most: Int) = json?.objects { optJSONObject(
 private fun keyOf(json: JSONObject): Key? {
     val action = KeyAction.entries.find { it.name == json.optString("action") } ?: return null
     val label = json.optString("label").cut()
-    if (action.typesLabel && label.isEmpty() || action == KeyAction.NINE && label !in Spelling.NINE) return null
+    if (action.typesLabel && label.isEmpty() || action == KeyAction.NINE && label !in Spelling.NINE && label !in Spelling.FOURTEEN) return null
     val width = json.optDouble("width", 1.0).takeIf { it.isFinite() } ?: 1.0
     val held = heldOf(json.optJSONArray("held")).orEmpty()
     return Key(action, label, width.toFloat().coerceIn(Design.WIDTHS), held, heldOf(json.optJSONArray("heldInChinese")) ?: held)

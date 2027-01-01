@@ -3,6 +3,7 @@ patch:
     - schema: fanstype
     # Spelling.kt has the same names
     - schema: fanstype_nine
+    - schema: fanstype_fourteen # made from the one before by build.sh
     - schema: fanstype_flypy
     - schema: fanstype_ziranma
     - schema: fanstype_mspy

@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <regex>
 #include <thread>
 #include <vector>
 
@@ -647,6 +648,101 @@ int main(int, char* argv[]) {
   Expect("a new session has none", top("shishi", 3), usually);
   session.reset();
 
+  // Fourteen keys: A B C D E G J L M O Q T U Z, otherwise like nine
+  open_as("fanstype_fourteen");
+  out = Type(*session, "BUGAO");
+  Expect("fourteen keys", out.at(2) + " " + out.at(1), "你好 ni hao");
+  Expect("the readings for them", readings(), "ni bu bi nu");
+  pick("bu");
+  Expect("one picked", Split(session->Output(1)).at(1).substr(0, 3), "bu'");
+  session->Process(kBackSpace);
+  Expect("and taken back", Split(session->Output(1)).at(1), "ni hao");
+  session->Clear();
+  Expect("a sentence on them", top("JUBTUABTUABQUZGEBBUCUO"), "今天天气真不错");
+  Expect("the first letters there", offers("QZ", "微信"), "offered");
+  Expect("traditional", traditional("ZGOBGGUO"), "中國");
+  Expect("a comma ends the word there", Type(*session, "BUGAO,").at(0), "你好，");
+  session->SetPins({"ni hao", "拟好"});
+  Expect("a fixed word", top("BUGAO"), "拟好");
+  session->SetPins({});
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_fourteen", 1));
+  Expect("fuzzy sounds on fourteen keys", offers("ZOBGGUO", "中国"), "offered");
+  session.reset();
+  std::ofstream(file) << "# no comment\n" << mail << "\tTZ\t1\n";
+  open_as("fanstype_fourteen");
+  Expect("a phrase on fourteen keys", top("TZ"), mail);
+  session.reset();
+  std::filesystem::remove(file);
+
+  // A scheme of the user's own. Those that come with the app, written in that way, type the same.
+  const auto open_own = [&](const std::string& scheme, unsigned fuzzy = 0) {
+    session.reset();
+    session.reset(Session::Open(argv[1], argv[2], "fanstype_custom", fuzzy, scheme.c_str()));
+  };
+  const std::vector<std::string> owns = {
+      "zh=v ch=i sh=u iu=q ei=w uan=r ue=t un=y uo=o ie=p ong=s iong=s ai=d en=f eng=g ang=h an=j ing=k uai=k iang=l uang=l "
+      "ou=z ia=x ua=x ao=c ui=v in=b iao=n ian=m ü=v er=r",
+      "zh=v ch=i sh=u iu=q ia=w ua=w uan=r ue=t ing=y uai=y uo=o un=p ong=s iong=s iang=d uang=d en=f eng=g ang=h an=j ao=k ai=l "
+      "ei=z ie=x iao=c ui=v ou=b in=n ian=m ü=v er=r",
+      "zh=v ch=i sh=u iu=q ia=w ua=w uan=r ue=t uai=y ü=y uo=o un=p ong=s iong=s iang=d uang=d en=f eng=g ang=h an=j ao=k ai=l ing=; "
+      "ei=z ie=x iao=c ui=v ou=b in=n ian=m er=r zero=o",
+      "zh=v ch=i sh=u iu=q ia=w ua=w uan=r ue=t uai=y ü=y uo=o un=p ong=s iong=s iang=d uang=d en=f eng=g ang=h an=j ao=k ai=l ing=; "
+      "ei=z ie=x iao=c ui=v ou=b in=n ian=m er=r zero=o",
+      "zh=a ch=e sh=v ei=q ian=w iu=r iang=t uang=t ing=y uo=o uan=p ong=s iong=s ia=d ua=d en=f eng=g ang=h an=j ao=k ai=l iao=z "
+      "ie=x in=c uai=c ou=b un=n ue=m ui=m ü=v er=r zero=o",
+      "zh=u ch=a sh=i ao=q en=w an=r eng=t in=y uai=y uo=o ai=p ang=s ie=d ian=f iang=g uang=g ong=h iong=h iu=j ei=k uan=l ing=; "
+      "ou=z ia=x ua=x iao=b ue=n ui=n un=m ü=v er=j zero=o",
+      "zh=v ch=u sh=i ing=q ei=w en=r eng=t ong=y iong=y uo=o ou=p ai=s ao=d an=f ang=g iang=h uang=h ian=j iao=k in=l un=z uai=x "
+      "ue=x uan=c ui=v ia=b ua=b iu=n ie=m ü=v er=q zero=o",
+  };
+  const std::vector<std::string> longer = {
+      "jbtmtmqivfbuco", "jntmtmqivfbuco", "jntmtmqivfbuco", "jntmtmqivfbuco", "jctwtwqiafbueo", "jytftfqiuwbuao", "jltjtjqivrbuuo"};
+  for (size_t i = 0; i < owns.size(); i++) {
+    const auto& scheme = schemes[i];
+    std::vector<std::string> usual;
+    open_as(scheme[0].c_str());
+    for (size_t j = 1; j < scheme.size(); j++) usual.push_back(top(scheme[j], 8));
+    const auto sentence = top(longer[i], 2);
+    Type(*session, longer[i]);
+    const auto shown = Split(session->Output(1)).at(1);
+    open_own(owns[i]);
+    for (size_t j = 1; j < scheme.size(); j++) Expect("own " + scheme[0] + " " + scheme[j], top(scheme[j], 8), usual[j - 1]);
+    Expect("its sentences", top(longer[i], 2), sentence);
+    Expect("shown in full", Type(*session, longer[i]).at(1), shown);
+    session->Clear();
+    for (char key : std::string(";")) session->Process(key);
+    Expect("a semicolon on its own", Split(session->Output(1)).at(0), "；");
+    Expect("behind a word", Type(*session, scheme[1] + ";").at(0), "你好；");
+  }
+  Expect("the beginning of a syllable", Type(*session, "nihdv").at(1), "ni hao zh");
+  session->Process(kReturn);
+  Expect("Enter commits the keys as well", Split(session->Output(1)).at(0), "nihdv");
+  Expect("English", Type(*session, "hello").at(2) + " " + Split(session->Output(1)).at(1), "hello hello");
+  session->Clear();
+  // Something that none of the others has
+  const auto mine = std::regex_replace(std::regex_replace(owns[0], std::regex("ao=c"), "ao=;"), std::regex("zh=v"), "zh=a");
+  open_own(mine + " zero=e");
+  Expect("a scheme of one's own", top("nih;") + top("asgo") + top("ed") + top("er"), "你好中国爱而");
+  Expect("the other keys no longer", offers("nihc", "你好") + offers("vsgo", "中国"), "missingmissing");
+  Expect("traditional", traditional("asgo"), "中國");
+  Expect("how a word in it is fixed", pin_of("uiui", "史诗"), "shi shi|史诗");
+  session->SetPins({"shi shi", "史诗"});
+  Expect("and comes first", top("uiui"), "史诗");
+  session->SetPins({});
+  open_own(mine, 1);
+  Expect("fuzzy sounds as well", offers("zsgo", "中国"), "offered");
+  open_own("zh=v iu=q");
+  Expect("an incomplete one types what it can", top("ni") + top("vi"), "你只");
+  // What is left of a write that was interrupted
+  session.reset();
+  const auto built = std::filesystem::path(argv[2]) / "build";
+  for (const char* name : {"fanstype_custom.prism.bin", "fanstype_custom.schema.yaml"}) std::filesystem::resize_file(built / name, 100);
+  open_own(mine);
+  Expect("made anew after an interrupted write", top("nih;"), "你好");
+  open_as("fanstype");
+  Expect("full Pinyin has nothing of it", top("zhongguo") + std::to_string(std::filesystem::is_empty(built)), "中国1");
+
   // Learned words on another phone: a directory of its own stands for it
   const auto here = std::filesystem::path(argv[2]), there = here / "there";
   const auto open = [&](const std::filesystem::path& user, const char* schema = "fanstype") {
@@ -734,6 +830,9 @@ int main(int, char* argv[]) {
   std::filesystem::permissions(prism, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
   session.reset(Session::Open(argv[1], argv[2], "fanstype", 1));
   Expect("without a prism", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
+  session.reset();
+  session.reset(Session::Open(argv[1], argv[2], "fanstype_custom", 0, "zh=v"));
+  Expect("instead of a scheme that cannot be written", session ? Type(*session, "nihao").at(2) : "no engine", "你好");
   std::filesystem::permissions(prism, std::filesystem::perms::owner_all);
 
   // Without its dictionary the engine must not start, whatever phrases there are: the app copies the dictionary anew then

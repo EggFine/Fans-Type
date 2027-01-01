@@ -53,6 +53,7 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Amount
 import com.eggfine.fanstype.design.Design
 import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.engine.DoublePinyin
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.Board
 import com.eggfine.fanstype.keyboard.EditAction
@@ -290,7 +291,7 @@ internal fun KeyboardPreview(
             ::PreviewFrame, Modifier.clip(RoundedCornerShape(16.dp)),
             update = {
                 it.highest = highest
-                it.show(settings.preferences, design, isDark, words, board, picked, spelling, onPick, Configuration(configuration))
+                it.show(settings.preferences, design, isDark, words, board, picked, spelling, settings.current.scheme, onPick, Configuration(configuration))
             },
         )
     }
@@ -318,7 +319,7 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
 
     fun show(
         preferences: Preferences, design: Design, isDark: Boolean?, words: List<String>, board: Board, picked: Int,
-        spelling: Spelling, onPick: ((Int) -> Unit)?, configuration: Configuration,
+        spelling: Spelling, scheme: DoublePinyin, onPick: ((Int) -> Unit)?, configuration: Configuration,
     ) {
         val wanted = listOf(design, isDark, words, board, configuration)
         if (wanted != shown) {
@@ -338,8 +339,9 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
         input.traditional = preferences.traditional
         val keyboard = input.keyboard
         keyboard.picked = picked
+        keyboard.scheme = scheme
         keyboard.spelling = spelling
-        keyboard.nineKeys = spelling == Spelling.NINE_KEYS
+        keyboard.nineKeys = spelling.letterKeys.isNotEmpty()
         keyboard.onPick = onPick
     }
 

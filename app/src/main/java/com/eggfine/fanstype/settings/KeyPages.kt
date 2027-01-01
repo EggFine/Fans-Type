@@ -68,6 +68,7 @@ private val Board.title
     @StringRes get() = when (this) {
         Board.LETTERS -> R.string.letters
         Board.NINE_KEYS -> R.string.nine_keys
+        Board.FOURTEEN_KEYS -> R.string.fourteen_keys
         Board.SYMBOLS -> R.string.symbols
         Board.NUMBER -> R.string.numbers
         Board.PHONE -> R.string.phone
@@ -75,11 +76,11 @@ private val Board.title
     }
 
 /** What the usual keys for these show; the others have a picture or a name. */
-private fun labelOf(action: KeyAction) = when (action) {
+private fun labelOf(action: KeyAction, board: Board) = when (action) {
     KeyAction.SYMBOLS -> "?123"
     KeyAction.LETTERS -> "ABC"
     KeyAction.DIGITS -> "123"
-    KeyAction.NINE -> Spelling.NINE.first()
+    KeyAction.NINE -> board.letterKeys.firstOrNull() ?: Spelling.NINE.first()
     KeyAction.TEXT, KeyAction.READING, KeyAction.SEPARATOR -> "，"
     else -> ""
 }
@@ -110,6 +111,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
             }
             if (board.isPad) Note(stringResource(R.string.pad_hint))
             if (board == Board.NINE_KEYS) Note(stringResource(R.string.nine_hint))
+            if (board == Board.FOURTEEN_KEYS) Note(stringResource(R.string.fourteen_hint))
         }
         if (position == null) {
             Group {
@@ -123,7 +125,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
                 }
                 ArrowPreference(
                     stringResource(R.string.add_row), enabled = rows.size < Design.MAX_ROWS,
-                    onClick = { change(rows + listOf(listOf(Key(KeyAction.TEXT, labelOf(KeyAction.TEXT)))), rows.sumOf { it.size }) },
+                    onClick = { change(rows + listOf(listOf(Key(KeyAction.TEXT, labelOf(KeyAction.TEXT, board)))), rows.sumOf { it.size }) },
                 )
             }
         } else {
@@ -136,7 +138,7 @@ internal fun KeysPage(settings: SettingsState, onBack: () -> Unit) {
                 canAdd = rows[row].size < Design.MAX_KEYS_IN_ROW,
                 onMove = { step -> rows.moving(row, column, step).let { (moved, at) -> change(moved, at) } },
                 onAdd = {
-                    val added = rows[row].toMutableList().apply { add(column + 1, Key(KeyAction.TEXT, labelOf(KeyAction.TEXT))) }
+                    val added = rows[row].toMutableList().apply { add(column + 1, Key(KeyAction.TEXT, labelOf(KeyAction.TEXT, board))) }
                     change(rows.replacing(row) { added }, picked!! + 1)
                 },
                 onRemove = { change(rows.replacing(row) { keys -> keys.filterIndexed { index, _ -> index != column } }, null) },
@@ -210,19 +212,20 @@ private fun KeyRows(key: Key, board: Board, onChange: (Key) -> Unit) {
     val hasChinese = board.hasBothLanguages
     var asks by rememberSaveable { mutableStateOf<KeyText?>(null) }
     // Several letters on a key mean nothing on the other pages
-    val actions = KeyAction.entries.filter { it != KeyAction.NINE || board == Board.NINE_KEYS || key.action == it }
+    val actions = KeyAction.entries.filter { it != KeyAction.NINE || board.letterKeys.isNotEmpty() || key.action == it }
     OverlayDropdownPreference(
         actions.map { stringResource(it.title) }, actions.indexOf(key.action), stringResource(R.string.key_action),
         onSelectedIndexChange = {
             val action = actions[it]
             // The width stays, but nothing else has a meaning for another action
-            if (action != key.action) onChange(Key(action, labelOf(action), key.weight))
+            if (action != key.action) onChange(Key(action, labelOf(action, board), key.weight))
         },
     )
     if (key.action == KeyAction.NINE) {
+        val letterKeys = board.letterKeys.ifEmpty { Spelling.NINE }
         OverlayDropdownPreference(
-            Spelling.NINE, Spelling.NINE.indexOf(key.label), stringResource(R.string.key_letters),
-            onSelectedIndexChange = { onChange(key.copy(label = Spelling.NINE[it])) },
+            letterKeys, letterKeys.indexOf(key.label), stringResource(R.string.key_letters),
+            onSelectedIndexChange = { onChange(key.copy(label = letterKeys[it])) },
         )
     }
     if (key.action.typesLabel) ArrowPreference(stringResource(R.string.key_text), summary = key.label, onClick = { asks = KeyText.TAP })

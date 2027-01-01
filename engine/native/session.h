@@ -20,14 +20,15 @@ class Session {
   // Snapshots from Words in user_dir/import are added to the learned words, and deleted.
   // schema is one of those in data/default.custom.yaml: how the keys spell a syllable.
   // fuzzy says which sounds count as the same: one bit for each pair in kFuzzy, in session.cc.
+  // scheme belongs to the schema "fanstype_custom", which is made here: the user's own double Pinyin, see double_pinyin.h.
   // Returns null when the dictionary cannot be loaded.
-  static Session* Open(const char* shared_dir, const char* user_dir, const char* schema, unsigned fuzzy);
+  static Session* Open(const char* shared_dir, const char* user_dir, const char* schema, unsigned fuzzy, const char* scheme = "");
   ~Session();
   Session(const Session&) = delete;
   Session& operator=(const Session&) = delete;
 
   // key is an X11 key code. Returns whether the engine used it. With the schema for nine keys, which are the letters
-  // A D G J M P T W, the text being composed is shown in Pinyin.
+  // A D G J M P T W, or for fourteen, A B C D E G J L M O Q T U Z, the text being composed is shown in Pinyin.
   bool Process(int key);
   // Picks a candidate counted from the first one, whatever page librime thinks it shows.
   void Select(int index);
@@ -38,7 +39,7 @@ class Session {
   std::string PinAt(int index);
   // All words that are fixed, each as from PinAt, the first one first. A word that is being typed goes on with them.
   void SetPins(const std::vector<std::string>& pins);
-  // What the next keys may spell, on nine keys only. The likely ones come first, then those for more keys.
+  // What the next keys may spell, only where there are several letters on a key. The likely ones come first, then those for more keys.
   std::vector<std::string> Readings();
   // Settles for one of them. A Backspace right after it takes that back.
   void PickReading(int index);
@@ -70,8 +71,9 @@ class Session {
   RimeApi* api_;
   RimeSessionId id_;
   std::shared_ptr<rime::LevelDb> words_;
-  // On nine keys: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
+  // With several letters on a key: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
   std::map<std::string, std::vector<std::string>> syllables_, initials_;
   std::string committed_;  // and not handed out yet
   std::string before_pick_;
+  bool is_own_ = false;  // whether the keys follow a scheme that the user has made
 };
