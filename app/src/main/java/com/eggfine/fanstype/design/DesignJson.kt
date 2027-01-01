@@ -45,7 +45,7 @@ internal fun designOf(json: JSONObject): Design {
         footer = footerOf(json.optJSONObject("footer")),
         capitals = json.optBoolean("capitals", default.capitals),
     )
-    for (board in Board.entries) rowsOf(json.optJSONArray(board.id))?.let { design = design.with(board, it) }
+    for (board in Board.entries) rowsOf(json.optJSONArray(board.id), board.letterKeys.ifEmpty { Spelling.NINE })?.let { design = design.with(board, it) }
     val amounts = json.optJSONObject("amounts") ?: JSONObject()
     for (amount in Amount.entries) if (amounts.optInt(amount.name, -1) >= 0) design = design.with(amount, amounts.getInt(amount.name))
     return design
@@ -119,9 +119,10 @@ private fun Key.toJson() = JSONObject().also {
     if (heldInChinese != held) it.put("heldInChinese", JSONArray(heldInChinese))
 }
 
-private fun rowsOf(json: JSONArray?): List<List<Key>>? = json
+/** @param letterKeys what a key with several letters can have on this page */
+private fun rowsOf(json: JSONArray?, letterKeys: List<String>): List<List<Key>>? = json
     ?.objects { optJSONArray(it) }
-    ?.map { keysOf(it, Design.MAX_KEYS_IN_ROW) }
+    ?.map { row -> keysOf(row, Design.MAX_KEYS_IN_ROW).filter { it.action != KeyAction.NINE || it.label in letterKeys } }
     ?.filter { it.isNotEmpty() }
     ?.take(Design.MAX_ROWS)
     ?.takeIf { it.isNotEmpty() }

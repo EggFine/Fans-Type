@@ -4,6 +4,13 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- No permission: to find another keyboard for speaking. -->
+    <queries>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

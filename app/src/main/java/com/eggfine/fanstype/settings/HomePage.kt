@@ -64,6 +64,7 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
     }
     Group {
         PageRow(R.drawable.ic_page_backup, Tint.TEAL, stringResource(R.string.backup), stringResource(R.string.backup_summary)) { onOpen(Page.BACKUP) }
+        PageRow(R.drawable.ic_page_typed, Tint.PINK, stringResource(R.string.typed), stringResource(R.string.typed_summary)) { onOpen(Page.TYPED) }
         PageRow(R.drawable.ic_page_about, Tint.GREY, stringResource(R.string.about)) { onOpen(Page.ABOUT) }
     }
 }

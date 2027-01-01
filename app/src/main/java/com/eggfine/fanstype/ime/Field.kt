@@ -30,6 +30,14 @@ internal fun isPassword(inputType: Int) = when (inputType and InputType.TYPE_MAS
 internal fun isWebAddress(inputType: Int) =
     inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && variation(inputType) == InputType.TYPE_TEXT_VARIATION_URI
 
+/** Whether whole words are written here at once, when a finger slides over their letters. Not where each letter counts. */
+internal fun takesWords(inputType: Int) = inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+    takesChinese(inputType) && !isWebAddress(inputType) && inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+
+/** What becomes of a whole word. Shift comes on by itself for one letter at a time, also where the field wants nothing but capitals. */
+internal fun capitalsFor(inputType: Int, shift: Capitals) =
+    if (shift == Capitals.FIRST && wantsCapitals(inputType) && inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) Capitals.ALL else shift
+
 /** Large digits for a field that takes nothing else. Null for the letters. */
 internal fun padFor(inputType: Int) = when (inputType and InputType.TYPE_MASK_CLASS) {
     InputType.TYPE_CLASS_NUMBER -> Board.NUMBER

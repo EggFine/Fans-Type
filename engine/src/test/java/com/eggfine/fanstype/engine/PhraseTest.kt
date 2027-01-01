@@ -11,9 +11,9 @@ class PhraseTest {
     }
 
     @Test
-    fun aShortcutIsTypedWithTheKeysOfItsLetters() {
-        assertEquals("# no comment\n我的邮箱\tWW\t1\n", phraseTable(listOf(Phrase("yx", "我的邮箱")), Spelling.NINE_KEYS))
-        assertEquals("# no comment\n我的邮箱\tTZ\t1\n", phraseTable(listOf(Phrase("yx", "我的邮箱")), Spelling.FOURTEEN_KEYS))
+    fun aShortcutIsTypedWithTheKeysOfItsLettersOrTheLettersThemselves() {
+        assertEquals("# no comment\n我的邮箱\tWW\t1\n我的邮箱\tyx\t1\n", phraseTable(listOf(Phrase("yx", "我的邮箱")), Spelling.NINE_KEYS))
+        assertEquals("# no comment\n我的邮箱\tTZ\t1\n我的邮箱\tyx\t1\n", phraseTable(listOf(Phrase("yx", "我的邮箱")), Spelling.FOURTEEN_KEYS))
     }
 
     @Test

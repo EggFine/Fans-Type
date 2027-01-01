@@ -18,6 +18,8 @@ import com.eggfine.fanstype.design.Amount
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.DoublePinyin
 import com.eggfine.fanstype.engine.Spelling
+import com.eggfine.fanstype.ime.Capitals
+import com.eggfine.fanstype.ime.Glide
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -44,6 +46,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** That finger has slid to the left and lifted there: the text is to be cleared. */
     var onClear: () -> Unit = {}
+
+    /** Asked when a finger goes down: what finds the word if it slides over the letters of one, or null where none is to be written like that. */
+    var onGlide: () -> Glide? = { null }
+
+    /** What such a finger may have meant, the likeliest first. */
+    var onWords: (List<String>, Capitals) -> Unit = { _, _ -> }
 
     /** The user has chosen the one of the [readings] at this position. */
     var onReading: (Int) -> Unit = {}
@@ -116,6 +124,25 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
 
     private fun layoutOf(board: Board) = look.layoutOf(board, hidesGlobe)
+
+    /** Whether the keys are in two halves at the edges, as far as the screen is wide enough. */
+    var isSplit = false
+        set(value) {
+            if (field == value) return
+            field = value
+            placeKeys()
+            invalidate()
+            accessibility.keysChanged()
+        }
+
+    /** How wide a letter key is then, or 0. */
+    private val splitKey get() = if (isSplit && canSplit(context)) splitKeyWidth((width - insets.left - insets.right) / density) * density else 0f
+
+    /** The gap between the halves belongs to no key. */
+    internal fun keyAt(x: Float, y: Float) = when (val key = splitKey) {
+        0f -> keys.keyAt(x, y)
+        else -> keys.keyAt(x.coerceIn(insets.left.toFloat(), maxOf(insets.left, width - insets.right).toFloat()), y, key * SPLIT_REACH)
+    }
 
     /** The syllables to choose from, on the keys for [KeyAction.READING]. */
     var readings = emptyList<String>()
@@ -232,6 +259,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private val popupCellWidth = resources.getDimension(R.dimen.keyboard_popup_cell_width)
     private val slideStep = look.slideStep
     private val density = resources.displayMetrics.density
+    private val glider = Glider(look, density)
     private val holdDelay =
         if (look.design.isSet(Amount.HOLD_DELAY)) look.design[Amount.HOLD_DELAY] else ViewConfiguration.getLongPressTimeout()
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -355,15 +383,24 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         if (width == 0) return
         // Beside a cutout in landscape the keys move inwards
         val keysWidth = (width - insets.left - insets.right).toFloat()
-        keys = layout.place(keysWidth, keysHeight.toFloat())
+        keys = layout.place(keysWidth, keysHeight.toFloat(), splitKey)
             .map { it.copy(left = it.left + insets.left, right = it.right + insets.left) }
         for (key in keys) {
             logAsKey("${key.key.action} ${key.key.label}", key)
         }
+        keepEdges()
+    }
+
+    /**
+     * At the edge of the screen a finger sliding from Backspace or over a word would otherwise mean the system's Back.
+     * To be called when [onGlide] may have another answer than before.
+     */
+    fun keepEdges() {
         if (context !is InputMethodService) return
-        // At the edge of the screen a finger sliding from Backspace would otherwise mean the system's Back
-        systemGestureExclusionRects = if (!feedback.swipesToClear) emptyList() else keys.filter { it.key.action == KeyAction.BACKSPACE }
-            .map { Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+        val backspaces = if (feedback.swipesToClear) keys.filter { it.key.action == KeyAction.BACKSPACE } else emptyList()
+        val glides = !chinese && onGlide() != null && letterPlaces(keys) != null
+        val letters = if (glides) edgeLetters(keys, insets.left.toFloat(), (width - insets.right).toFloat(), MOST_KEPT * density, backspaces) else emptyList()
+        systemGestureExclusionRects = (backspaces + letters).map { Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
     }
 
     /** The height of the keys when this view was last laid out. */
@@ -450,6 +487,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
         enlarged?.let { drawEnlarged(canvas, it) }
         popup?.let { drawPopup(canvas, it) }
+        if (glider.draw(canvas, width, height)) postInvalidateOnAnimation()
     }
 
     private fun cornerOf(key: Key): String? {
@@ -661,7 +699,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 press(event.getPointerId(index), event.getX(index), event.getY(index) + newRows) // not before the last key is released
             }
 
-            MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
+            MotionEvent.ACTION_MOVE -> if (!glides(event)) for (i in 0 until event.pointerCount) {
                 slide(event.getPointerId(i), event.getX(i), event.getY(i) + newRows)
             }
 
@@ -673,11 +711,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     }
 
     private fun press(pointer: Int, x: Float, y: Float) {
-        val key = keys.keyAt(x, y) ?: return
+        val key = keyAt(x, y) ?: return
         pressed[pointer] = key
         startX = x
         startY = y
         maySwipeUp = feedback.swipesUp
+        glider.press(pointer, x, y, key, keys, if (chinese || key.key.action != KeyAction.TEXT) null else onGlide())
         hold(pointer, x)
         feedback.press(this, key.key.action)
         if (key.key.action == KeyAction.BACKSPACE) {
@@ -722,7 +761,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         if (from.key.action == KeyAction.SPACE && pointer == holding && slideCursor(x)) return
         if (from.key.action == KeyAction.READING && pointer == holding && mayScroll && slideReadings(from, y - newRows)) return
         if (pointer == holding && maySwipeUp && slideUp(from, x, y)) return
-        val to = keys.keyAt(x, y) ?: return
+        val to = keyAt(x, y) ?: return
         if (to.key.action == KeyAction.BACKSPACE) return
         pressed[pointer] = to
         if (pointer != holding) return
@@ -733,6 +772,34 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         mayScroll = false // it is on its way to the right key
         maySwipeUp = false
         hold(pointer, x)
+    }
+
+    /** Returns whether the finger slides over the letters of a word. Once it does, it is on no key any more. */
+    private fun glides(event: MotionEvent): Boolean {
+        val index = event.findPointerIndex(holding)
+        if (index < 0 || popup != null || moveCursor != null) return false // one that slid on to the space bar stays with the cursor
+        val isSign = swipedTo != null || isGoingUp(event.getX(index) - startX, startY - event.getY(index) - newRows) && pressed[holding]?.let { signOf(it.key) } != null
+        if (!glider.follow(event, index, newRows, mayBeSign = maySwipeUp && isSign)) return false
+        if (pressed.remove(holding) == null) return true
+        swipedTo = null
+        enlarged = null
+        removeCallbacks(shrink)
+        removeCallbacks(openPopup)
+        return true
+    }
+
+    /** Writes the word, as far as there is one. */
+    private fun endGlide() {
+        val words = glider.end()
+        if (words.isEmpty()) return
+        val capitals = when (shift) {
+            Shift.OFF -> Capitals.NONE
+            Shift.ONCE -> Capitals.FIRST
+            Shift.LOCKED -> Capitals.ALL
+        }
+        shiftTappedAt = 0
+        if (shift == Shift.ONCE) setShift(Shift.OFF) // as for a single letter
+        onWords(words, capitals)
     }
 
     /** Returns whether the finger stays on its key, as it does while it goes up to the sign in the corner. */
@@ -759,7 +826,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** Backspace has already acted, so the finger never leaves it for another key. Sliding back changes the user's mind. */
     private fun slideToClear(x: Float) {
-        val clears = feedback.swipesToClear && startX - x >= clearDistance((width - insets.left - insets.right).toFloat())
+        val clears = feedback.swipesToClear && startX - x >= clearDistance(if (splitKey > 0) splitKey * KeyboardLayout.COLUMNS else (width - insets.left - insets.right).toFloat())
         if (clears == isClearing) return
         isClearing = clears
         removeCallbacks(repeatBackspace) // for good: the finger is no longer on the key
@@ -803,6 +870,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     }
 
     private fun release(pointer: Int) {
+        if (glider.isFollowing(pointer)) return endGlide()
         val key = pressed.remove(pointer)?.key ?: return
         if (pointer == holding) {
             if (enlarged != null) postDelayed(shrink, SHRINK_DELAY_MS)
@@ -825,9 +893,13 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         isClearing = false
     }
 
-    private fun releaseAll() = pressed.keys.toList().forEach(::release)
+    private fun releaseAll() {
+        if (glider.isOn) endGlide()
+        pressed.keys.toList().forEach(::release)
+    }
 
     private fun cancelTouches() {
+        glider.cancel()
         pressed.clear()
         popup = null
         enlarged = null
@@ -912,6 +984,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         internal const val REPEAT_DELAY_MS = 400L
         internal const val REPEAT_INTERVAL_MS = 50L
 
+        /** In dp, for each edge of the screen. The system does not leave more to an app. */
+        private const val MOST_KEPT = 200
+
         /** A quick tap would otherwise be over before the enlarged key is seen. */
         private const val SHRINK_DELAY_MS = 70L
 
@@ -973,6 +1048,8 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.UNDO -> R.string.key_undo
     KeyAction.HIDE -> R.string.key_hide
     KeyAction.ONE_HANDED -> R.string.key_one_handed
+    KeyAction.FLOATING -> R.string.key_floating
+    KeyAction.SPLIT -> R.string.key_split
     KeyAction.SETTINGS -> R.string.key_settings
     KeyAction.EMOJI -> R.string.key_emoji
     KeyAction.CLIPBOARD -> R.string.key_clipboard
@@ -980,6 +1057,7 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.EDITING -> R.string.key_editing
     KeyAction.TRADITIONAL -> R.string.traditional
     KeyAction.PHRASES -> R.string.key_phrases
+    KeyAction.VOICE -> R.string.key_voice
     KeyAction.MORE -> R.string.key_more
     else -> null
 }

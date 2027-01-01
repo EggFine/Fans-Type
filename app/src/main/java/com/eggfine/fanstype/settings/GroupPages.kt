@@ -63,10 +63,18 @@ internal fun LookPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Page
             stringResource(if (settings.design.footer.isOn) R.string.on else R.string.off),
         ) { onOpen(Page.FOOTER) }
         val preferences = settings.current
+        val hands = OneHanded.entries.size // in front of the other forms, as none of them is for one hand
         OverlayDropdownPreference(
-            listOf(stringResource(R.string.one_handed_off), stringResource(R.string.one_handed_left), stringResource(R.string.one_handed_right)),
-            preferences.oneHanded.ordinal, stringResource(R.string.one_handed), startAction = { RowIcon(R.drawable.ic_page_hand, Tint.PINK) },
-            onSelectedIndexChange = { preferences.oneHanded = OneHanded.entries[it] },
+            listOf(R.string.form_docked, R.string.one_handed_left, R.string.one_handed_right, R.string.form_floating, R.string.form_split).map { stringResource(it) },
+            if (preferences.form == Form.DOCKED) preferences.oneHanded.ordinal else hands - 1 + preferences.form.ordinal,
+            stringResource(R.string.form), summary = stringResource(R.string.form_summary), startAction = { RowIcon(R.drawable.ic_page_hand, Tint.PINK) },
+            onSelectedIndexChange = {
+                when (it) {
+                    0 -> preferences.form = Form.DOCKED
+                    in 1 until hands -> preferences.oneHanded = OneHanded.entries[it]
+                    else -> preferences.form = Form.entries[it - hands + 1]
+                }
+            },
         )
     }
 }
@@ -102,6 +110,7 @@ internal fun TypingPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Pa
         SwitchPreference(
             preferences.suggests, { preferences.suggests = it }, stringResource(R.string.suggestions), summary = stringResource(R.string.suggestions_summary),
         )
+        SwitchPreference(preferences.glides, { preferences.glides = it }, stringResource(R.string.glide), summary = stringResource(R.string.glide_summary))
         SwitchPreference(
             preferences.spacesOut, { preferences.spacesOut = it }, stringResource(R.string.space_out), summary = stringResource(R.string.space_out_summary),
         )
@@ -176,9 +185,12 @@ private fun ClipsRow(settings: SettingsState) {
 
 /** What a new phone needs from this one, and the way back to the beginning. */
 @Composable
-internal fun BackupPage(settings: SettingsState, onBack: () -> Unit) = SettingsPage(stringResource(R.string.backup), onBack) {
+internal fun BackupPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Page) -> Unit) = SettingsPage(stringResource(R.string.backup), onBack) {
     Group(stringResource(R.string.share)) { ShareRows(settings) }
     Group(stringResource(R.string.learned_group)) { LearnedRows(settings) }
+    Group {
+        ArrowPreference(stringResource(R.string.import_words), summary = stringResource(R.string.import_words_summary), onClick = { onOpen(Page.WORDS) })
+    }
     Group { ResetRow(settings) }
 }
 
