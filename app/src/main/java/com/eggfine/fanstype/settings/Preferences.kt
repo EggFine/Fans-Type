@@ -46,6 +46,11 @@ class Preferences(context: Context) {
         get() = store.getBoolean("suggest", true)
         set(on) = store.edit().putBoolean("suggest", on).apply()
 
+    /** Whether a space goes between Chinese and the letters or digits next to it. */
+    var spacesOut: Boolean
+        get() = store.getBoolean("space_out", false)
+        set(on) = store.edit().putBoolean("space_out", on).apply()
+
     /** Whether sliding up on a key types the sign in its corner. */
     var swipeUp: Boolean
         get() = store.getBoolean("swipe_up", true)

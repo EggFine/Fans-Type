@@ -17,6 +17,9 @@ class FieldTest {
         val text = InputType.TYPE_CLASS_TEXT
         assertTrue(takesChinese(text or InputType.TYPE_TEXT_FLAG_MULTI_LINE))
         assertTrue("an address bar also searches", takesChinese(text or InputType.TYPE_TEXT_VARIATION_URI))
+        assertTrue(isWebAddress(text or InputType.TYPE_TEXT_VARIATION_URI))
+        assertFalse(isWebAddress(text or InputType.TYPE_TEXT_VARIATION_NORMAL))
+        assertFalse("the same bits mean something else there", isWebAddress(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_TEXT_VARIATION_URI))
         assertFalse(takesChinese(text or InputType.TYPE_TEXT_VARIATION_PASSWORD))
         assertFalse(takesChinese(text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD))
         assertFalse(takesChinese(text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))

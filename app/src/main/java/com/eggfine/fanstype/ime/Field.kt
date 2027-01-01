@@ -27,6 +27,9 @@ internal fun isPassword(inputType: Int) = when (inputType and InputType.TYPE_MAS
     else -> false
 }
 
+internal fun isWebAddress(inputType: Int) =
+    inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && variation(inputType) == InputType.TYPE_TEXT_VARIATION_URI
+
 /** Large digits for a field that takes nothing else. Null for the letters. */
 internal fun padFor(inputType: Int) = when (inputType and InputType.TYPE_MASK_CLASS) {
     InputType.TYPE_CLASS_NUMBER -> Board.NUMBER

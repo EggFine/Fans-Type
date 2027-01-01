@@ -26,6 +26,7 @@ interface Editor {
     /** The text in front of the cursor, at most so many characters. */
     fun textBefore(length: Int): String
     fun textAfter(length: Int): String
+    val hasSelection: Boolean
 
     /** Puts [text] in the place of so many characters in front of the cursor. */
     fun replaceBefore(length: Int, text: String)
@@ -99,6 +100,18 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** The word that was chosen last, if a space came with it. A full stop takes the place of that. */
     private var completed = ""
 
+    /** Whether a space goes between Chinese and the letters or digits next to it. */
+    var spacesOut = false
+
+    /** What the last of these spaces was added to, and the space. It goes again with the last letter behind it. */
+    private var spaced = ""
+
+    /** What is left where the user has just deleted a space, maybe one of these. It does not come back then. */
+    private var unspaced = ""
+
+    /** How many characters in front of the cursor are still being composed. */
+    private var composed = 0
+
     /** Whether the field takes no Chinese, whatever the user wants. */
     var bypassEngine = false
         private set
@@ -121,6 +134,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     fun finish() {
         if (composing) editor.finishComposing()
         composing = false
+        composed = 0
         engine.reset()
         editor.showCandidates(emptyList())
         editor.showReadings(emptyList())
@@ -142,6 +156,8 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     }
 
     fun onKey(key: EngineKey) {
+        if (spacesOut && !bypassEngine && key == EngineKey.Backspace && !composing)
+            unspaced = editor.textBefore(3).let { if (it.endsWith(' ')) it.dropLast(1) else "" }
         if (usesEngine) {
             val output = engine.process(key)
             apply(output)
@@ -171,7 +187,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         // The cursor may be somewhere else by now, and behind letters that were there before
         val before = editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord)
         if (before != old || old.isEmpty()) isAtEnd = editor.textAfter(1).none(::isInWord)
-        if (isLetter) editor.commitText(typed!!) else editor.deleteBackward()
+        if (isLetter) commit(typed!!) else deleteBackward()
         word = if (isLetter) before + typed else before.dropLast(1)
         suggest(if (isAtEnd && word.length < LONGEST_WORD) suggester.completions(word) else emptyList())
         return true
@@ -182,11 +198,11 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** Without the engine. */
     private fun type(key: EngineKey) {
         when (key) {
-            is EngineKey.Character -> editor.commitText(key.text)
-            is EngineKey.Symbol -> editor.commitText(key.text)
+            is EngineKey.Character -> commit(key.text)
+            is EngineKey.Symbol -> commit(key.text)
             is EngineKey.Letters, EngineKey.Separator -> Unit // mean nothing without the engine
             EngineKey.Space -> editor.commitText(" ")
-            EngineKey.Backspace -> editor.deleteBackward()
+            EngineKey.Backspace -> deleteBackward()
             EngineKey.Enter -> editor.performEnter()
         }
     }
@@ -200,7 +216,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         }
         val suggestion = suggestions.getOrNull(index) ?: return
         if (word.isNotEmpty()) return complete(suggestion)
-        editor.commitText(suggestion)
+        commit(suggestion)
         suggestAfter(suggestion)
     }
 
@@ -213,9 +229,9 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     /** Writes the word in full, unless the cursor has moved away from it. */
     private fun complete(suggestion: String) {
-        val isThere = editor.textBefore(word.length) == word
+        val isThere = editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord) == word
         val next = editor.textAfter(1)
-        val getsSpace = next.isEmpty() || next == "\n"
+        val getsSpace = next.isEmpty() || next == "\n" || spacesOut && isHan(next.codePointAt(0))
         if (isThere) editor.replaceBefore(word.length, if (getsSpace) "$suggestion " else suggestion)
         dropSuggestions()
         if (isThere && getsSpace) completed = suggestion
@@ -243,6 +259,32 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         editor.showSuggestions(new)
     }
 
+    private fun commit(text: String) {
+        val before = if (spacesOut && !bypassEngine) editor.textBefore(composed + 2).dropLast(composed) else ""
+        val needsSpace = before != unspaced && needsSpace(before, text)
+        editor.commitText(if (needsSpace) " $text" else text)
+        if (needsSpace) spaced = "$before "
+        composed = 0
+        unspaced = ""
+    }
+
+    private fun deleteBackward() {
+        val withLetter = if (spaced.isEmpty() || editor.hasSelection) "" else editor.textBefore(spaced.length + 1)
+        if (withLetter.length <= spaced.length || !withLetter.startsWith(spaced)) return editor.deleteBackward()
+        editor.replaceBefore(2, "")
+        spaced = ""
+    }
+
+    private fun needsSpace(before: String, text: String): Boolean {
+        if (before.isEmpty() || text.isEmpty()) return false
+        val first = text.codePointAt(0)
+        val last = before.codePointBefore(before.length)
+        return isHan(last) && isLatin(first) || isLatin(last) && isHan(first)
+    }
+
+    private fun isHan(character: Int) = Character.UnicodeScript.of(character) == Character.UnicodeScript.HAN
+    private fun isLatin(character: Int) = character < 128 && Character.isLetterOrDigit(character)
+
     fun pickReading(index: Int) {
         if (composing) apply(engine.pickReading(index))
     }
@@ -259,12 +301,13 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     private fun apply(output: EngineOutput) {
         if (output.commit.isNotEmpty()) {
             // Committing also replaces the composing text.
-            editor.commitText(output.commit)
+            commit(output.commit)
             composing = false
         }
         if (output.composition.isNotEmpty() || composing) {
             editor.setComposingText(output.composition)
             composing = output.composition.isNotEmpty()
+            composed = output.composition.length
         }
         editor.showCandidates(output.candidates)
         editor.showReadings(output.readings)
