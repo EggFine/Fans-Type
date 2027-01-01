@@ -22,6 +22,7 @@ class GlidedWordTest {
         override fun textBefore(length: Int) = text.takeLast(length)
         override fun textAfter(length: Int) = after.take(length)
         override var hasSelection = false
+        override fun capitalsBehind(text: String) = if (text.endsWith(". ")) Capitals.FIRST else Capitals.NONE
         override fun replaceBefore(length: Int, text: String) { this.text = this.text.dropLast(length) + text }
     }
     private val controller = InputController(DirectEngine, editor).apply { chinese = false }
@@ -114,6 +115,51 @@ class GlidedWordTest {
         assertEquals(listOf("IPHONE"), editor.suggestions)
         glide("will", "Will", capitals = Capitals.FIRST)
         assertEquals("the same twice", emptyList<String>(), editor.suggestions)
+    }
+
+    @Test
+    fun aSentenceBeginsBehindTheSpaceThatComesWithTheWord() {
+        editor.text = "Hello."
+        glide("how", "hot")
+        assertEquals("Hello. How ", editor.text)
+        assertEquals(listOf("Hot"), editor.suggestions)
+        editor.text = "Hello."
+        glide("how", capitals = Capitals.ALL)
+        assertEquals("Hello. HOW ", editor.text)
+        editor.text = "Hello. "
+        glide("how")
+        assertEquals("the user has turned Shift off", "Hello. how ", editor.text)
+    }
+
+    @Test
+    fun keepsApartFromTheWordBehindIt() {
+        editor.text = "I "
+        editor.after = "am"
+        glide("really", "rely")
+        assertEquals("I really ", editor.text)
+        controller.selectCandidate(0)
+        assertEquals("I rely ", editor.text)
+        controller.onKey(EngineKey.Backspace)
+        assertEquals("I ", editor.text)
+        for ((after, text) in listOf("2 of" to "has ", "\u00e9t\u00e9" to "has ", ", so" to "has", "\u624b\u673a" to "has")) {
+            editor.text = ""
+            editor.after = after
+            glide("has")
+            assertEquals(after, text, editor.text)
+        }
+        editor.text = "caf\u00e9"
+        editor.after = ""
+        glide("has")
+        assertEquals("caf\u00e9 has ", editor.text)
+    }
+
+    @Test
+    fun anotherGuessLeavesASelectionAlone() {
+        glide("hello", "hell")
+        editor.hasSelection = true
+        controller.selectCandidate(0)
+        assertEquals("hello ", editor.text)
+        assertEquals(emptyList<String>(), editor.suggestions)
     }
 
     @Test

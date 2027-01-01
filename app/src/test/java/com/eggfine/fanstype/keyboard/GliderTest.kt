@@ -29,6 +29,17 @@ class GliderTest {
     }
 
     @Test
+    fun theSystemLeavesTheEndsOfTheRowsToTheKeys() {
+        fun edges(height: Float, most: Float): List<String> {
+            val placed = KeyboardLayout.Letters.place(1000f, height)
+            val kept = placed.filter { it.key.action == KeyAction.BACKSPACE }
+            return edgeLetters(placed, 0f, 1000f, most, kept).map { "${it.key.label} ${it.left.toInt()} ${it.top.toInt()} ${it.right.toInt()} ${it.bottom.toInt()}" }
+        }
+        assertEquals("with the space beside A and L", listOf("a 0 100 150 200", "q 0 0 100 100", "l 850 100 1000 200", "p 900 0 1000 100"), edges(400f, most = 300f))
+        assertEquals("Backspace takes its part", listOf("a 0 200 150 400", "q 0 100 100 200", "l 850 300 1000 400"), edges(800f, most = 300f))
+    }
+
+    @Test
     fun allLettersHaveToBeThere() {
         val placed = KeyboardLayout.Letters.place(1080f, 568f)
         val places = letterPlaces(placed)!!

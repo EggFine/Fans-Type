@@ -29,6 +29,9 @@ interface Editor {
     fun textAfter(length: Int): String
     val hasSelection: Boolean
 
+    /** What the field wants of a word behind this text, which is not there yet. */
+    fun capitalsBehind(text: String) = Capitals.NONE
+
     /** Puts [text] in the place of so many characters in front of the cursor. */
     fun replaceBefore(length: Int, text: String)
 }
@@ -230,11 +233,15 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     fun glide(words: List<String>, capitals: Capitals) {
         if (chinese || bypassEngine || composing || words.isEmpty()) return
         dropSuggestions()
-        guesses = words.map { it.with(capitals) }.distinct()
-        val before = editor.textBefore(2)
+        val before = editor.textBefore(LONGEST_WORD)
         val last = if (before.isEmpty()) ' '.code else before.codePointBefore(before.length)
-        val needsSpace = isLatin(last) || last.toChar() in ".,!?;:)" || spacesOut && isHan(last)
-        val text = (if (needsSpace) " " else "") + guesses.first() + if (getsSpace()) " " else ""
+        val needsSpace = isOfWord(last) || last.toChar() in ".,!?;:)" || spacesOut && isHan(last)
+        // Shift does not know of this space, behind which a sentence may begin
+        val behindSpace = if (needsSpace && capitals == Capitals.NONE) editor.capitalsBehind("$before ") else capitals
+        guesses = words.map { it.with(behindSpace) }.distinct()
+        val next = editor.textAfter(2)
+        val isBeforeWord = next.isNotEmpty() && isOfWord(next.codePointAt(0))
+        val text = (if (needsSpace) " " else "") + guesses.first() + if (isBeforeWord || getsSpace()) " " else ""
         editor.commitText(text)
         offerGuesses(text, guesses.first())
     }
@@ -259,7 +266,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** Puts another guess in the place of the word, unless the cursor has moved away from it. */
     private fun replaceGlided(guess: String) {
         val old = glided
-        if (editor.textBefore(old.length) != old) return dropSuggestions()
+        if (editor.hasSelection || editor.textBefore(old.length) != old) return dropSuggestions()
         val text = (if (old.startsWith(' ')) " " else "") + guess + if (old.endsWith(' ')) " " else ""
         editor.replaceBefore(old.length, text)
         offerGuesses(text, guess)
@@ -363,6 +370,9 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     private fun isHan(character: Int) = Character.UnicodeScript.of(character) == Character.UnicodeScript.HAN
     private fun isLatin(character: Int) = character < 128 && Character.isLetterOrDigit(character)
+
+    /** Whether a word next to this one needs a space, also where that has letters such as é. */
+    private fun isOfWord(character: Int) = isLatin(character) || Character.isDigit(character) || Character.UnicodeScript.of(character) == Character.UnicodeScript.LATIN
 
     fun pickReading(index: Int) {
         if (composing) apply(engine.pickReading(index))

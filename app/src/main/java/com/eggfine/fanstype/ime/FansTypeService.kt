@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.SystemClock
+import android.text.InputType
+import android.text.TextUtils
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -101,6 +103,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                     showSpaces(currentInputEditorInfo)
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
+                    inputView?.keyboard?.keepEdges()
                 }
             }
         }
@@ -124,7 +127,6 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             // Read once. The suggestions can do without, and offer dates and sums
             nextWords = nextWords ?: runCatching { NextWords.load(applicationContext) }.getOrNull()
             english = english ?: runCatching { English.load(applicationContext) }.getOrNull()
-            if (preferences.glides) prepareGlide()
             mainExecutor.execute {
                 if (start != engineStarts) return@execute
                 changeSuggester(isLoaded = true)
@@ -137,12 +139,14 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 val words = english?.onNineKeys()
                 mainExecutor.execute { controller.english = words }
             }
+            if (preferences.glides) prepareGlide()
         }
     }
 
     /** Not for the main thread. */
     private fun prepareGlide() {
         glide = glide ?: english?.forGlide()
+        mainExecutor.execute { inputView?.keyboard?.keepEdges() }
     }
 
     /** @param isLoaded whether there are more words to suggest than before */
@@ -255,6 +259,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         inputView?.keyboard?.nineKeys = preferences.spelling == Spelling.NINE_KEYS && controller.usesEngine && message != R.string.engine_failed
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         inputView?.showMessage(if (controller.usesEngine && message != null) getString(message) else "")
+        inputView?.keyboard?.keepEdges()
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
@@ -410,7 +415,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private fun typeWord(guesses: List<String>, capitals: Capitals) {
         justCopied = null
         dropCleared()
-        controller.glide(guesses, capitals)
+        controller.glide(guesses, capitalsFor(currentInputEditorInfo?.inputType ?: 0, capitals))
         suggestShift()
     }
 
@@ -596,6 +601,13 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun showSuggestions(suggestions: List<String>) {
         inputView?.showSuggestions(suggestions)
+    }
+
+    override fun capitalsBehind(text: String): Capitals {
+        val inputType = currentInputEditorInfo?.inputType ?: return Capitals.NONE
+        // Where all letters are to be capitals Shift is on, unless the user has turned it off
+        if (!wantsCapitals(inputType) || inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) return Capitals.NONE
+        return if (TextUtils.getCapsMode(text, text.length, inputType) != 0) Capitals.FIRST else Capitals.NONE
     }
 
     override fun replaceBefore(length: Int, text: String) {

@@ -40,6 +40,24 @@ internal fun letterPlaces(keys: List<PlacedKey>): LetterPlaces? {
     )
 }
 
+/**
+ * The letters at both ends of their rows, each with the space beside it: a word may begin there. The lower rows come first,
+ * as there is a limit to what can be kept from the system.
+ * @param most how high they may be together at each edge, with what is [kept] there already
+ */
+internal fun edgeLetters(keys: List<PlacedKey>, left: Float, right: Float, most: Float, kept: List<PlacedKey>): List<PlacedKey> {
+    val rows = keys.groupBy { it.top }.values.sortedByDescending { it.first().top }
+    return listOf(true, false).flatMap { isLeft ->
+        var room = most - kept.filter { (it.left + it.right < left + right) == isLeft }.map { it.bottom - it.top }.sum()
+        rows.map { row -> if (isLeft) row.minBy { it.left } else row.maxBy { it.right } }.filter { letterOf(it.key) != null }.mapNotNull { key ->
+            val top = maxOf(key.top, key.bottom - room)
+            if (top >= key.bottom) return@mapNotNull null
+            room -= key.bottom - top
+            if (isLeft) key.copy(left = left, top = top) else key.copy(top = top, right = right)
+        }
+    }
+}
+
 /** Follows the finger that went down last, in case it slides over the letters of a word, and draws the trail behind it then. */
 internal class Glider(look: Look, density: Float) {
     private val path = GlidePath()

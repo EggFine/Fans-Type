@@ -348,10 +348,19 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         for (key in keys) {
             logAsKey("${key.key.action} ${key.key.label}", key)
         }
+        keepEdges()
+    }
+
+    /**
+     * At the edge of the screen a finger sliding from Backspace or over a word would otherwise mean the system's Back.
+     * To be called when [onGlide] may have another answer than before.
+     */
+    fun keepEdges() {
         if (context !is InputMethodService) return
-        // At the edge of the screen a finger sliding from Backspace would otherwise mean the system's Back
-        systemGestureExclusionRects = if (!feedback.swipesToClear) emptyList() else keys.filter { it.key.action == KeyAction.BACKSPACE }
-            .map { Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+        val backspaces = if (feedback.swipesToClear) keys.filter { it.key.action == KeyAction.BACKSPACE } else emptyList()
+        val glides = !chinese && onGlide() != null && letterPlaces(keys) != null
+        val letters = if (glides) edgeLetters(keys, insets.left.toFloat(), (width - insets.right).toFloat(), MOST_KEPT * density, backspaces) else emptyList()
+        systemGestureExclusionRects = (backspaces + letters).map { Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
     }
 
     /** The height of the keys when this view was last laid out. */
@@ -708,7 +717,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     /** Returns whether the finger slides over the letters of a word. Once it does, it is on no key any more. */
     private fun glides(event: MotionEvent): Boolean {
         val index = event.findPointerIndex(holding)
-        if (index < 0 || popup != null) return false
+        if (index < 0 || popup != null || moveCursor != null) return false // one that slid on to the space bar stays with the cursor
         val isSign = swipedTo != null || isGoingUp(event.getX(index) - startX, startY - event.getY(index) - newRows) && pressed[holding]?.let { signOf(it.key) } != null
         if (!glider.follow(event, index, newRows, mayBeSign = maySwipeUp && isSign)) return false
         if (pressed.remove(holding) == null) return true
@@ -914,6 +923,9 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         const val TAG = "FansType"
         internal const val REPEAT_DELAY_MS = 400L
         internal const val REPEAT_INTERVAL_MS = 50L
+
+        /** In dp, for each edge of the screen. The system does not leave more to an app. */
+        private const val MOST_KEPT = 200
 
         /** A quick tap would otherwise be over before the enlarged key is seen. */
         private const val SHRINK_DELAY_MS = 70L

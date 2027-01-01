@@ -42,6 +42,15 @@ class FieldTest {
     }
 
     @Test
+    fun aFieldForCapitalsGetsWholeWordsInThem() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertEquals(Capitals.ALL, capitalsFor(text or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, Capitals.FIRST))
+        assertEquals("the user has turned Shift off", Capitals.NONE, capitalsFor(text or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, Capitals.NONE))
+        assertEquals(Capitals.FIRST, capitalsFor(text or InputType.TYPE_TEXT_FLAG_CAP_WORDS, Capitals.FIRST))
+        assertEquals(Capitals.ALL, capitalsFor(text, Capitals.ALL))
+    }
+
+    @Test
     fun fieldsForDigitsGetLargeDigits() {
         assertSame(Board.NUMBER, padFor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL))
         assertSame(Board.PHONE, padFor(InputType.TYPE_CLASS_PHONE))
