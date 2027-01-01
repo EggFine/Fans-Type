@@ -7,10 +7,12 @@ import android.content.res.Configuration
 import android.graphics.Insets
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -28,16 +30,26 @@ class HardwareBar(
     private val look: Look,
     preferences: Preferences,
     onSelect: (Int) -> Unit,
+    /** The user holds a candidate, which the [AskBar] can ask about. Returns whether it does. */
+    onHold: AskBar.(Int, String) -> Boolean,
     onMore: (Int, Int) -> List<String>,
     onSwitchLanguage: () -> Unit,
     onKeys: () -> Unit,
     feedback: Feedback,
-) : LinearLayout(context) {
-    val bar = CandidateBar(context, look, onSelect, onHold = { _, _ -> false }, onMore, feedback).apply { numbered = true }
+) : FrameLayout(context) {
+    private val row = LinearLayout(context)
+    private val askBar: AskBar = AskBar(context, look, feedback) { isCovered ->
+        row.importantForAccessibility = if (isCovered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        if (!isCovered) closedAt = SystemClock.uptimeMillis()
+    }
+    private var closedAt = 0L
+    val bar = CandidateBar(context, look, onSelect, onHold = { index, word -> askBar.onHold(index, word) }, onMore, feedback).apply { numbered = true }
     private val language = text(look.labelSize, look.text)
     private val languageButton = FrameLayout(context)
     private val hint = text(look.labelSize * HINT_SIZE, look.hint)
-    private val keys = panelButton(context, look, R.drawable.ic_keyboard, R.string.show_keys, feedback) { onKeys() }
+    private val keys = panelButton(context, look, R.drawable.ic_keyboard, R.string.show_keys, feedback) {
+        if (SystemClock.uptimeMillis() - closedAt > ViewConfiguration.getDoubleTapTimeout()) onKeys() // or it was a second tap on what closed the question
+    }
     private var candidates = emptyList<String>()
     private var suggestions = emptyList<String>()
     private var wasLaidOut = false
@@ -53,7 +65,7 @@ class HardwareBar(
             if (look.outlineWidth > 0) setStroke(look.outlineWidth.roundToInt(), look.outline)
         }
         language.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        languageButton.addView(language, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+        languageButton.addView(language, LayoutParams(size, size, Gravity.CENTER))
         languageButton.foreground = RippleDrawable(ColorStateList.valueOf(look.pressed), null, null).apply { radius = size / 2 }
         languageButton.contentDescription = context.getString(R.string.switch_language)
         languageButton.isHapticFeedbackEnabled = false // left to Feedback
@@ -61,14 +73,16 @@ class HardwareBar(
             feedback.press(it)
             onSwitchLanguage()
         }
-        addView(languageButton, look.barHeight + 2 * resources.getDimensionPixelSize(R.dimen.tool_margin), look.barHeight)
+        row.addView(languageButton, look.barHeight + 2 * resources.getDimensionPixelSize(R.dimen.tool_margin), look.barHeight)
         val middle = FrameLayout(context)
         hint.gravity = Gravity.CENTER_VERTICAL
         hint.setPadding(resources.getDimensionPixelSize(R.dimen.tool_margin), 0, 0, 0)
         middle.addView(hint, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         middle.addView(bar, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-        addView(middle, LayoutParams(0, look.barHeight, 1f))
-        addView(keys, look.barHeight, look.barHeight)
+        row.addView(middle, LinearLayout.LayoutParams(0, look.barHeight, 1f))
+        row.addView(keys, look.barHeight, look.barHeight)
+        addView(row, LayoutParams.MATCH_PARENT, look.barHeight)
+        addView(askBar, LayoutParams.MATCH_PARENT, look.barHeight) // over all of it, as a phone is narrow
         // The window says only after the first layout what is below, as for InputView
         val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val screen = context.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
@@ -89,7 +103,13 @@ class HardwareBar(
         if (candidates.isEmpty()) show()
     }
 
+    /** Another candidate is marked, which the question would hide. */
+    fun hideQuestion() {
+        if (askBar.visibility == VISIBLE) askBar.hide()
+    }
+
     fun showCandidates(candidates: List<String>) {
+        hideQuestion() // the positions have changed
         this.candidates = candidates
         if (candidates.isNotEmpty()) suggestions = emptyList()
         show()

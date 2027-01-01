@@ -21,6 +21,7 @@ import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.DirectEngine
 import com.eggfine.fanstype.engine.EngineKey
 import com.eggfine.fanstype.engine.NextWords
+import com.eggfine.fanstype.engine.Pin
 import com.eggfine.fanstype.engine.RimeEngine
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.keyboard.EditAction
@@ -213,7 +214,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             onSlide = ::slideCursor,
             onPage = ::openSettings,
             pinAt = controller::pinAt,
-            onPin = { preferences.pins = preferences.pins.toggling(it) },
+            onPin = ::pin,
         )
         view.oneHanded = preferences.oneHanded
         view.traditional = preferences.traditional
@@ -253,6 +254,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         look,
         preferences,
         onSelect = ::select,
+        onHold = { index, word ->
+            val pin = controller.pinAt(index)
+            askAbout(word, pin, isPinned = pin in preferences.pins, ::pin, if (controller.isLearned(index)) fun() = forget(index) else null)
+        },
         onMore = controller::moreCandidates,
         onSwitchLanguage = ::switchLanguage,
         onKeys = {
@@ -283,6 +288,15 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val isCopied = justCopied != null && !controller.composing
         justCopied = null // it is either this, or not wanted
         if (isCopied) uncounted { controller.selectCandidate(index) } else controller.selectCandidate(index)
+    }
+
+    /** It would cover the candidate that the keys mark. */
+    private fun hideQuestion() {
+        hardwareBar?.hideQuestion() ?: inputView?.hideOffer()
+    }
+
+    private fun pin(pin: Pin) {
+        preferences.pins = preferences.pins.toggling(pin)
     }
 
     /** A word that stayed first would not look forgotten. */
@@ -752,8 +766,14 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             }
             HardwareAction.Choose -> if (candidates.isEmpty() || bar == null || bar.marked == 0) controller.onKey(EngineKey.Space) else controller.selectCandidate(bar.marked)
             is HardwareAction.Pick -> bar?.withDigit(action.digit)?.let(controller::selectCandidate)
-            is HardwareAction.Move -> bar?.move(action.steps)
-            is HardwareAction.Turn -> bar?.turn(action.isForward)
+            is HardwareAction.Move -> {
+                hideQuestion()
+                bar?.move(action.steps)
+            }
+            is HardwareAction.Turn -> {
+                hideQuestion()
+                bar?.turn(action.isForward)
+            }
             HardwareAction.Clear -> controller.clear()
             HardwareAction.SwitchLanguage -> switchOnHardware()
         }

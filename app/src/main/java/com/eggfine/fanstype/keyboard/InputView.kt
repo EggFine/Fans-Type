@@ -197,13 +197,7 @@ class InputView(
     /** What to do with a candidate that is held. Returns whether there is anything. */
     private fun askAbout(index: Int, word: String): Boolean {
         val pin = pinAt(index)
-        val forget = if (isLearned(index)) fun() = onForget(index) else null
-        when {
-            pin != null -> askBar.offerToPin(pin, isPinned = pin in preferences.pins, { onPin(pin) }, forget)
-            forget != null -> askBar.askToForget(word, forget)
-            else -> return false
-        }
-        return true
+        return askBar.askAbout(word, pin, isPinned = pin in preferences.pins, onPin, if (isLearned(index)) fun() = onForget(index) else null)
     }
 
     /** Offers to undo that [count] characters were cleared, until the next candidates or [hideOffer]. */
