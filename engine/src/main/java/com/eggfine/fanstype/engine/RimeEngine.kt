@@ -69,7 +69,8 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     override fun endsWord(key: EngineKey) = when (key) {
         EngineKey.Space, is EngineKey.Symbol -> true
         EngineKey.Enter -> !composesText
-        EngineKey.Backspace, EngineKey.Separator, is EngineKey.Letters -> false
+        EngineKey.Backspace, is EngineKey.Letters -> false
+        EngineKey.Separator -> RimeNative.ends(handle, '\''.code) // a quotation mark where nothing is separated
         is EngineKey.Character -> {
             val character = key.text.singleOrNull()
             if (signs != null) signs.letterFor(key.text) == null else character !in ' '..'~' || RimeNative.ends(handle, character!!.code)

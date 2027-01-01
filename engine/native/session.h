@@ -80,7 +80,7 @@ class Session {
   // With several letters on a key: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
   std::map<std::string, std::vector<std::string>> syllables_, initials_;
   bool is_wubi_ = false, has_tones_ = false;
-  std::string alphabet_;  // the keys that spell words
+  std::string alphabet_;  // the keys that spell words, with the delimiter where there is one
   std::set<std::string> long_shortcuts_;  // in Wubi: those of the user's phrases with more letters than a code
   std::string committed_;  // and not handed out yet
   std::string before_pick_;

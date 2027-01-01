@@ -86,6 +86,7 @@ void TestStrokes(const char* shared_dir, const char* user_dir, std::unique_ptr<S
   session->Clear();
   Expect("Space", Commit(*session, "hs "), "十");
   Expect("a comma", Commit(*session, "hs,"), "十，");
+  Expect("what ends a character", Ending(*session, "hs", "hx,'"), ",'");
   Expect("a traditional one as it is written", first("npzzznnnn"), "為");
   session->SetTraditional(true);
   Expect("and for the simplified one", first("npzn"), "為");
@@ -123,7 +124,7 @@ void TestWubi(const char* shared_dir, const char* user_dir, std::unique_ptr<Sess
   Expect("another letter ends it", Commit(*session, "emailg") + Commit(*session, "email "), "a@b.ca@b.c");
   Expect("letters that only begin like it", Commit(*session, "emaig") + Commit(*session, "emai "), "股东股东");
   Expect("what ends three letters", Ending(*session, "wqv", "bG,;1"), "G,;1");
-  Expect("four", Ending(*session, "wqvb", "gG,"), "gG,");
+  Expect("four", Ending(*session, "wqvb", "gG,'"), "gG,'");
   Expect("the beginning of the longer one", Ending(*session, "emai", "lg"), "g");
   Expect("and Pinyin", Ending(*session, "zzhong", "g,"), ",");
   Expect("so does a capital", Commit(*session, "wqvbG"), "你好");
@@ -178,6 +179,7 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
   Expect("a sentence", first("jiNtiMtiMqiZNbucuo"), "今天天气真不错");
   Expect("with tones", first("jiNtiMtiMqi4ZNbu2cuo4"), "今天天气真不错");
   Expect("the first signs", first("Sj"), "时间");
+  Expect("what ends a word", Ending(*session, "nihO", "b,'"), ",");
   Expect("a comma", Commit(*session, "nihO,"), "你好，");
   SetTime(1798650300);
   out = Type(*session, "Sj");
@@ -634,6 +636,7 @@ int main(int, char* argv[]) {
   Expect("letters left over", Split(session->Output(1)).at(1), "ni haoWWWWWW");
   session->Commit();
   Expect("are committed as such", Split(session->Output(1)).at(0), "你好wwwwww");
+  Expect("what ends a word", Ending(*session, "MGGAM", "Ga;`'"), ";`");
   Expect("before a semicolon too", Type(*session, "MGGAMWWWWWW;").at(0), "你好wwwwww；");
   Expect("and a comma", Type(*session, "MGGAMWWWWWW,").at(0), "你好wwwwww，");
   Expect("letters that could be a word of their own", Type(*session, "MGGAMJJ,").at(0), "你好jj，");

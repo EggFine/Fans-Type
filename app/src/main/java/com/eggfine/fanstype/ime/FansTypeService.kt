@@ -461,7 +461,13 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         // Without composing text this may be a late report about the previous word, unless the app has emptied the field
         val emptied = candidatesEnd < 0 && newSelEnd == 0 && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
-        if (moved) leaveWord(candidatesStart, candidatesEnd) else if (emptied) controller.finish()
+        // The app has ended the word itself, and the next key would take the place of what the user has selected since
+        val selected = candidatesEnd < 0 && newSelStart != newSelEnd && !currentInputConnection?.getSelectedText(0).isNullOrEmpty()
+        when {
+            moved -> leaveWord(candidatesStart, candidatesEnd)
+            emptied -> controller.finish()
+            selected -> controller.finish(isThere = false)
+        }
     }
 
     /** What is taken away with the word, such as strokes, takes the cursor along. It goes back to where the user has put it. */

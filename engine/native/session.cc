@@ -381,7 +381,12 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   std::string probe = "nihaonihaonihao";
   session->is_wubi_ = std::string(schema) == "fanstype_wubi";
   const auto loaded = rime::Service::instance().GetSession(id);
-  if (loaded->schema()) loaded->schema()->config()->GetString("speller/alphabet", &session->alphabet_);
+  if (loaded->schema()) {
+    std::string delimiter;
+    loaded->schema()->config()->GetString("speller/alphabet", &session->alphabet_);
+    loaded->schema()->config()->GetString("speller/delimiter", &delimiter);
+    session->alphabet_ += delimiter;
+  }
   session->has_tones_ = std::string(schema) == "fanstype_zhuyin";
   if (std::string(schema) == "fanstype_stroke") probe = "hs";
   if (session->is_wubi_) probe = "gg";  // a fifth letter would commit it
@@ -419,7 +424,7 @@ bool Session::IsWhole(const std::string& code, int key) {
 }
 
 bool Session::Ends(int key) {
-  if (alphabet_.find(static_cast<char>(key)) == std::string::npos) return true;
+  if (alphabet_.find(static_cast<char>(key)) == std::string::npos || (!syllables_.empty() && IsPunctuation(key))) return true;
   rime::Context* context = ContextOf(id_);
   if (key == ';') return EndsWithSyllable(context);
   return is_wubi_ && IsWhole(OpenInput(context), key);
