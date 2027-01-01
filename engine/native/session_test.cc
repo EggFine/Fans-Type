@@ -246,6 +246,30 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
   std::filesystem::remove(phrases);
 }
 
+// Whatever else the letters are: a syllable, the first letters of a word, or a word in English
+void TestShortcuts(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
+  const auto phrases = std::filesystem::path(user_dir) / "custom_phrase.txt";
+  const std::string letters = "abcdefghijklmnopqrstuvwxyz";
+  for (const auto& [schema, keys] : {std::pair<const char*, std::string>{"fanstype", letters}, {"fanstype_flypy", letters}, {"fanstype_nine", "ADGJMPTW"},
+                                     {"fanstype_fourteen", "QETUOADGJLZCBM"}, {"fanstype_wubi", letters.substr(0, 25)}, {"fanstype_zhuyin", "bdgjqZSzsiuvaAK"}}) {
+    std::ofstream file(phrases);
+    file << "# no comment\n";
+    for (char a : keys) {
+      for (char b : keys) file << "phrase\t" << a << b << "\t1\n";
+    }
+    file.close();
+    Open(session, shared_dir, user_dir, schema);
+    std::string not_first;
+    for (char a : keys) {
+      for (char b : keys) {
+        if (First(*session, {a, b}) != "phrase") not_first += std::string(" ") + a + b;
+      }
+    }
+    Expect(std::string("shortcuts of two letters that are not first, ") + schema, not_first, "");
+  }
+  std::filesystem::remove(phrases);
+}
+
 // Letters and characters in one word, see mixed.cc
 void TestMixed(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
   const auto place = [&](const std::string& keys, const std::string& word) {
@@ -1127,6 +1151,7 @@ int main(int, char* argv[]) {
   TestWubi(argv[1], argv[2], session);
   Expect("neither learns anything", session->Words() == words_before ? "yes" : "no", "yes");
   TestZhuyin(argv[1], argv[2], session);
+  TestShortcuts(argv[1], argv[2], session);
   TestMixed(argv[1], argv[2], session);
 
   // Without its dictionary the engine must not start, whatever phrases there are: the app copies the dictionary anew then

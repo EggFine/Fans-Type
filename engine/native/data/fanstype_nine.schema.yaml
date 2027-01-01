@@ -15,9 +15,9 @@ engine:
     - fallback_segmentor
   translators: # without the English dictionary: the English keys have all letters
     - punct_translator
+    - table_translator@custom_phrase
     - script_translator
     - script_translator@short
-    - table_translator@custom_phrase
 speller:
   __include: rime_ice.schema:/speller
   algebra: # without the corrections, as many more spellings than on 26 keys already fit

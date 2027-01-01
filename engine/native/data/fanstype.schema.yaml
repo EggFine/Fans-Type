@@ -23,9 +23,9 @@ engine:
     - fallback_segmentor
   translators:
     - punct_translator
+    - table_translator@custom_phrase # in front: librime compares each only with the next one, and stops at the first that is ahead
     - script_translator
     - table_translator@melt_eng
-    - table_translator@custom_phrase
     - table_translator@radical
   filters:
     - mixed_filter@mixed
