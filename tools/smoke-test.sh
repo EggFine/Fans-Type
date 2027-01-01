@@ -106,7 +106,14 @@ open_keyboard() { find_field && tap_field && sleep 2 && keyboard_shown && key_kn
 wait_for "the keyboard" open_keyboard
 sleep 1 # the keyboard slides in
 
-letters() { local i; for ((i = 0; i < ${#1}; i++)); do press TEXT "${1:i:1}"; done; }
+# The keys stay where they are for a whole word, so the log is read only once, and they are all touched in one command
+letters() {
+  local taps
+  taps=$(adb logcat -d -s FansType:D | tr -d '\r' | awk -v word="$1" '
+    { for (i = 1; i < NF; i++) if ($i == "key" && $(i+1) == "TEXT") at[$(i+2)] = $(NF-1) " " $NF }
+    END { for (i = 1; i <= length(word); i++) { c = substr(word, i, 1); if (!(c in at)) exit 1; printf "input tap %s; ", at[c] } }') || fail "not all keys for $1"
+  adb shell "$taps"
+}
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 # slide <characters>: a finger along the space bar, to the left when negative
 slide() {
