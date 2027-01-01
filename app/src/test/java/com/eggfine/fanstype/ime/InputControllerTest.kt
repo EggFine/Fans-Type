@@ -38,7 +38,8 @@ class InputControllerTest {
     private class FakePinyin : InputEngine {
         var typed = ""
         override var composesText = true
-        override fun endsWord(key: EngineKey) = key == EngineKey.Space || key is EngineKey.Symbol || key == EngineKey.Character(",") || key == EngineKey.Enter && !composesText
+        override fun endsWord(key: EngineKey) = key == EngineKey.Space || key is EngineKey.Symbol || key == EngineKey.Character(",") ||
+            !composesText && (key == EngineKey.Enter || key == EngineKey.Separator)
         var learns = true
         var learned = 1
         private var isTraditional = false
@@ -214,6 +215,9 @@ class InputControllerTest {
         assertEquals("the app does not get it as well", 0, editor.enters)
         controller.onKey(EngineKey.Character(","), marked = 1)
         assertEquals("nothing is marked any more", "尼,尼Nni尼,", editor.text)
+        controller.type("hs")
+        controller.onKey(EngineKey.Separator, marked = 1)
+        assertEquals("the quotation mark is typed as well", "尼,尼Nni尼,尼'", editor.text + editor.composing)
     }
 
     @Test

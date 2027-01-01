@@ -196,6 +196,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         if (composing && marked > 0 && engine.endsWord(key)) {
             selectCandidate(marked)
             if (key == EngineKey.Space || key == EngineKey.Enter) return
+            if (key == EngineKey.Separator && !composing) return onKey(EngineKey.Character("'")) // there is nothing to separate any more
         }
         if (composing && 0 in words && (key == EngineKey.Space || key is EngineKey.Character && !key.isLetter || key is EngineKey.Symbol)) {
             selectCandidate(0) // without any Chinese, which the engine would choose
