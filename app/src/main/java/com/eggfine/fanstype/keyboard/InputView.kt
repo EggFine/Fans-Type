@@ -64,6 +64,14 @@ class InputView(
             applyInsets()
         }
 
+    /** Whether the keyboard is apart from the edges of the screen, on the card of a [KeyboardFrame]. Nothing is in its way there. */
+    var floats = false
+        set(value) {
+            if (value == field) return
+            field = value
+            applyInsets()
+        }
+
     /** Whether Chinese comes in traditional characters. */
     var traditional = false
         set(value) {
@@ -300,10 +308,11 @@ class InputView(
 
     @SuppressLint("RtlHardcoded") // the left hand is on the left in every language
     private fun applyInsets() {
-        val side = if (isUpright) oneHanded else OneHanded.OFF
+        val side = if (isUpright && !floats) oneHanded else OneHanded.OFF
+        val systemInsets = if (floats) Insets.NONE else systemInsets
         val left = systemInsets.left + if (side == OneHanded.RIGHT) stripWidth else 0
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
-        val showsFooter = hasGestureLine && isUpright && look.design.footer.isOn
+        val showsFooter = hasGestureLine && isUpright && !floats && look.design.footer.isOn
         bottomInset = if (showsFooter) FooterBar.heightFor(context, systemInsets.bottom) else systemInsets.bottom
         footer.visibility = if (showsFooter) VISIBLE else GONE
         footer.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, bottomInset, Gravity.BOTTOM)

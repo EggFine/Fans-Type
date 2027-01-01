@@ -26,12 +26,15 @@ import com.eggfine.fanstype.keyboard.Feedback
 import com.eggfine.fanstype.keyboard.InputView
 import com.eggfine.fanstype.keyboard.Key
 import com.eggfine.fanstype.keyboard.KeyAction
+import com.eggfine.fanstype.keyboard.KeyboardFrame
 import com.eggfine.fanstype.keyboard.KeyboardView
 import com.eggfine.fanstype.keyboard.Panel
 import com.eggfine.fanstype.keyboard.PanelListener
 import com.eggfine.fanstype.keyboard.Picks
+import com.eggfine.fanstype.keyboard.canSplit
 import com.eggfine.fanstype.keyboard.isPair
 import com.eggfine.fanstype.settings.Clip
+import com.eggfine.fanstype.settings.Form
 import com.eggfine.fanstype.settings.OneHanded
 import com.eggfine.fanstype.settings.Page
 import com.eggfine.fanstype.settings.Preferences
@@ -46,6 +49,7 @@ import kotlin.math.abs
 class FansTypeService : InputMethodService(), Editor, PanelListener {
     private val controller = InputController(DirectEngine, this)
     private var inputView: InputView? = null
+    private var frame: KeyboardFrame? = null
     private lateinit var preferences: Preferences
     private val engineStarter = Executors.newSingleThreadExecutor()
 
@@ -96,6 +100,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                     changeSuggester()
                     showSpaces(currentInputEditorInfo)
                     inputView?.oneHanded = preferences.oneHanded
+                    frame?.form = preferences.form
                     inputView?.clipsChanged()
                 }
             }
@@ -189,7 +194,20 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         inputView = view
         blendNavigationBar(look)
         showMode()
-        return view
+        return KeyboardFrame(this, look, preferences, view, Feedback(this, preferences, design)).also {
+            it.form = preferences.form
+            frame = it
+        }
+    }
+
+    /** A floating keyboard covers nothing: the app keeps its size, and the touches beside the card. */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val card = frame?.takeIf { it.isShown }?.cardInWindow() ?: return
+        outInsets.contentTopInsets = window.window!!.decorView.height
+        outInsets.visibleTopInsets = outInsets.contentTopInsets
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.set(card)
     }
 
     /** A word that stayed first would not look forgotten. */
@@ -380,6 +398,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
+            KeyAction.FLOATING -> preferences.form = if (preferences.form == Form.FLOATING) Form.DOCKED else Form.FLOATING
+            KeyAction.SPLIT ->
+                if (canSplit(this)) preferences.form = if (preferences.form == Form.SPLIT) Form.DOCKED else Form.SPLIT
+                else inputView?.showMessage(getString(R.string.too_narrow_to_split))
             KeyAction.SETTINGS -> openSettings()
         }
         if (staysCleared) offerBack() // it goes with the candidates

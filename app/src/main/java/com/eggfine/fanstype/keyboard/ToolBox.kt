@@ -23,6 +23,7 @@ import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.design.Mode
 import com.eggfine.fanstype.design.isDark
 import com.eggfine.fanstype.engine.Spelling
+import com.eggfine.fanstype.settings.Form
 import com.eggfine.fanstype.settings.Page
 import com.eggfine.fanstype.settings.Preferences
 
@@ -50,6 +51,15 @@ class ToolBox(
     private fun tools(): List<Tool> = buildList {
         for (action in listOf(KeyAction.PHRASES, KeyAction.CLIPBOARD, KeyAction.EDITING, KeyAction.ONE_HANDED)) {
             add(Tool(action.name, nameOf(action)!!, pictureOf(action)!!) { onTool(Key(action, "")) })
+        }
+        for ((action, form) in listOf(KeyAction.FLOATING to Form.FLOATING, KeyAction.SPLIT to Form.SPLIT)) {
+            if (form == Form.SPLIT && !canSplit(context)) continue
+            add(
+                Tool(action.name, nameOf(action)!!, pictureOf(action)!!, isOn = { preferences.form == form }) {
+                    onTool(Key(action, ""))
+                    onCollapse()
+                },
+            )
         }
         if (preferences.spelling == Spelling.FULL || preferences.spelling == Spelling.NINE_KEYS) {
             val isNine = preferences.spelling == Spelling.NINE_KEYS
@@ -106,7 +116,6 @@ class ToolBox(
         top.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (isShown) collapse.logAsKey("KEYS") }
         addView(top, LayoutParams.MATCH_PARENT, look.barHeight)
 
-        grid.columnCount = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) COLUMNS_LANDSCAPE else COLUMNS
         scroll.isVerticalScrollBarEnabled = false
         scroll.addView(grid, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -116,6 +125,8 @@ class ToolBox(
         scroll.scrollTo(0, 0)
         tiles = tools().map(::Tile)
         grid.removeAllViews()
+        val isWide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && preferences.form != Form.FLOATING
+        grid.columnCount = if (isWide) COLUMNS_LANDSCAPE else COLUMNS
         // The last row is as wide as the others
         val empty = List((grid.columnCount - tiles.size % grid.columnCount) % grid.columnCount) { View(context) }
         for (view in tiles + empty) {

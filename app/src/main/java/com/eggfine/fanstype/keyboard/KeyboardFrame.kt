@@ -1,0 +1,229 @@
+package com.eggfine.fanstype.keyboard
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Insets
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.FrameLayout
+import com.eggfine.fanstype.R
+import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.settings.Form
+import com.eggfine.fanstype.settings.Preferences
+import kotlin.math.roundToInt
+
+/**
+ * Puts the [input] in its place: along the bottom of the screen, or on a card that floats over the app. The window then
+ * covers the screen from the first layout on, and [cardInWindow] is the only part of it that takes touches.
+ */
+@SuppressLint("ViewConstructor") // Created in code by the service only
+class KeyboardFrame(
+    context: Context, private val look: Look, private val preferences: Preferences, private val input: InputView, feedback: Feedback,
+) : ViewGroup(context) {
+    var form = Form.DOCKED
+        set(value) {
+            input.keyboard.isSplit = value == Form.SPLIT
+            if (field == value) return
+            field = value
+            input.floats = floats
+            card.dress()
+            requestLayout()
+        }
+    private val floats get() = form == Form.FLOATING
+
+    private val density = resources.displayMetrics.density
+    private val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    private val margin = resources.getDimensionPixelSize(R.dimen.float_margin)
+    private val handleHeight = resources.getDimensionPixelSize(R.dimen.float_handle_height)
+    private val handle = Handle(feedback)
+    private val card = Card()
+
+    /** At the edges of the window. The top of the window is below the status bar, the other sides are those of the screen. */
+    private var inTheWay = context.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+        .getInsetsIgnoringVisibility(IN_THE_WAY).let { Insets.of(it.left, 0, it.right, it.bottom) }
+
+    /** Where the card may be. */
+    private val room = Rect()
+
+    init {
+        addView(card)
+    }
+
+    /** What the user can touch, or null while the keyboard does not float. */
+    fun cardInWindow(): Rect? {
+        if (!floats) return null
+        val (x, y) = IntArray(2).also(::getLocationInWindow)
+        val left = x + card.translationX.roundToInt()
+        val top = y + card.translationY.roundToInt()
+        return Rect(left, top, left + card.width, top + card.height)
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        val before = inTheWay
+        inTheWay = insets.getInsets(IN_THE_WAY)
+        if (floats && inTheWay != before) post(::requestLayout)
+        return insets
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (!floats) {
+            card.measure(widthMeasureSpec, heightMeasureSpec)
+            return setMeasuredDimension(card.measuredWidth, card.measuredHeight)
+        }
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        room.set(inTheWay.left + margin, inTheWay.top + margin, width - inTheWay.right - margin, height - inTheWay.bottom - margin)
+        card.measure(MeasureSpec.makeMeasureSpec(room.width(), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(room.height(), MeasureSpec.AT_MOST))
+        setMeasuredDimension(width, height)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        card.layout(0, 0, card.measuredWidth, card.measuredHeight)
+        val (x, y) = if (floats) preferences.floatsAt(isUpright) else 0f to 0f
+        card.translationX = if (floats) startOf(x, room.left, room.right, card.width).toFloat() else 0f
+        card.translationY = if (floats) startOf(y, room.top, room.bottom, card.height).toFloat() else 0f
+        if (floats) handle.log()
+    }
+
+    private fun moveTo(x: Float, y: Float) {
+        card.translationX = x.coerceIn(room.left.toFloat(), maxOf(room.left, room.right - card.width).toFloat())
+        card.translationY = y.coerceIn(room.top.toFloat(), maxOf(room.top, room.bottom - card.height).toFloat())
+    }
+
+    /** As parts of the room, so that it is at the same edge when the screen gets another size. */
+    private fun keepPlace() {
+        preferences.keepFloatsAt(isUpright, shareOf(card.translationX, room.left, room.right, card.width) to shareOf(card.translationY, room.top, room.bottom, card.height))
+        input.keyboard.requestLayout() // the system asks anew which part takes touches
+    }
+
+    /** The keyboard, and while it floats the handle below it. It is laid out like on a phone and then drawn smaller, with everything on it. */
+    private inner class Card : ViewGroup(context) {
+        init {
+            addView(input)
+            addView(handle)
+            dress()
+        }
+
+        fun dress() {
+            handle.visibility = if (floats) VISIBLE else GONE
+            clipToOutline = floats
+            elevation = if (floats) resources.getDimension(R.dimen.float_elevation) else 0f
+            val radius = maxOf(resources.getDimension(R.dimen.float_radius), look.corners)
+            background = if (floats) GradientDrawable().apply { cornerRadius = radius; setColor(look.background) } else null
+            foreground = if (!floats) null else GradientDrawable().apply {
+                cornerRadius = radius
+                setStroke(maxOf(1, density.roundToInt()), look.text and 0xffffff or EDGE)
+            }
+            input.pivotX = 0f
+            input.pivotY = 0f
+            if (!floats) scale(1f)
+        }
+
+        private fun scale(scale: Float) {
+            input.scaleX = scale
+            input.scaleY = scale
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            if (!floats) {
+                input.measure(widthMeasureSpec, heightMeasureSpec)
+                return setMeasuredDimension(input.measuredWidth, input.measuredHeight)
+            }
+            val most = MeasureSpec.getSize(widthMeasureSpec)
+            val width = minOf(most, (PHONE * density).toInt())
+            input.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            val scale = floatScale(width, input.measuredHeight, most, MeasureSpec.getSize(heightMeasureSpec) - handleHeight, (WIDEST * density).toInt(), isUpright)
+            scale(scale)
+            val shown = (width * scale).roundToInt()
+            handle.measure(MeasureSpec.makeMeasureSpec(shown, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(handleHeight, MeasureSpec.EXACTLY))
+            setMeasuredDimension(shown, (input.measuredHeight * scale).roundToInt() + handleHeight)
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            input.layout(0, 0, input.measuredWidth, input.measuredHeight)
+            if (floats) handle.layout(0, b - t - handleHeight, r - l, b - t)
+        }
+    }
+
+    /** The bar that moves the card, with the button that brings the keyboard back to the bottom of the screen. */
+    private inner class Handle(feedback: Feedback) : FrameLayout(context) {
+        private val dock = panelButton(context, look, R.drawable.ic_dock, R.string.dock, feedback) { preferences.form = Form.DOCKED }
+        private var fromX = 0f
+        private var fromY = 0f
+
+        init {
+            val grip = View(context)
+            grip.background = GradientDrawable().apply {
+                cornerRadius = GRIP_HEIGHT * density
+                setColor(look.hint)
+            }
+            addView(grip, LayoutParams((GRIP_WIDTH * density).toInt(), (GRIP_HEIGHT * density).toInt(), Gravity.CENTER))
+            @SuppressLint("RtlHardcoded") // like Enter, which is above it
+            addView(dock, LayoutParams(resources.getDimensionPixelSize(R.dimen.footer_button_size), LayoutParams.MATCH_PARENT, Gravity.RIGHT))
+            contentDescription = context.getString(R.string.move_keyboard)
+            isClickable = true
+        }
+
+        fun log() {
+            logAsKey("HANDLE")
+            dock.logAsKey("DOCK")
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    fromX = event.rawX - card.translationX
+                    fromY = event.rawY - card.translationY
+                }
+                MotionEvent.ACTION_MOVE -> moveTo(event.rawX - fromX, event.rawY - fromY)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> keepPlace()
+            }
+            return true
+        }
+
+        /** Only a screen reader clicks it, as a finger drags: to the other end of the screen. */
+        override fun performClick(): Boolean {
+            super.performClick()
+            val isLow = shareOf(card.translationY, room.top, room.bottom, card.height) > 0.5f
+            moveTo(card.translationX, if (isLow) 0f else room.bottom.toFloat())
+            keepPlace()
+            return true
+        }
+    }
+
+    private companion object {
+        // In dp. Laid out at most as wide as a phone, and shown at most this wide.
+        const val PHONE = 411
+        const val WIDEST = 360
+        const val GRIP_WIDTH = 44
+        const val GRIP_HEIGHT = 4
+
+        /** How strong the line around the card is. */
+        const val EDGE = 0x33 shl 24
+
+        /** The gesture to go home begins a little above the edge, where the handle would not get the finger. */
+        val IN_THE_WAY = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.mandatorySystemGestures()
+    }
+}
+
+/** Of the width, for a keyboard that floats on a phone held upright. */
+private const val SHARE_UPRIGHT = 0.8f
+
+/** How much smaller a floating keyboard is shown than it is laid out, so that it always fits into the room. */
+internal fun floatScale(width: Int, height: Int, roomWidth: Int, roomHeight: Int, widest: Int, isUpright: Boolean): Float {
+    val shown = minOf(widest.toFloat(), if (isUpright) roomWidth * SHARE_UPRIGHT else roomWidth.toFloat())
+    return minOf(1f, shown / maxOf(1, width), roomHeight.coerceAtLeast(1).toFloat() / maxOf(1, height))
+}
+
+/** Where something begins that is fully between [from] and [to]: at one end for a [share] of 0, and at the other for 1. */
+internal fun startOf(share: Float, from: Int, to: Int, size: Int) = from + (share.coerceIn(0f, 1f) * maxOf(0, to - from - size)).roundToInt()
+
+/** The reverse of [startOf]. */
+internal fun shareOf(start: Float, from: Int, to: Int, size: Int) = if (to - from <= size) 0.5f else ((start - from) / (to - from - size)).coerceIn(0f, 1f)
