@@ -46,7 +46,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             is EngineKey.Character -> {
                 val character = key.text.singleOrNull()?.takeIf { it in ' '..'~' } ?: return finishWord()
                 // librime would pick a candidate by its number, but the keyboard shows no numbers beside them
-                if (character.isDigit() && composition.any(Char::isLetter)) RimeNative.commit(handle)
+                if (character.isDigit() && (composition.any(Char::isLetter) || signs != null && composition.isNotEmpty())) RimeNative.commit(handle)
                 character.code // the same as in X11
             }
             is EngineKey.Symbol -> {
