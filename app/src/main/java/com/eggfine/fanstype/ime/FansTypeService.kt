@@ -99,6 +99,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private var wantsKeys = false
     private var candidates = emptyList<String>()
 
+    /** How many characters in front of the cursor are still being composed. */
+    private var composed = 0
+
     private val goBackToBar = Runnable { showMode() }
 
     /** What the user has just cleared and can bring back, until they go on with something else. */
@@ -195,11 +198,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             this,
             look,
             preferences,
-            onSelect = {
-                val isCopied = justCopied != null && !controller.composing
-                justCopied = null // it is either this, or not wanted
-                if (isCopied) uncounted { controller.selectCandidate(it) } else controller.selectCandidate(it)
-            },
+            onSelect = ::select,
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
             onForget = ::forget,
@@ -254,10 +253,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         this,
         look,
         preferences,
-        onSelect = {
-            justCopied = null
-            controller.selectCandidate(it)
-        },
+        onSelect = ::select,
         onMore = controller::moreCandidates,
         onSwitchLanguage = ::switchLanguage,
         onKeys = {
@@ -282,6 +278,12 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     override fun onWindowHidden() {
         super.onWindowHidden()
         wantsKeys = false
+    }
+
+    private fun select(index: Int) {
+        val isCopied = justCopied != null && !controller.composing
+        justCopied = null // it is either this, or not wanted
+        if (isCopied) uncounted { controller.selectCandidate(index) } else controller.selectCandidate(index)
     }
 
     /** A word that stayed first would not look forgotten. */
@@ -459,7 +461,18 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         // Without composing text this may be a late report about the previous word, unless the app has emptied the field
         val emptied = candidatesEnd < 0 && newSelEnd == 0 && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
-        if (moved || emptied) controller.finish()
+        if (moved) leaveWord(candidatesStart, candidatesEnd) else if (emptied) controller.finish()
+    }
+
+    /** What is taken away with the word, such as strokes, takes the cursor along. It goes back to where the user has put it. */
+    private fun leaveWord(start: Int, end: Int) {
+        if (controller.engine.composesText) return controller.finish()
+        val connection = currentInputConnection
+        val (from, to) = listOf(selectionStart, selectionEnd).map { it - (it.coerceIn(start, end) - start) }
+        connection?.beginBatchEdit()
+        controller.finish()
+        connection?.setSelection(from, to)
+        connection?.endBatchEdit()
     }
 
     /** The full-screen editor in landscape hides the app the user is typing into. */
@@ -693,7 +706,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         if (!preferences.countsTyping || controller.isPrivate) return
         // The cursor may have moved away from the word
         if (counter.isInWord && text.firstOrNull()?.isLetter() == true) {
-            val before = currentInputConnection?.getTextBeforeCursor(1, 0)
+            val before = currentInputConnection?.getTextBeforeCursor(composed + 1, 0)?.dropLast(composed)
             if (before != null && before.lastOrNull()?.let { it.isLetter() || it == '\'' } != true) counter.endWord()
         }
         counter.type(text, SystemClock.uptimeMillis())
@@ -747,11 +760,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 justCopied = null
                 dropCleared()
                 inputView?.showKeys() // a panel would hide the candidates
-                // A sign ends the word, with the candidate that is marked. So does a letter where words are not spelled with letters.
-                val signs = preferences.spelling.hardwareSigns.values
-                val endsWord = (action.key as? EngineKey.Character)?.text?.let { if (signs.isEmpty()) it.none(Char::isLetter) else it !in signs } == true
-                if (endsWord && candidates.isNotEmpty() && bar != null && bar.marked > 0) controller.selectCandidate(bar.marked)
-                controller.onKey(action.key)
+                controller.onKey(action.key, marked = if (candidates.isEmpty() || bar == null) 0 else bar.marked)
             }
             HardwareAction.Choose -> if (candidates.isEmpty() || bar == null || bar.marked == 0) controller.onKey(EngineKey.Space) else controller.selectCandidate(bar.marked)
             is HardwareAction.Pick -> bar?.withDigit(action.digit)?.let(controller::selectCandidate)
@@ -794,15 +803,18 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun commitText(text: String) {
         count(text)
+        composed = 0
         currentInputConnection?.commitText(text, 1)
     }
 
     override fun setComposingText(text: String) {
         count("")
+        composed = text.length
         currentInputConnection?.setComposingText(text, 1)
     }
 
     override fun finishComposing() {
+        composed = 0
         currentInputConnection?.finishComposingText()
     }
 
@@ -827,6 +839,15 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun replaceBefore(length: Int, text: String) {
         count(text)
+        replace(length, text)
+    }
+
+    override fun correctBefore(length: Int, text: String) {
+        count("")
+        replace(length, text)
+    }
+
+    private fun replace(length: Int, text: String) {
         val connection = currentInputConnection ?: return
         connection.beginBatchEdit()
         connection.deleteSurroundingText(length, 0)

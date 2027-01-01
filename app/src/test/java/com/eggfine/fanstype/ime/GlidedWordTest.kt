@@ -24,6 +24,8 @@ class GlidedWordTest {
         override var hasSelection = false
         override fun capitalsBehind(text: String) = if (text.endsWith(". ")) Capitals.FIRST else Capitals.NONE
         override fun replaceBefore(length: Int, text: String) { this.text = this.text.dropLast(length) + text }
+        var corrections = 0
+        override fun correctBefore(length: Int, text: String) { replaceBefore(length, text).also { corrections++ } }
     }
     private val controller = InputController(DirectEngine, editor).apply { chinese = false }
 
@@ -139,8 +141,12 @@ class GlidedWordTest {
         assertEquals("I really ", editor.text)
         controller.selectCandidate(0)
         assertEquals("I rely ", editor.text)
+        assertEquals("still one word", 1, editor.corrections)
         controller.onKey(EngineKey.Backspace)
         assertEquals("I ", editor.text)
+        glide("really")
+        type(",")
+        assertEquals("the word behind it keeps its space", "I really, ", editor.text)
         for ((after, text) in listOf("2 of" to "has ", "\u00e9t\u00e9" to "has ", ", so" to "has", "\u624b\u673a" to "has")) {
             editor.text = ""
             editor.after = after

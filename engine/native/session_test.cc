@@ -58,6 +58,17 @@ std::string Commit(Session& session, const std::string& keys) {
   return all;
 }
 
+// Those of the next keys that would end the word
+std::string Ending(Session& session, const std::string& keys, const std::string& next) {
+  Type(session, keys);
+  std::string all;
+  for (char key : next) {
+    if (session.Ends(key)) all += key;
+  }
+  session.Clear();
+  return all;
+}
+
 void TestStrokes(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
   Open(session, shared_dir, user_dir, "fanstype_stroke");
   const auto first = [&](const std::string& keys) { return First(*session, keys); };
@@ -111,6 +122,11 @@ void TestWubi(const char* shared_dir, const char* user_dir, std::unique_ptr<Sess
   Expect("and it comes first", first("email"), "a@b.c");
   Expect("another letter ends it", Commit(*session, "emailg") + Commit(*session, "email "), "a@b.ca@b.c");
   Expect("letters that only begin like it", Commit(*session, "emaig") + Commit(*session, "emai "), "股东股东");
+  Expect("what ends three letters", Ending(*session, "wqv", "bG,;1"), "G,;1");
+  Expect("four", Ending(*session, "wqvb", "gG,"), "gG,");
+  Expect("the beginning of the longer one", Ending(*session, "emai", "lg"), "g");
+  Expect("and Pinyin", Ending(*session, "zzhong", "g,"), ",");
+  Expect("so does a capital", Commit(*session, "wqvbG"), "你好");
   out = Type(*session, "tgemwq");
   Expect("no such code", out.at(0) + out.at(1), "tgemwq");
   session->Clear();
@@ -493,6 +509,9 @@ int main(int, char* argv[]) {
     for (char key : std::string(";")) session->Process(key);
     Expect("a semicolon on its own", Split(session->Output(1)).at(0), "；");
     Expect("behind a word", Type(*session, scheme[1] + ";").at(0), "你好；");
+    const bool has_semicolon = scheme[0] == "fanstype_mspy" || scheme[0] == "fanstype_sogou" || scheme[0] == "fanstype_ziguang";
+    Expect("what ends a syllable", Ending(*session, scheme[1], "a,;1"), ",;1");
+    Expect("and half of one", Ending(*session, scheme[1].substr(0, 3), "a,;1"), has_semicolon ? ",1" : ",;1");
     Expect("behind a syllable of the user's own", Type(*session, scheme[3] + "'" + scheme[3] + ";").at(0).substr(0, 3), "双");
   }
   session.reset();

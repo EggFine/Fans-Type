@@ -32,6 +32,8 @@ class Session {
   // A D G J M P T W, or for fourteen, A B C D E G J L M O Q T U Z, the text being composed is shown in Pinyin.
   // Strokes and Zhuyin are the letters in their schemas.
   bool Process(int key);
+  // Whether the key would take the best candidate and begin something else, rather than going on with the word.
+  bool Ends(int key);
   // Picks a candidate counted from the first one, whatever page librime thinks it shows.
   void Select(int index);
   // Whether the candidate comes from what was learned, and forgetting that. The word stays when the dictionary has it.
@@ -70,6 +72,7 @@ class Session {
   void ShowPinyin();
   size_t Reach(size_t from);
   bool GoesOn(const std::string& code);
+  bool IsWhole(const std::string& code, int key);
   std::string TakeCommit();
   RimeApi* api_;
   RimeSessionId id_;
@@ -77,6 +80,7 @@ class Session {
   // With several letters on a key: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
   std::map<std::string, std::vector<std::string>> syllables_, initials_;
   bool is_wubi_ = false, has_tones_ = false;
+  std::string alphabet_;  // the keys that spell words
   std::set<std::string> long_shortcuts_;  // in Wubi: those of the user's phrases with more letters than a code
   std::string committed_;  // and not handed out yet
   std::string before_pick_;

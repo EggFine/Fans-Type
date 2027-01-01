@@ -24,6 +24,7 @@ class InputControllerTest {
         var suggestions = emptyList<String>()
         override fun showSuggestions(suggestions: List<String>) { this.suggestions = suggestions }
         override fun replaceBefore(length: Int, text: String) { this.text = this.text.dropLast(length) + text }
+        override fun correctBefore(length: Int, text: String) = replaceBefore(length, text)
         override fun textBefore(length: Int) = (text + composing).takeLast(length)
         var after = ""
         override fun textAfter(length: Int) = after.take(length)
@@ -37,6 +38,7 @@ class InputControllerTest {
     private class FakePinyin : InputEngine {
         var typed = ""
         override var composesText = true
+        override fun endsWord(key: EngineKey) = key == EngineKey.Space || key is EngineKey.Symbol || key == EngineKey.Character(",") || key == EngineKey.Enter && !composesText
         var learns = true
         var learned = 1
         private var isTraditional = false
@@ -175,6 +177,43 @@ class InputControllerTest {
         controller.chinese = false
         assertEquals("ni", editor.text + editor.composing)
         assertEquals("", engine.typed)
+    }
+
+    @Test
+    fun strokesAreNeverLeftInTheField() {
+        val engine = FakePinyin().apply { composesText = false }
+        val controller = InputController(engine, editor)
+        controller.type("hs")
+        controller.finish()
+        assertEquals("another panel, for example", "", editor.text + editor.composing)
+        controller.type("hs")
+        controller.start(bypassEngine = false)
+        assertEquals("another field is not touched", "hs", editor.text + editor.composing)
+        assertEquals("", engine.typed)
+    }
+
+    @Test
+    fun aKeyThatEndsTheWordTakesTheMarkedCandidate() {
+        val engine = FakePinyin()
+        val controller = InputController(engine, editor)
+        controller.type("n")
+        controller.onKey(EngineKey.Character("i"), marked = 1)
+        assertEquals("this one does not", "ni", editor.composing)
+        controller.onKey(EngineKey.Character(","), marked = 1)
+        assertEquals("尼,", editor.text)
+        controller.type("ni")
+        controller.onKey(EngineKey.Symbol("N"), marked = 1)
+        assertEquals("尼,尼N", editor.text)
+        controller.type("ni")
+        controller.onKey(EngineKey.Enter, marked = 1)
+        assertEquals("the letters themselves", "尼,尼Nni", editor.text)
+        engine.composesText = false
+        controller.type("hs")
+        controller.onKey(EngineKey.Enter, marked = 1)
+        assertEquals("尼,尼Nni尼", editor.text)
+        assertEquals("the app does not get it as well", 0, editor.enters)
+        controller.onKey(EngineKey.Character(","), marked = 1)
+        assertEquals("nothing is marked any more", "尼,尼Nni尼,", editor.text)
     }
 
     @Test

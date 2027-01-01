@@ -40,8 +40,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
 
     override fun process(key: EngineKey): EngineOutput {
         (key as? EngineKey.Character)?.let { signs?.letterFor(it.text) }?.let { return typeSign(it) }
-        // Strokes are not a text that anyone wants
-        if (key == EngineKey.Enter && choices.spelling == Spelling.STROKE && hasCandidates) return process(EngineKey.Space)
+        if (key == EngineKey.Enter && !composesText && hasCandidates) return process(EngineKey.Space)
         if ((hasLetterKeys || signs != null) && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
         typed.add(key)
         val code = when (key) {
@@ -67,6 +66,16 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         return output(handled = RimeNative.process(handle, code))
     }
 
+    override fun endsWord(key: EngineKey) = when (key) {
+        EngineKey.Space, is EngineKey.Symbol -> true
+        EngineKey.Enter -> !composesText
+        EngineKey.Backspace, EngineKey.Separator, is EngineKey.Letters -> false
+        is EngineKey.Character -> {
+            val character = key.text.singleOrNull()
+            if (signs != null) signs.letterFor(key.text) == null else character !in ' '..'~' || RimeNative.ends(handle, character!!.code)
+        }
+    }
+
     private fun typeSign(letter: Char): EngineOutput {
         if (letter.isDigit() && signs!!.letterFor(composition.takeLast(1)) == null) return output(handled = true) // a tone of nothing
         return output(handled = RimeNative.process(handle, letter.code))
@@ -76,13 +85,15 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private fun endsLetters(key: EngineKey) = when (key) {
         is EngineKey.Letters, EngineKey.Separator, EngineKey.Backspace -> false
         EngineKey.Enter -> true
-        else -> !hasCandidates && !(key is EngineKey.Character && key.isLetter) // nine keys can be mixed with letters
+        else -> !hasCandidates && !(hasLetterKeys && key is EngineKey.Character && key.isLetter) // these can be mixed with letters
     }
 
     private fun typeLetters(key: EngineKey): EngineOutput {
-        val letters = composition.filterNot { it == ' ' || it == '\'' }
+        val isDone = key == EngineKey.Enter || key == EngineKey.Space
+        if (isDone && !composesText) return output(handled = true) // nothing to take, and maybe only the last stroke is wrong
+        val letters = if (composesText) composition.filterNot { it == ' ' || it == '\'' } else ""
         reset()
-        if (key == EngineKey.Enter || key == EngineKey.Space) return EngineOutput(handled = true, commit = letters)
+        if (isDone) return EngineOutput(handled = true, commit = letters)
         return process(key).let { it.copy(commit = letters + it.commit) }
     }
 

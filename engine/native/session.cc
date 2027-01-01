@@ -17,6 +17,7 @@
 #include <rime/dict/user_db.h>
 #include <rime/dict/user_dictionary.h>
 #include <rime/gear/translator_commons.h>
+#include <rime/schema.h>
 #include <rime/service.h>
 
 #include <algorithm>
@@ -379,6 +380,8 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   // A session without its dictionary still exists, but offers nothing except for the user's own phrases
   std::string probe = "nihaonihaonihao";
   session->is_wubi_ = std::string(schema) == "fanstype_wubi";
+  const auto loaded = rime::Service::instance().GetSession(id);
+  if (loaded->schema()) loaded->schema()->config()->GetString("speller/alphabet", &session->alphabet_);
   session->has_tones_ = std::string(schema) == "fanstype_zhuyin";
   if (std::string(schema) == "fanstype_stroke") probe = "hs";
   if (session->is_wubi_) probe = "gg";  // a fifth letter would commit it
@@ -410,6 +413,18 @@ bool Session::GoesOn(const std::string& code) {
   return code[0] == 'z' || (longer != long_shortcuts_.end() && longer->compare(0, code.size(), code) == 0);
 }
 
+// Whether the next letter in Wubi begins another code
+bool Session::IsWhole(const std::string& code, int key) {
+  return code.size() >= kLongestCode && !GoesOn(code + static_cast<char>(key));
+}
+
+bool Session::Ends(int key) {
+  if (alphabet_.find(static_cast<char>(key)) == std::string::npos) return true;
+  rime::Context* context = ContextOf(id_);
+  if (key == ';') return EndsWithSyllable(context);
+  return is_wubi_ && IsWhole(OpenInput(context), key);
+}
+
 bool Session::Process(int key) {
   std::string before_pick;
   before_pick.swap(before_pick_);
@@ -437,8 +452,7 @@ bool Session::Process(int key) {
   // The speller of librime can commit whole codes as well, but would do so in the middle of a longer shortcut
   const bool is_letter = is_wubi_ && key >= 'a' && key <= 'z';
   if (is_letter && is_open) {
-    const auto code = OpenInput(context);
-    if (code.size() >= kLongestCode && !GoesOn(code + static_cast<char>(key)) && HasCandidate(context, 0)) Commit();
+    if (IsWhole(OpenInput(context), key) && HasCandidate(context, 0)) Commit();
   }
   const bool is_used = api_->process_key(id_, key, 0);
   if (is_letter) {
