@@ -50,7 +50,7 @@ class CandidateBar(
     private val padding = resources.getDimensionPixelSize(R.dimen.candidate_padding)
 
     /** For the longest phrases of the user's own: the end of those is left out, or it would take many swipes to get past them. */
-    private val phraseWidth get() = minOf(resources.displayMetrics.widthPixels * 2 / 3, if (width > 0) width else Int.MAX_VALUE) // a floating one is narrow
+    private var phraseWidth = resources.displayMetrics.widthPixels * 2 / 3
     private val messageSize = resources.getDimension(R.dimen.keyboard_label_size)
 
     init {
@@ -126,6 +126,13 @@ class CandidateBar(
         val more = onMore(count, InputEngine.FIRST_CANDIDATES)
         complete = more.isEmpty()
         append(more)
+    }
+
+    /** The bar of a floating keyboard is narrow, which is not known yet when it is filled for the first time. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        phraseWidth = minOf(resources.displayMetrics.widthPixels * 2 / 3, MeasureSpec.getSize(widthMeasureSpec))
+        for (i in 0 until count) (row.getChildAt(i) as TextView).run { if (maxWidth != Int.MAX_VALUE && maxWidth != phraseWidth) maxWidth = phraseWidth }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
