@@ -62,6 +62,12 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         return output(handled = RimeNative.process(handle, code))
     }
 
+    override fun endsWord(key: EngineKey) = when (key) {
+        EngineKey.Space, is EngineKey.Symbol -> true
+        EngineKey.Enter, EngineKey.Backspace, EngineKey.Separator, is EngineKey.Letters -> false
+        is EngineKey.Character -> key.text.singleOrNull()?.takeIf { it in ' '..'~' }?.let { RimeNative.ends(handle, it.code) } ?: true
+    }
+
     /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for these keys. */
     private fun endsLetters(key: EngineKey) = when (key) {
         is EngineKey.Letters, EngineKey.Separator, EngineKey.Backspace -> false

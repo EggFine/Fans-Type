@@ -30,6 +30,8 @@ class Session {
   // key is an X11 key code. Returns whether the engine used it. With the schema for nine keys, which are the letters
   // A D G J M P T W, or for fourteen, A B C D E G J L M O Q T U Z, the text being composed is shown in Pinyin.
   bool Process(int key);
+  // Whether the key would take the best candidate and begin something else, rather than going on with the word.
+  bool Ends(int key);
   // Picks a candidate counted from the first one, whatever page librime thinks it shows.
   void Select(int index);
   // Whether the candidate comes from what was learned, and forgetting that. The word stays when the dictionary has it.
@@ -73,6 +75,7 @@ class Session {
   std::shared_ptr<rime::LevelDb> words_;
   // With several letters on a key: the syllables, and what they may be abbreviated to, by the keys they are typed with. Empty otherwise.
   std::map<std::string, std::vector<std::string>> syllables_, initials_;
+  std::string alphabet_;  // the keys that spell words, with the delimiter
   std::string committed_;  // and not handed out yet
   std::string before_pick_;
   bool is_own_ = false;  // whether the keys follow a scheme that the user has made

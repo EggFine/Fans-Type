@@ -13,6 +13,9 @@ internal object RimeNative {
     @JvmStatic external fun open(sharedDir: String, userDir: String, schema: String, fuzzy: Int, scheme: String): Long
     @JvmStatic external fun close(handle: Long)
     @JvmStatic external fun process(handle: Long, key: Int): Boolean
+
+    /** See [InputEngine.endsWord]. */
+    @JvmStatic external fun ends(handle: Long, key: Int): Boolean
     @JvmStatic external fun select(handle: Long, index: Int)
     @JvmStatic external fun isLearned(handle: Long, index: Int): Boolean
     @JvmStatic external fun forget(handle: Long, index: Int)

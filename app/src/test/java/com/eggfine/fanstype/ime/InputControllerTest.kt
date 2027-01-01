@@ -24,6 +24,7 @@ class InputControllerTest {
         var suggestions = emptyList<String>()
         override fun showSuggestions(suggestions: List<String>) { this.suggestions = suggestions }
         override fun replaceBefore(length: Int, text: String) { this.text = this.text.dropLast(length) + text }
+        override fun correctBefore(length: Int, text: String) = replaceBefore(length, text)
         override fun textBefore(length: Int) = (text + composing).takeLast(length)
         var after = ""
         override fun textAfter(length: Int) = after.take(length)
@@ -36,6 +37,7 @@ class InputControllerTest {
     /** Behaves like a Pinyin engine: letters are composed, and Space turns them into the candidate. */
     private class FakePinyin : InputEngine {
         var typed = ""
+        override fun endsWord(key: EngineKey) = key == EngineKey.Space || key is EngineKey.Symbol || key == EngineKey.Character(",")
         var learns = true
         var learned = 1
         private var isTraditional = false
@@ -159,6 +161,24 @@ class InputControllerTest {
         controller.onKey(EngineKey.Space)
         assertEquals("", editor.composing)
         assertEquals("你", editor.text)
+    }
+
+    @Test
+    fun aKeyThatEndsTheWordTakesTheMarkedCandidate() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.type("n")
+        controller.onKey(EngineKey.Character("i"), marked = 1)
+        assertEquals("this one does not", "ni", editor.composing)
+        controller.onKey(EngineKey.Character(","), marked = 1)
+        assertEquals("尼,", editor.text)
+        controller.type("ni")
+        controller.onKey(EngineKey.Symbol("N"), marked = 1)
+        assertEquals("尼,尼N", editor.text)
+        controller.type("ni")
+        controller.onKey(EngineKey.Enter, marked = 1)
+        assertEquals("the letters themselves", "尼,尼Nni", editor.text)
+        controller.onKey(EngineKey.Character(","), marked = 1)
+        assertEquals("nothing is marked any more", "尼,尼Nni,", editor.text)
     }
 
     @Test

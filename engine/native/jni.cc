@@ -37,6 +37,7 @@ jlong Open(JNIEnv* env, jclass, jstring shared_dir, jstring user_dir, jstring sc
   return reinterpret_cast<jlong>(session);
 }
 jboolean Process(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)->Process(key); }
+jboolean Ends(JNIEnv*, jclass, jlong handle, jint key) { return From(handle)->Ends(key); }
 void Select(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Select(index); }
 jboolean IsLearned(JNIEnv*, jclass, jlong handle, jint index) { return From(handle)->IsLearned(index); }
 void Forget(JNIEnv*, jclass, jlong handle, jint index) { From(handle)->Forget(index); }
@@ -74,6 +75,7 @@ const JNINativeMethod kMethods[] = {
     {"open", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)J", reinterpret_cast<void*>(Open)},
     {"close", "(J)V", reinterpret_cast<void*>(Close)},
     {"process", "(JI)Z", reinterpret_cast<void*>(Process)},
+    {"ends", "(JI)Z", reinterpret_cast<void*>(Ends)},
     {"select", "(JI)V", reinterpret_cast<void*>(Select)},
     {"isLearned", "(JI)Z", reinterpret_cast<void*>(IsLearned)},
     {"forget", "(JI)V", reinterpret_cast<void*>(Forget)},

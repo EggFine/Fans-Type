@@ -33,6 +33,17 @@ std::vector<std::string> Type(Session& session, const std::string& keys) {
   return Split(session.Output(20));
 }
 
+// Those of the next keys that would end the word
+std::string Ending(Session& session, const std::string& keys, const std::string& next) {
+  Type(session, keys);
+  std::string all;
+  for (char key : next) {
+    if (session.Ends(key)) all += key;
+  }
+  session.Clear();
+  return all;
+}
+
 constexpr int kReturn = 0xff0d, kBackSpace = 0xff08;
 }  // namespace
 
@@ -328,6 +339,9 @@ int main(int, char* argv[]) {
     for (char key : std::string(";")) session->Process(key);
     Expect("a semicolon on its own", Split(session->Output(1)).at(0), "；");
     Expect("behind a word", Type(*session, scheme[1] + ";").at(0), "你好；");
+    const bool has_semicolon = scheme[0] == "fanstype_mspy" || scheme[0] == "fanstype_sogou" || scheme[0] == "fanstype_ziguang";
+    Expect("what ends a syllable", Ending(*session, scheme[1], "a,;1"), ",;1");
+    Expect("and half of one", Ending(*session, scheme[1].substr(0, 3), "a,;1"), has_semicolon ? ",1" : ",;1");
     Expect("behind a syllable of the user's own", Type(*session, scheme[3] + "'" + scheme[3] + ";").at(0).substr(0, 3), "双");
   }
   session.reset();
@@ -450,6 +464,7 @@ int main(int, char* argv[]) {
   Expect("letters left over", Split(session->Output(1)).at(1), "ni haoWWWWWW");
   session->Commit();
   Expect("are committed as such", Split(session->Output(1)).at(0), "你好wwwwww");
+  Expect("what ends a word", Ending(*session, "MGGAM", "Ga;`'"), ";`");
   Expect("before a semicolon too", Type(*session, "MGGAMWWWWWW;").at(0), "你好wwwwww；");
   Expect("and a comma", Type(*session, "MGGAMWWWWWW,").at(0), "你好wwwwww，");
   Expect("letters that could be a word of their own", Type(*session, "MGGAMJJ,").at(0), "你好jj，");

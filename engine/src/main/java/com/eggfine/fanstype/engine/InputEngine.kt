@@ -7,6 +7,9 @@ package com.eggfine.fanstype.engine
 interface InputEngine {
     fun process(key: EngineKey): EngineOutput
 
+    /** Whether this key would take the first candidate, if there is one, rather than going on with the word or doing something to it. */
+    fun endsWord(key: EngineKey) = false
+
     /** Picks a candidate by its position in the last [EngineOutput.candidates]. */
     fun selectCandidate(index: Int): EngineOutput
 

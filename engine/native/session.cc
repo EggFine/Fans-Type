@@ -16,6 +16,7 @@
 #include <rime/dict/user_db.h>
 #include <rime/dict/user_dictionary.h>
 #include <rime/gear/translator_commons.h>
+#include <rime/schema.h>
 #include <rime/service.h>
 
 #include <algorithm>
@@ -348,6 +349,13 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
     session->syllables_ = ByKeys(syllables);
     session->initials_ = ByKeys(InitialsOf(syllables));
   }
+  const auto loaded = rime::Service::instance().GetSession(id);
+  if (loaded->schema()) {
+    std::string delimiter;
+    loaded->schema()->config()->GetString("speller/alphabet", &session->alphabet_);
+    loaded->schema()->config()->GetString("speller/delimiter", &delimiter);
+    session->alphabet_ += delimiter;
+  }
   // A session without its dictionary still exists, but offers nothing except for the user's own phrases: this is longer
   // than any of their shortcuts
   for (char key : std::string("nihaonihaonihao")) session->Process(key);
@@ -362,6 +370,11 @@ Session::~Session() {
   words_.reset();
   api_->destroy_session(id_);
   api_->finalize();
+}
+
+bool Session::Ends(int key) {
+  if (alphabet_.find(static_cast<char>(key)) == std::string::npos || (!syllables_.empty() && IsPunctuation(key))) return true;
+  return key == ';' && EndsWithSyllable(ContextOf(id_));
 }
 
 bool Session::Process(int key) {

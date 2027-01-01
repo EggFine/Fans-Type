@@ -53,6 +53,8 @@ class KeyboardFrame(
     private val room = Rect()
 
     init {
+        // The keys of a connected keyboard go to the app. Without this, Android can mark a part of the keyboard in grey as what they go to.
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         addView(card)
     }
 
