@@ -392,4 +392,21 @@
     <string name="import_words_note">Imported words come after the usual ones until you choose them. They are not in an exported design or in the file with learned words: on a new phone, import them again.</string>
     <string name="import_words_remove">Remove “%1$s”?</string>
     <string name="import_words_remove_warning">Its words are no longer offered. Those you have chosen stay learned.</string>
+    <string name="typed">Typing statistics</string>
+    <string name="typed_summary">How much you type each day. Off by default</string>
+    <string name="typed_count">Count what I type</string>
+    <string name="typed_count_summary">Only numbers for each day, never the text. They stay on this phone</string>
+    <string name="typed_none">What you type from now on is counted here.</string>
+    <string name="typed_today">Today</string>
+    <string name="typed_week">Last seven days</string>
+    <string name="typed_total">In total</string>
+    <string name="typed_characters">Chinese characters</string>
+    <string name="typed_words">English words</string>
+    <string name="typed_speed">Per minute</string>
+    <string name="typed_time">Time spent typing</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="typed_day">%1$s: Chinese characters %2$d, English words %3$d</string>
+    <string name="typed_how">“Per minute” is characters and words together, divided by the time spent typing without pauses of more than 5 seconds. What you paste, and passwords and private fields, are not counted.</string>
+    <string name="typed_delete">Delete all statistics</string>
+    <string name="typed_delete_warning">The numbers of each day and the total are deleted for good.</string>
 </resources>

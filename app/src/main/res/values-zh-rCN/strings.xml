@@ -381,4 +381,21 @@
     <string name="import_words_note">导入的词排在常用词后面，选过就会靠前。导出方案、导出记住的词时都不带词库，换手机要重新导入。</string>
     <string name="import_words_remove">移除「%1$s」？</string>
     <string name="import_words_remove_warning">里面的词不再出现，你选过的仍会记住。</string>
+    <string name="typed">打字统计</string>
+    <string name="typed_summary">每天打了多少字，默认不统计</string>
+    <string name="typed_count">统计打字</string>
+    <string name="typed_count_summary">只记每天的字数和时间，不记内容，只存在这部手机上</string>
+    <string name="typed_none">从现在起打的字会算在这里。</string>
+    <string name="typed_today">今天</string>
+    <string name="typed_week">最近七天</string>
+    <string name="typed_total">一共</string>
+    <string name="typed_characters">汉字</string>
+    <string name="typed_words">英文单词</string>
+    <string name="typed_speed">每分钟字数</string>
+    <string name="typed_time">打字时间</string>
+    <string name="hours_minutes">%1$d 小时 %2$d 分</string>
+    <string name="typed_day">%1$s，汉字 %2$d 个，英文单词 %3$d 个</string>
+    <string name="typed_how">每分钟字数是汉字加英文单词，除以打字时间，停顿超过 5 秒的不算。粘贴的、密码和无痕输入都不统计。</string>
+    <string name="typed_delete">删除全部统计</string>
+    <string name="typed_delete_warning">每天的数字和总数都会删除，不能恢复。</string>
 </resources>

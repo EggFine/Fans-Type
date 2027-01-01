@@ -47,6 +47,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private val controller = InputController(DirectEngine, this)
     private var inputView: InputView? = null
     private lateinit var preferences: Preferences
+    private val counter = TypingCounter()
     private val engineStarter = Executors.newSingleThreadExecutor()
 
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
@@ -158,8 +159,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             look,
             preferences,
             onSelect = {
+                val isCopied = justCopied != null && !controller.composing
                 justCopied = null // it is either this, or not wanted
-                controller.selectCandidate(it)
+                if (isCopied) uncounted { controller.selectCandidate(it) } else controller.selectCandidate(it)
             },
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
@@ -245,6 +247,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        counter.endWord()
         selectionStart = attribute.initialSelStart
         selectionEnd = attribute.initialSelEnd
         showSpaces(attribute)
@@ -313,6 +316,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         controller.finish()
         inputView?.showKeys()
         dropOldClips()
+        counter.take().let { if (it.isNotEmpty()) preferences.typed = preferences.typed.adding(it) }
         super.onFinishInputView(finishingInput)
     }
 
@@ -460,7 +464,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val text = cleared ?: return
         inputView?.offerBack(countCharacters(text)) { isWanted ->
             cleared = null
-            if (isWanted) commitText(text)
+            if (isWanted) uncounted { commitText(text) }
             suggestShift()
         }
     }
@@ -472,7 +476,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     }
 
     override fun onPaste(text: String) {
-        typeSymbol(text)
+        uncounted { typeSymbol(text) }
         inputView?.showKeys()
     }
 
@@ -556,11 +560,25 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         showMode()
     }
 
+    /** Every key that types or deletes something ends up in one of the functions below. Nothing is counted in private fields. */
+    private fun count(text: String) {
+        if (preferences.countsTyping && !controller.isPrivate) counter.type(text, SystemClock.uptimeMillis())
+    }
+
+    /** For a text that is there already, such as a copied one. */
+    private fun uncounted(type: () -> Unit) {
+        counter.isPaused = true
+        type()
+        counter.isPaused = false
+    }
+
     override fun commitText(text: String) {
+        count(text)
         currentInputConnection?.commitText(text, 1)
     }
 
     override fun setComposingText(text: String) {
+        count("")
         currentInputConnection?.setComposingText(text, 1)
     }
 
@@ -578,6 +596,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     }
 
     override fun replaceBefore(length: Int, text: String) {
+        count(text)
         val connection = currentInputConnection ?: return
         connection.beginBatchEdit()
         connection.deleteSurroundingText(length, 0)
@@ -596,7 +615,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     }
 
     /** A key event rather than deleteSurroundingText: it also removes a selection and never splits an emoji. */
-    override fun deleteBackward() = sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+    override fun deleteBackward() {
+        count("")
+        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+    }
 
     override fun performEnter() {
         if (!sendDefaultEditorAction(true)) sendKeyChar('\n')
