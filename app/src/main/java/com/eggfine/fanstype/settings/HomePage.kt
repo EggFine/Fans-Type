@@ -91,6 +91,9 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
             endActions = { Value(if (count == 0) stringResource(R.string.off) else pluralStringResource(R.plurals.sounds_on, count, count)) },
             onClick = { onOpen(Page.FUZZY) },
         )
+        SwitchPreference(
+            preferences.suggests, { preferences.suggests = it }, stringResource(R.string.suggestions), summary = stringResource(R.string.suggestions_summary),
+        )
         val phrases = preferences.phrases.size
         ArrowPreference(
             stringResource(R.string.phrases), summary = stringResource(R.string.phrases_summary),

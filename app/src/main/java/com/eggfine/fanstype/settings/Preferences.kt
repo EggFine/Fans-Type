@@ -35,6 +35,11 @@ class Preferences(context: Context) {
         get() = store.getBoolean("enlarge", true)
         set(on) = store.edit().putBoolean("enlarge", on).apply()
 
+    /** Whether to offer the next word, and what a sum comes to. */
+    var suggests: Boolean
+        get() = store.getBoolean("suggest", true)
+        set(on) = store.edit().putBoolean("suggest", on).apply()
+
     /** Whether sliding up on a key types the sign in its corner. */
     var swipeUp: Boolean
         get() = store.getBoolean("swipe_up", true)
