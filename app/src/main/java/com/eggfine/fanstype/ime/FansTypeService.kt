@@ -321,6 +321,15 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         hardwareBar?.showLanguage(controller.usesEngine, takesChinese = !controller.bypassEngine)
     }
 
+    /** For a moment, in the place of the buttons or the hint. */
+    private fun tell(message: Int) {
+        (hardwareBar ?: inputView)?.run {
+            removeCallbacks(goBackToBar)
+            postDelayed(goBackToBar, MESSAGE_FOR)
+        }
+        showMessage(getString(message))
+    }
+
     private fun showMessage(text: String) {
         inputView?.showMessage(text)
         hardwareBar?.showMessage(text)
@@ -471,7 +480,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.FLOATING -> preferences.form = if (preferences.form == Form.FLOATING) Form.DOCKED else Form.FLOATING
             KeyAction.SPLIT ->
                 if (canSplit(this)) preferences.form = if (preferences.form == Form.SPLIT) Form.DOCKED else Form.SPLIT
-                else inputView?.showMessage(getString(R.string.too_narrow_to_split))
+                else tell(R.string.too_narrow_to_split)
             KeyAction.SETTINGS -> openSettings()
         }
         if (staysCleared) offerBack() // it goes with the candidates
@@ -641,7 +650,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     /** In a field that takes no Chinese the choice would only show in the next one, as a surprise. */
     private fun switchLanguage() {
         if (controller.bypassEngine) {
-            showMessage(getString(R.string.letters_only))
+            tell(R.string.letters_only)
             return
         }
         controller.chinese = !controller.chinese
@@ -672,12 +681,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val isPassword = currentInputEditorInfo?.let { isPassword(it.inputType) } == true
         val voice = if (isPassword) null else findVoiceInput(getSystemService(InputMethodManager::class.java), packageName)
         if (voice != null && runCatching { switchInputMethod(voice.id, voice.subtype) }.isSuccess) return
-        inputView?.run {
-            showKeys()
-            removeCallbacks(goBackToBar)
-            postDelayed(goBackToBar, MESSAGE_FOR)
-        }
-        showMessage(getString(if (isPassword) R.string.voice_secret else R.string.no_voice))
+        inputView?.showKeys()
+        tell(if (isPassword) R.string.voice_secret else R.string.no_voice)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = typeOnHardware(event) || super.onKeyDown(keyCode, event)
