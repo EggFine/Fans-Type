@@ -37,8 +37,12 @@ class Suggester(
 ) {
     fun completions(word: String) = english?.completions(word).orEmpty()
 
-    /** @param text what was typed last */
-    fun after(text: String) = nextWords?.after(text).orEmpty().withDates(datesFor(text, now()))
+    /**
+     * @param text what was typed last
+     * @param isTraditional whether it is in traditional characters. The next words are known in simplified ones only.
+     */
+    fun after(text: String, isTraditional: Boolean = false) =
+        if (isTraditional) datesFor(inSimplified(text), now()).map(::inTraditional) else nextWords?.after(text).orEmpty().withDates(datesFor(text, now()))
 }
 
 /** Connects the engine and the text field. Contains no Android code, so it runs in plain unit tests. */
@@ -48,6 +52,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             finish()
             field = value
             value.setPrivate(isPrivate)
+            value.setTraditional(traditional)
         }
 
     /** Whether the user wants Chinese; otherwise keys are typed as they are. */
@@ -57,6 +62,15 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             if (!value && composing) apply(engine.process(EngineKey.Enter))
             field = value
             dropSuggestions()
+        }
+
+    /** Whether Chinese comes in traditional characters. */
+    var traditional = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val output = engine.setTraditional(value)
+            if (composing) apply(output) else dropSuggestions()
         }
 
     /** Whether keys currently go to the engine. */
@@ -215,8 +229,9 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             when {
                 suggester == null || composing || typed.isEmpty() -> emptyList()
                 // A sum is typed key by key, maybe with the cursor moved in between, so the text field knows better
-                typed.last() in "=＝" && (usesEngine || !isPrivate) -> resultsFor(editor.textBefore(LONGEST_SUM))
-                usesEngine -> suggester.after(lately)
+                typed.last() in "=＝" && (usesEngine || !isPrivate) ->
+                    resultsFor(editor.textBefore(LONGEST_SUM)).map { if (traditional) inTraditional(it) else it }
+                usesEngine -> suggester.after(lately, traditional)
                 else -> emptyList()
             },
         )

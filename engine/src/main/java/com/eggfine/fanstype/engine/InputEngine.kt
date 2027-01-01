@@ -28,6 +28,9 @@ interface InputEngine {
     /** While private, nothing that is typed may be learned. */
     fun setPrivate(isPrivate: Boolean)
 
+    /** Whether candidates come in traditional characters. Words are learned in simplified ones either way. */
+    fun setTraditional(isTraditional: Boolean): EngineOutput
+
     companion object {
         /** How many candidates an [EngineOutput] holds at most. */
         const val FIRST_CANDIDATES = 24
@@ -83,4 +86,6 @@ object DirectEngine : InputEngine {
     override fun reset() = Unit
 
     override fun setPrivate(isPrivate: Boolean) = Unit
+
+    override fun setTraditional(isTraditional: Boolean) = notHandled
 }

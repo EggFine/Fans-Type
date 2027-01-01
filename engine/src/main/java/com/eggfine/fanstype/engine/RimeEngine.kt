@@ -97,6 +97,11 @@ class RimeEngine private constructor(private val handle: Long, private val choic
 
     override fun setPrivate(isPrivate: Boolean) = RimeNative.setPrivate(handle, isPrivate)
 
+    override fun setTraditional(isTraditional: Boolean): EngineOutput {
+        RimeNative.setTraditional(handle, isTraditional)
+        return output(handled = true)
+    }
+
     private fun finishWord(): EngineOutput {
         RimeNative.commit(handle)
         return output(handled = false)
@@ -133,7 +138,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
          * @throws IOException when the dictionary cannot be copied or read
          */
         @Synchronized
-        fun open(context: Context, choices: () -> EngineChoices): RimeEngine {
+        fun open(context: Context, isTraditional: Boolean = false, choices: () -> EngineChoices): RimeEngine {
             val chosen = choices()
             val root = File(context.filesDir, "rime")
             val userDir = File(root, "user").apply { mkdirs() }
@@ -152,6 +157,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
                 data.deleteRecursively() // copied again at the next start, in case it is damaged
                 throw IOException("librime cannot load the dictionary")
             }
+            RimeNative.setTraditional(handle, isTraditional) // here, as it is slow the first time
             return RimeEngine(handle, chosen).also { opened = it }
         }
 
@@ -172,7 +178,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         @Synchronized
         fun exportWords(context: Context, choices: () -> EngineChoices): ByteArray {
             // Never closes an engine, as the keyboard may be using it
-            val engine = opened ?: open(context, choices)
+            val engine = opened ?: open(context, choices = choices)
             return RimeNative.words(engine.handle).also { if (it.isEmpty()) throw IOException("cannot read the learned words") }
         }
 
@@ -210,7 +216,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
          */
         @Synchronized
         fun takeImports(context: Context, choices: () -> EngineChoices) {
-            if (opened == null || hasImports) open(context, choices)
+            if (opened == null || hasImports) open(context, choices = choices)
         }
 
         /** session.cc looks here as well. */

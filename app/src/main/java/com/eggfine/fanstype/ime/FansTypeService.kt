@@ -90,6 +90,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 Setting.ENGINE -> startEngine()
                 Setting.DESIGN -> redesign()
                 Setting.OTHER -> {
+                    showTraditional()
                     changeSuggester()
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
@@ -97,6 +98,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             }
         }
         clipboard.addPrimaryClipChangedListener(onCopy)
+        showTraditional()
         startEngine()
     }
 
@@ -107,7 +109,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         showMode()
         val start = ++engineStarts
         engineStarter.execute {
-            val engine = runCatching { RimeEngine.open(applicationContext) { preferences.engineChoices } }
+            val engine = runCatching { RimeEngine.open(applicationContext, preferences.traditional) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
             // Read once. The suggestions can do without, and offer dates and sums
@@ -163,6 +165,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             feedback = Feedback(this, preferences, design),
         )
         view.oneHanded = preferences.oneHanded
+        view.traditional = preferences.traditional
         view.keyboard.onKey = ::onKey
         view.keyboard.onSymbol = ::typeSymbol
         view.keyboard.onSlide = ::slideCursor
@@ -193,6 +196,11 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         controller.finish()
         setInputView(onCreateInputView())
         if (isInputViewShown) currentInputEditorInfo?.let { onStartInputView(it, false) }
+    }
+
+    private fun showTraditional() {
+        controller.traditional = preferences.traditional
+        inputView?.traditional = preferences.traditional
     }
 
     private fun showMode() {
@@ -335,6 +343,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             KeyAction.CLIPBOARD -> showPanel(Panel.CLIPS)
             KeyAction.SIGNS -> showPanel(Panel.SIGNS)
             KeyAction.EDITING -> showPanel(Panel.EDITING)
+            KeyAction.TRADITIONAL -> preferences.traditional = !preferences.traditional
             KeyAction.ONE_HANDED ->
                 preferences.oneHanded = if (preferences.oneHanded == OneHanded.OFF) OneHanded.RIGHT else OneHanded.OFF
             KeyAction.SETTINGS -> openSettings()

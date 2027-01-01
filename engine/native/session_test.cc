@@ -9,6 +9,7 @@
 #include <thread>
 #include <vector>
 
+#include "dates.h"
 #include "session.h"
 
 namespace {
@@ -69,11 +70,85 @@ int main(int, char* argv[]) {
   Expect("decimal point", Split(session->Output(1)).at(0), ".");
   session->Clear();
 
-  auto offers = [&](const std::string& keys, const std::string& word) {
+  auto offers = [&](const std::string& keys, const std::string& word) -> std::string {
     auto out = Type(*session, keys);
     session->Clear();
     return std::find(out.begin() + 2, out.end(), word) != out.end() ? "offered" : "missing";
   };
+
+  // Today, the time and the day of the week, behind the usual first word
+  setenv("TZ", "Asia/Shanghai", 1);
+  tzset();
+  const auto dates = [&](const std::string& keys) {
+    const auto out = Type(*session, keys);
+    session->Clear();
+    return out.at(3) + "|" + out.at(4) + "|" + out.at(5);
+  };
+  const auto usual_word = [&](const std::string& keys) {
+    const auto word = Type(*session, keys).at(2);
+    session->Clear();
+    return word;
+  };
+  SetTime(1798650300);  // 2026-12-30T17:05:00Z, when it is the next day in Shanghai
+  Expect("today", dates("rq"), "2026年12月31日|2026-12-31|12月31日");
+  Expect("the time", dates("sj"), "01:05|凌晨1:05|2026-12-31 01:05");
+  Expect("the day of the week", dates("xq"), "星期四|周四|12月31日 星期四");
+  Expect("the usual words before them", usual_word("rq") + usual_word("sj") + usual_word("xq"), "日期时间需求");
+  SetTime(1798650300 + 11 * 3600);
+  Expect("noon", dates("sj"), "12:05|中午12:05|2026-12-31 12:05");
+  SetTime(1798650300 + 19 * 3600);
+  Expect("the evening", dates("sj"), "20:05|晚上8:05|2026-12-31 20:05");
+  Type(*session, "rq");
+  session->Select(1);
+  Expect("a date chosen", Split(session->Output(1)).at(0), "2026年12月31日");
+  Type(*session, "rq");
+  Expect("is not learned", session->IsLearned(1) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  Expect("not within other letters", offers("rqi", "2026-12-31") + offers("rqsj", "2026-12-31"), "missingmissing");
+
+  // Characters by their parts
+  Expect("three cows", Type(*session, "uniuniuniu").at(2), "犇");
+  session->Process(' ');
+  Expect("chosen", Split(session->Output(1)).at(0), "犇");
+  Expect("three horses, not simplified", offers("umamama", "骉"), "offered");
+  Expect("four dragons are in no font", offers("ulonglonglonglong", "𪚥"), "missing");
+  Expect("English words with u", Type(*session, "under").at(2), "under");
+  session->Clear();
+  Expect("and short ones", usual_word("up") + usual_word("us"), "upus");
+
+  // Traditional characters, word by word
+  const auto traditional = [&](const std::string& keys) {
+    session->SetTraditional(true);
+    const auto word = Type(*session, keys).at(2);
+    session->Clear();
+    session->SetTraditional(false);
+    return word;
+  };
+  Expect("hair and to find have another 发 each", traditional("toufa") + traditional("faxian"), "頭髮發現");
+  Expect("in the forms that are common today", traditional("yinwei") + traditional("mianbao"), "因為麵包");
+  Expect("a sentence", traditional("jintiantianqizhenbucuo"), "今天天氣真不錯");
+  Expect("off again", Type(*session, "toufa").at(2), "头发");
+  session->SetTraditional(true);
+  Expect("changed in the middle of a word", Split(session->Output(1)).at(2), "頭髮");
+  session->Process(' ');
+  Expect("commits them", Split(session->Output(1)).at(0), "頭髮");
+  Expect("both for a single character", offers("fa", "發") + offers("fa", "髮"), "offeredoffered");
+  Expect("an emoji beside them", offers("kan", "👀"), "offered");
+  Expect("dates as well", dates("rq"), "2026年12月31日|2026-12-31|12月31日");
+  auto forms = Type(*session, "shuji");
+  const auto chosen_form = std::find(forms.begin() + 2, forms.end(), "書籍") - forms.begin() - 2;
+  session->Select(static_cast<int>(chosen_form));
+  Expect("a traditional word", Split(session->Output(0)).at(0), "書籍");
+  session->Flush();
+  Expect("is learned", Type(*session, "shuji").at(2), "書籍");
+  Expect("and known as such", session->IsLearned(0) ? "learned" : "not learned", "learned");
+  session->SetTraditional(false);
+  Expect("in simplified characters", Split(session->Output(1)).at(2), "书籍");
+  session->SetTraditional(true);
+  session->Forget(0);
+  Expect("and forgotten in either", session->IsLearned(0) ? "learned" : "not learned", "not learned");
+  session->Clear();
+  session->SetTraditional(false);
 
   // Learning: something that is not the first choice moves up once chosen, and is still there after a restart
   auto before = Type(*session, "shishi");
@@ -174,10 +249,11 @@ int main(int, char* argv[]) {
 
   // The user's own phrases, in a file like the one that RimeEngine.kt writes
   const auto file = std::filesystem::path(argv[2]) / "custom_phrase.txt";
-  const std::string mail = "me@example.com", road = "#1 在路上，马上到 👋", again = " 稍后回复你";
+  const std::string mail = "me@example.com", road = "#1 在路上，马上到 👋", again = " 稍后回复你", birthday = "生日";
   session.reset();
   std::ofstream(file) << "# no comment\n"
-                      << mail << "\tyx\t4\n" << road << "\tyx\t3\n" << again << "\tyx\t2\n" << "你好呀\tnihao\t1\n";
+                      << mail << "\tyx\t4\n" << road << "\tyx\t3\n" << again << "\tyx\t2\n" << "你好呀\tnihao\t1\n"
+                      << birthday << "\trq\t1\n";
   session.reset(Session::Open(argv[1], argv[2], "fanstype", 1));
   out = Type(*session, "yx");
   Expect("a phrase comes first", out.at(2), mail);
@@ -199,6 +275,13 @@ int main(int, char* argv[]) {
   out = Type(*session, "nihao");
   Expect("before a word with the same letters", out.at(2) + "|" + out.at(3), "你好呀|你好");
   session->Clear();
+  out = Type(*session, "rq");
+  Expect("the dates behind it and the usual word", out.at(2) + "|" + out.at(3) + "|" + out.at(4), birthday + "|日期|2026年12月31日");
+  session->Clear();
+  session->SetTraditional(true);
+  Expect("as the user wrote it", Type(*session, "yx").at(3), road);
+  session->Clear();
+  session->SetTraditional(false);
   Expect("other words as before", Type(*session, "jintiantianqizhenbucuo").at(2), "今天天气真不错");
   session->Clear();
   Expect("fuzzy sounds as well", offers("zongguo", "中国"), "offered");
@@ -233,6 +316,14 @@ int main(int, char* argv[]) {
     session->Process(kReturn);
     Expect("Enter commits the keys", Split(session->Output(1)).at(0), scheme[2]);
     Expect("English word", offers("hello", "hello"), "offered");
+    Expect("traditional", traditional(scheme[2]), "中國");
+    const auto syllable = Type(*session, "sj");
+    const auto time = std::find(syllable.begin(), syllable.end(), "2026-12-31 20:05");
+    // san, unless j is not an there and the keys are no syllable
+    const bool is_syllable = scheme[0] != "fanstype_ziguang" && scheme[0] != "fanstype_jiajia";
+    Expect("the time behind five others", std::to_string(time - syllable.begin() - 2), is_syllable ? "7" : "2");
+    session->Clear();
+    Expect("no characters by their parts", offers("uniuniuniu", "犇"), "missing");
     for (char key : std::string(";")) session->Process(key);
     Expect("a semicolon on its own", Split(session->Output(1)).at(0), "；");
     Expect("behind a word", Type(*session, scheme[1] + ";").at(0), "你好；");
@@ -275,6 +366,7 @@ int main(int, char* argv[]) {
     const auto all = session->Readings();
     session->PickReading(static_cast<int>(std::find(all.begin(), all.end(), reading) - all.begin()));
   };
+  Expect("traditional on nine keys", traditional("WGMMGGTM"), "中國");
   out = Type(*session, "MGGAM");
   Expect("nine keys", out.at(2), "你好");
   Expect("shown in Pinyin", out.at(1), "ni hao");

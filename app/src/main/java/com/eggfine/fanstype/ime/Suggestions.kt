@@ -23,6 +23,12 @@ internal fun datesFor(text: String, now: LocalDateTime): List<String> {
     }
 }
 
+/** For the few words that the keyboard makes up itself. What is typed goes through the engine. */
+internal fun inTraditional(text: String) = text.map { SIMPLIFIED.indexOf(it).let { at -> if (at < 0) it else TRADITIONAL[at] } }.joinToString("")
+internal fun inSimplified(text: String) = text.map { TRADITIONAL.indexOf(it).let { at -> if (at < 0) it else SIMPLIFIED[at] } }.joinToString("")
+private const val SIMPLIFIED = "现时间后点贰叁陆万亿负"
+private const val TRADITIONAL = "現時間後點貳參陸萬億負"
+
 private val DAYS = linkedMapOf("大前天" to -3L, "前天" to -2L, "昨天" to -1L, "今天" to 0L, "明天" to 1L, "大后天" to 3L, "后天" to 2L)
 private fun format(pattern: String) = DateTimeFormatter.ofPattern(pattern, Locale.CHINA)
 private val MONTH_AND_DAY = format("M月d日")

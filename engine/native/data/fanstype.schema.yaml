@@ -5,6 +5,7 @@ schema:
   version: "1"
   dependencies:
     - melt_eng # compiles the English dictionary
+    - fanstype_radical
 
 switches:
   - name: emoji
@@ -25,8 +26,11 @@ engine:
     - script_translator
     - table_translator@melt_eng
     - table_translator@custom_phrase
+    - table_translator@radical
   filters:
     - simplifier@emoji
+    - simplifier@traditional
+    - date_filter@dates
     - uniquifier
 
 speller:
@@ -40,6 +44,20 @@ custom_phrase: # from custom_phrase.txt in the user directory, written by RimeEn
   __include: rime_ice.schema:/custom_phrase
 emoji:
   __include: rime_ice.schema:/emoji
+traditional: # switched on and off by session.cc
+  option_name: traditional
+  opencc_config: traditional.json
+  tips: all # the simplified word as the comment, by which session.cc knows a learned word
+  excluded_types: [user_table] # the user's own phrases
+dates: # rq, sj and xq, see dates.cc
+  behind: 1 # candidate, so that the usual word for these letters stays the first
+radical: # a character by its parts, see fanstype_radical.schema.yaml
+  dictionary: radical_pinyin
+  prism: fanstype_radical
+  initial_quality: 1 # behind an English word
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: false
 editor:
   __include: rime_ice.schema:/editor
 punctuator:

@@ -72,7 +72,7 @@ target_include_directories(rime-all SYSTEM INTERFACE ${rime}/src ${rime}/include
   ${CMAKE_CURRENT_BINARY_DIR}/librime/src ${boost})
 
 if(ANDROID)
-  add_library(fanstype SHARED jni.cc session.cc)
+  add_library(fanstype SHARED jni.cc session.cc dates.cc)
   target_compile_options(fanstype PRIVATE -Wall -Wextra -fvisibility=hidden)
   target_link_libraries(fanstype PRIVATE rime-all)
   target_link_options(fanstype PRIVATE
@@ -80,6 +80,8 @@ if(ANDROID)
 else()
   add_executable(rime_deployer ${rime}/tools/rime_deployer.cc)
   target_link_libraries(rime_deployer PRIVATE rime-all)
-  add_executable(session_test session_test.cc session.cc)
+  # build.sh compiles the traditional characters with it
+  add_custom_target(tools ALL DEPENDS opencc_dict)
+  add_executable(session_test session_test.cc session.cc dates.cc)
   target_link_libraries(session_test PRIVATE rime-all)
 endif()

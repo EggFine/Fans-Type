@@ -1,0 +1,16 @@
+# Finds a character by its parts, for those that one cannot read: u and the Pinyin of the parts, such as uniuniuniu for
+# three 牛 (犇). No syllable begins with u. The parts are from radical_pinyin of rime-ice. Only its index is used, by fanstype.
+schema:
+  schema_id: fanstype_radical
+  name: 拆字
+  version: "1"
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyz
+  algebra:
+    __include: radical_pinyin.schema:/algebra_rime_ice
+    __append:
+      - xform/^/u/
+translator:
+  dictionary: radical_pinyin
+  prism: fanstype_radical
+  enable_user_dict: false

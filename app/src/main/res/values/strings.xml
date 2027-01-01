@@ -33,6 +33,10 @@
     <string name="spelling_abc">Double: Zhineng ABC</string>
     <string name="spelling_ziguang">Double: Ziguang</string>
     <string name="spelling_jiajia">Double: Jiajia</string>
+    <string name="traditional">Traditional characters</string>
+    <string name="traditional_summary">Type as before; the candidates are 繁體. Phrases of your own stay as they are.</string>
+    <string name="dates_hint">rq offers today\'s date, sj the time and xq the day of the week, right behind the first candidates.</string>
+    <string name="parts_hint">For a character you cannot read, type u and the Pinyin of its parts: uniuniuniu finds 犇.</string>
     <string name="fuzzy">Fuzzy Pinyin</string>
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
     <string name="suggestions">Suggestions</string>

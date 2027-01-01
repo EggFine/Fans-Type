@@ -43,6 +43,9 @@ class Session {
   void Clear();
   // While private, chosen words are not learned.
   void SetPrivate(bool is_private);
+  // While traditional, candidates come in traditional characters. They are learned in simplified ones all the same.
+  // Slow when it is turned on the first time.
+  void SetTraditional(bool is_traditional);
   // Writes the last choice to disk. librime otherwise keeps it in memory until the next key, to be able to undo it.
   void Flush();
   // The learned words with how often and when each was chosen, as librime writes them to share them between computers.

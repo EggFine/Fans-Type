@@ -37,6 +37,10 @@ class Preferences(context: Context) {
         get() = store.getBoolean("enlarge", true)
         set(on) = store.edit().putBoolean("enlarge", on).apply()
 
+    var traditional: Boolean
+        get() = store.getBoolean("traditional", false)
+        set(on) = store.edit().putBoolean("traditional", on).apply()
+
     /** Whether to offer the next word, and what a sum comes to. */
     var suggests: Boolean
         get() = store.getBoolean("suggest", true)

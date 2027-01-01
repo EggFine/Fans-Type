@@ -80,6 +80,10 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
             Spelling.entries.map { stringResource(it.title) }, preferences.spelling.ordinal, stringResource(R.string.spelling),
             onSelectedIndexChange = { preferences.spelling = Spelling.entries[it] },
         )
+        SwitchPreference(
+            preferences.traditional, { preferences.traditional = it }, stringResource(R.string.traditional),
+            summary = stringResource(R.string.traditional_summary),
+        )
         OverlayDropdownPreference(
             listOf(stringResource(R.string.one_handed_off), stringResource(R.string.one_handed_left), stringResource(R.string.one_handed_right)),
             preferences.oneHanded.ordinal, stringResource(R.string.one_handed),
@@ -103,6 +107,9 @@ internal fun HomePage(settings: SettingsState, setup: Setup, onOpen: (Page) -> U
         ClipsRow(settings)
         LearnedRows(settings)
         Note(stringResource(R.string.slide_hint))
+        // Nine keys have no letters of their own to type these
+        if (preferences.spelling != Spelling.NINE_KEYS) Note(stringResource(R.string.dates_hint))
+        if (preferences.spelling == Spelling.FULL) Note(stringResource(R.string.parts_hint))
     }
     Group {
         ArrowPreference(stringResource(R.string.licenses), onClick = { onOpen(Page.LICENSES) })

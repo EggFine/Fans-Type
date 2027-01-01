@@ -36,6 +36,8 @@ class InputControllerTest {
         var typed = ""
         var learns = true
         var learned = 1
+        private var isTraditional = false
+        private val words get() = if (isTraditional) listOf("妳", "尼") else listOf("你", "尼")
         override fun process(key: EngineKey): EngineOutput {
             when (key) {
                 is EngineKey.Character -> {
@@ -53,7 +55,7 @@ class InputControllerTest {
                 }
             }
             return EngineOutput(
-                handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else listOf("你", "尼"),
+                handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else words,
                 readings = if (key is EngineKey.Letters) listOf("m", "n", "o") else emptyList(),
             )
         }
@@ -72,6 +74,10 @@ class InputControllerTest {
         override fun candidates(from: Int, count: Int) = listOf("你", "尼").drop(from)
         override fun reset() { typed = "" }
         override fun setPrivate(isPrivate: Boolean) { learns = !isPrivate }
+        override fun setTraditional(isTraditional: Boolean): EngineOutput {
+            this.isTraditional = isTraditional
+            return EngineOutput(handled = true, composition = typed, candidates = if (typed.isEmpty()) emptyList() else words)
+        }
         private fun take(index: Int = 0) = if (typed.isEmpty()) "" else "你尼"[index].toString().also { typed = "" }
     }
 
@@ -230,6 +236,23 @@ class InputControllerTest {
     }
 
     @Test
+    fun traditionalCharactersComeAtOnceAndStay() {
+        val controller = InputController(FakePinyin(), editor)
+        controller.traditional = true
+        assertEquals("nothing is typed yet", "", editor.composing + editor.candidates.joinToString(""))
+        controller.traditional = false
+        controller.type("ni")
+        controller.traditional = true
+        assertEquals("ni", editor.composing)
+        assertEquals(listOf("妳", "尼"), editor.candidates)
+        controller.engine = FakePinyin() // it starts again after some changes in the settings
+        controller.type("ni")
+        assertEquals(listOf("妳", "尼"), editor.candidates)
+        controller.traditional = false
+        assertEquals(listOf("你", "尼"), editor.candidates)
+    }
+
+    @Test
     fun passwordsNeverReachTheEngine() {
         val engine = FakePinyin()
         val controller = InputController(engine, editor)
@@ -305,6 +328,23 @@ class InputControllerTest {
         controller.start(bypassEngine = true, isPrivate = true)
         controller.onKey(EngineKey.Symbol("="))
         assertEquals(emptyList<String>(), editor.suggestions)
+    }
+
+    @Test
+    fun offersNoSimplifiedWordsBehindTraditionalOnes() {
+        val controller = suggesting("今天\t气", "你\t好")
+        controller.traditional = true
+        controller.onKey(EngineKey.Symbol("你"))
+        assertEquals(emptyList<String>(), editor.suggestions)
+        controller.onKey(EngineKey.Symbol("現在"))
+        assertEquals(listOf("09:05", "9點05分"), editor.suggestions)
+        editor.text = "20000"
+        controller.onKey(EngineKey.Symbol("="))
+        assertEquals(listOf("貳萬元整", "二萬"), editor.suggestions)
+        controller.traditional = false
+        assertEquals("they were for the other characters", emptyList<String>(), editor.suggestions)
+        controller.onKey(EngineKey.Symbol("今天"))
+        assertEquals("气", editor.suggestions.first())
     }
 
     @Test

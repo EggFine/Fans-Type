@@ -281,7 +281,9 @@ private class PreviewFrame(context: Context) : FrameLayout(context) {
             removeAllViews()
             addView(input, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         }
-        val keyboard = (getChildAt(0) as InputView).keyboard
+        val input = getChildAt(0) as InputView
+        input.traditional = preferences.traditional
+        val keyboard = input.keyboard
         keyboard.picked = picked
         keyboard.spelling = spelling
         keyboard.nineKeys = spelling == Spelling.NINE_KEYS

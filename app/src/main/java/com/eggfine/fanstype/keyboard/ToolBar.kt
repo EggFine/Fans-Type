@@ -13,12 +13,25 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Look
 import kotlin.math.roundToInt
 
 /** The buttons that the user has put above the keys. They give way to the candidates. */
 @SuppressLint("ViewConstructor") // Created in code by InputView only
 class ToolBar(context: Context, look: Look, onTool: (Key) -> Unit, feedback: Feedback) : LinearLayout(context) {
+    private val traditionalButtons = mutableListOf<TextView>()
+
+    /** Whether Chinese comes in traditional characters, which only the button for that shows. */
+    var traditional = false
+        set(value) {
+            field = value
+            for (button in traditionalButtons) {
+                button.text = labelOfTraditional(value)
+                button.stateDescription = context.getString(if (value) R.string.shift_on else R.string.shift_off)
+            }
+        }
+
     init {
         for (key in look.design.tools) {
             val button = TextView(context)
@@ -34,8 +47,13 @@ class ToolBar(context: Context, look: Look, onTool: (Key) -> Unit, feedback: Fee
                 feedback.press(it, key.action)
                 onTool(key)
             }
+            if (key.action == KeyAction.TRADITIONAL) {
+                button.contentDescription = context.getString(R.string.traditional)
+                traditionalButtons += button
+            }
             addView(button, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
+        traditional = false
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
