@@ -429,7 +429,7 @@
     <string name="import_words_add">Choose a file</string>
     <string name="import_words_busy">Working…</string>
     <string name="import_words_taken">Words added: %1$d.</string>
-    <string name="import_words_taken_some">Words added: %1$d. Left out: %2$d (repeated, single characters, not Chinese, or more than 200,000 in all).</string>
+    <string name="import_words_taken_some">Words added: %1$d. Left out: %2$d (repeated, single characters, unreadable, not Chinese, or more than 200,000 in all).</string>
     <string name="import_words_cut">The file is too large: only the first 20 MB were read.</string>
     <string name="import_words_no_text">Files of this kind are not supported. Dictionaries of other keyboards, such as the older .qpyd from QQ, have to be converted to text first.</string>
     <string name="import_words_none">There are no usable words in this file.</string>

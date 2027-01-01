@@ -54,7 +54,9 @@ internal fun wordsIn(input: InputStream, readings: Readings, room: Int): WordFil
     fun take(entry: Entry?, weight: Double = 0.0) {
         if (entry == null || entry in weights || weights.size >= room) leftOut++ else weights[entry] = weight
     }
-    val missing = sharedWordsIn(bytes, size) { text, spelled -> take(entryOf(text, readings.syllablesOf(spelled), readings)) }
+    val missing = sharedWordsIn(bytes, size) { text, spelled ->
+        take(entryOf(text, if (spelled.size <= LONGEST_WORD) readings.syllablesOf(spelled) else null, readings))
+    }
     if (missing != null) leftOut += missing else entriesIn(bytes, size, readings, ::take)
     if (weights.isEmpty()) throw WordFileException(WordFileProblem.NO_WORDS)
     val words = weights.entries.sortedByDescending { it.value }.map { (entry, _) -> SpelledWord(entry.text, entry.syllables.toIntArray()) }
@@ -95,7 +97,7 @@ private fun entriesIn(line: String, readings: Readings): Pair<List<Entry?>, Doub
 private fun entryOf(text: String, syllables: IntArray?, readings: Readings): Entry? {
     val letters = text.codePoints().filter { it != Readings.DOT }.toArray()
     // The dictionary has every character by itself
-    if (letters.size !in 2..LONGEST_WORD || letters.any { !isHan(it) && it !in 'A'.code..'Z'.code }) return null
+    if (letters.size !in 2..LONGEST_WORD || letters.none(::isHan) || letters.any { !isHan(it) && it !in 'A'.code..'Z'.code }) return null
     return (syllables?.takeIf { it.size == letters.size } ?: readings.read(text))?.let { Entry(text, it.asList()) }
 }
 
