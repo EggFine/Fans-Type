@@ -117,6 +117,10 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     /** The word that was chosen last, if a space came with it. A full stop takes the place of that. */
     private var completed = ""
 
+    /** What a finger has just written by sliding over the letters, with the spaces that came with it, and what it may have meant. */
+    private var glided = ""
+    private var guesses = emptyList<String>()
+
     /** Whether a space goes between Chinese and the letters or digits next to it. */
     var spacesOut = false
 
@@ -164,6 +168,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         lately = ""
         word = ""
         completed = ""
+        glided = ""
         suggest(emptyList())
     }
 
@@ -174,6 +179,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     }
 
     fun onKey(key: EngineKey) {
+        if (glided.isNotEmpty() && changeGlided(key)) return
         if (spacesOut && !bypassEngine && key == EngineKey.Backspace && !composing)
             unspaced = editor.textBefore(3).let { if (it.endsWith(' ')) it.dropLast(1) else "" }
         if (composing && 0 in words && (key == EngineKey.Space || key is EngineKey.Character || key is EngineKey.Symbol)) {
@@ -217,6 +223,48 @@ class InputController(engine: InputEngine, private val editor: Editor) {
 
     private fun isInWord(character: Char) = character in 'a'..'z' || character in 'A'..'Z' || character == '\''
 
+    /**
+     * Writes the first of the [words] that a finger may have meant which slid over the letters, and offers the others. It is
+     * written like one that was chosen in [complete], and apart from a word or a sign in front of it.
+     */
+    fun glide(words: List<String>, capitals: Capitals) {
+        if (chinese || bypassEngine || composing || words.isEmpty()) return
+        dropSuggestions()
+        guesses = words.map { it.with(capitals) }.distinct()
+        val before = editor.textBefore(2)
+        val last = if (before.isEmpty()) ' '.code else before.codePointBefore(before.length)
+        val needsSpace = isLatin(last) || last.toChar() in ".,!?;:)" || spacesOut && isHan(last)
+        val text = (if (needsSpace) " " else "") + guesses.first() + if (getsSpace()) " " else ""
+        editor.commitText(text)
+        offerGuesses(text, guesses.first())
+    }
+
+    private fun offerGuesses(text: String, guess: String) {
+        glided = text
+        completed = if (text.endsWith(' ')) guess else ""
+        suggest(guesses - guess)
+    }
+
+    /** Backspace takes the whole word away, once. The space bar adds nothing, as its space is there. Returns whether it was one of these. */
+    private fun changeGlided(key: EngineKey): Boolean {
+        val text = glided
+        glided = ""
+        val isMeant = key == EngineKey.Backspace || key == EngineKey.Space && text.endsWith(' ')
+        if (!isMeant || editor.hasSelection || editor.textBefore(text.length) != text) return false
+        if (key == EngineKey.Backspace) editor.replaceBefore(text.length, "")
+        dropSuggestions()
+        return true
+    }
+
+    /** Puts another guess in the place of the word, unless the cursor has moved away from it. */
+    private fun replaceGlided(guess: String) {
+        val old = glided
+        if (editor.textBefore(old.length) != old) return dropSuggestions()
+        val text = (if (old.startsWith(' ')) " " else "") + guess + if (old.endsWith(' ')) " " else ""
+        editor.replaceBefore(old.length, text)
+        offerGuesses(text, guess)
+    }
+
     /** Without the engine. */
     private fun type(key: EngineKey) {
         when (key) {
@@ -239,6 +287,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
             return suggestAfter(output.commit)
         }
         val suggestion = suggestions.getOrNull(index) ?: return
+        if (glided.isNotEmpty()) return replaceGlided(suggestion)
         if (word.isNotEmpty()) return complete(suggestion)
         commit(suggestion)
         suggestAfter(suggestion)
@@ -248,17 +297,23 @@ class InputController(engine: InputEngine, private val editor: Editor) {
     fun offer(text: String) {
         if (composing) return
         word = ""
+        glided = ""
         suggest(listOf(text))
     }
 
     /** Writes the word in full, unless the cursor has moved away from it. */
     private fun complete(suggestion: String) {
         val isThere = editor.textBefore(LONGEST_WORD).takeLastWhile(::isInWord) == word
-        val next = editor.textAfter(1)
-        val getsSpace = next.isEmpty() || next == "\n" || spacesOut && isHan(next.codePointAt(0))
+        val getsSpace = getsSpace()
         if (isThere) editor.replaceBefore(word.length, if (getsSpace) "$suggestion " else suggestion)
         dropSuggestions()
         if (isThere && getsSpace) completed = suggestion
+    }
+
+    /** Whether a space goes behind a word that is written as a whole. */
+    private fun getsSpace(): Boolean {
+        val next = editor.textAfter(1)
+        return next.isEmpty() || next == "\n" || spacesOut && isHan(next.codePointAt(0))
     }
 
     private fun suggestAfter(typed: String) {

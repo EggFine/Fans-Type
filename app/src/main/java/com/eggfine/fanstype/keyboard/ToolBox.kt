@@ -80,6 +80,7 @@ class ToolBox(
             )
         }
         add(Tool("SUGGEST", R.string.box_suggestions, R.drawable.ic_suggest, isOn = { preferences.suggests }) { preferences.suggests = !preferences.suggests })
+        add(Tool("GLIDE", R.string.box_glide, R.drawable.ic_glide, isOn = { preferences.glides }) { preferences.glides = !preferences.glides })
         add(Tool("SPACES", R.string.box_spaces, sign = "中A", isOn = { preferences.spacesOut }) { preferences.spacesOut = !preferences.spacesOut })
         add(Tool("VIBRATE", R.string.box_vibrate, R.drawable.ic_vibrate, isOn = { preferences.vibrate }) { preferences.vibrate = !preferences.vibrate })
         add(Tool("SOUND", R.string.box_sound, R.drawable.ic_sound, isOn = { preferences.sound }) { preferences.sound = !preferences.sound })

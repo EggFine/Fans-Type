@@ -44,6 +44,8 @@
     <string name="fuzzy_intro">分不清的读音可以打开，打哪一个都能找到两边的字词。</string>
     <string name="suggestions">联想</string>
     <string name="suggestions_summary">提示接下来的词、英文单词、刚复制的内容，打「今天」提示日期，打「12*3=」提示结果</string>
+    <string name="glide">滑行输入英文</string>
+    <string name="glide_summary">切到英文后，手指依次滑过字母，抬手出词</string>
     <string name="space_out">中英文之间加空格</string>
     <string name="space_out_summary">中文和英文、数字挨着时自动加，例如：我用 Android 手机，买了 3 本书</string>
     <string name="drop_suggestions">收起联想</string>
@@ -279,6 +281,7 @@
     <string name="box_dark">深色</string>
     <string name="box_digits">数字行</string>
     <string name="box_suggestions">联想</string>
+    <string name="box_glide">滑行输入</string>
     <string name="box_spaces">中英空格</string>
     <string name="box_vibrate">震动</string>
     <string name="box_sound">按键音</string>

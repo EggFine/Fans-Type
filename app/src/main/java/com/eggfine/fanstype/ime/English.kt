@@ -84,6 +84,9 @@ class English(private val table: ByteArray) {
     /** The same words for nine keys. Not for the main thread. */
     fun onNineKeys() = NineKeyEnglish(table)
 
+    /** The same words for a finger that slides over their letters. Not for the main thread. */
+    fun forGlide() = Glide(table)
+
     companion object {
         private const val NEW_LINE = '\n'.code.toByte()
         private const val LETTERS = "abcdefghijklmnopqrstuvwxyz'"

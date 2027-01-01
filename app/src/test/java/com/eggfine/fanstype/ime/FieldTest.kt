@@ -29,6 +29,19 @@ class FieldTest {
     }
 
     @Test
+    fun wholeWordsAreWrittenOnlyInOrdinaryText() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(takesWords(text or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
+        assertTrue(takesWords(text or InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE))
+        assertFalse(takesWords(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        assertFalse(takesWords(text or InputType.TYPE_TEXT_VARIATION_URI))
+        assertFalse(takesWords(text or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS))
+        assertFalse(takesWords(text or InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        assertFalse(takesWords(InputType.TYPE_CLASS_NUMBER))
+        assertFalse(takesWords(InputType.TYPE_NULL))
+    }
+
+    @Test
     fun fieldsForDigitsGetLargeDigits() {
         assertSame(Board.NUMBER, padFor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL))
         assertSame(Board.PHONE, padFor(InputType.TYPE_CLASS_PHONE))

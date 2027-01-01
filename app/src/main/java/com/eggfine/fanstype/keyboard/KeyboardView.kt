@@ -17,6 +17,8 @@ import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Amount
 import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.Spelling
+import com.eggfine.fanstype.ime.Capitals
+import com.eggfine.fanstype.ime.Glide
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -43,6 +45,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
 
     /** That finger has slid to the left and lifted there: the text is to be cleared. */
     var onClear: () -> Unit = {}
+
+    /** Asked when a finger goes down: what finds the word if it slides over the letters of one, or null where none is to be written like that. */
+    var onGlide: () -> Glide? = { null }
+
+    /** What such a finger may have meant, the likeliest first. */
+    var onWords: (List<String>, Capitals) -> Unit = { _, _ -> }
 
     /** The user has chosen the one of the [readings] at this position. */
     var onReading: (Int) -> Unit = {}
@@ -213,6 +221,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private val popupCellWidth = resources.getDimension(R.dimen.keyboard_popup_cell_width)
     private val slideStep = look.slideStep
     private val density = resources.displayMetrics.density
+    private val glider = Glider(look, density)
     private val holdDelay =
         if (look.design.isSet(Amount.HOLD_DELAY)) look.design[Amount.HOLD_DELAY] else ViewConfiguration.getLongPressTimeout()
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -425,6 +434,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         }
         enlarged?.let { drawEnlarged(canvas, it) }
         popup?.let { drawPopup(canvas, it) }
+        if (glider.draw(canvas)) postInvalidateOnAnimation()
     }
 
     private fun cornerOf(key: Key): String? {
@@ -620,7 +630,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
                 press(event.getPointerId(index), event.getX(index), event.getY(index) + newRows) // not before the last key is released
             }
 
-            MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
+            MotionEvent.ACTION_MOVE -> if (!glides(event)) for (i in 0 until event.pointerCount) {
                 slide(event.getPointerId(i), event.getX(i), event.getY(i) + newRows)
             }
 
@@ -637,6 +647,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         startX = x
         startY = y
         maySwipeUp = feedback.swipesUp
+        glider.press(pointer, x, y, key, keys, if (chinese || key.key.action != KeyAction.TEXT) null else onGlide())
         hold(pointer, x)
         feedback.press(this, key.key.action)
         if (key.key.action == KeyAction.BACKSPACE) {
@@ -692,6 +703,34 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         mayScroll = false // it is on its way to the right key
         maySwipeUp = false
         hold(pointer, x)
+    }
+
+    /** Returns whether the finger slides over the letters of a word. Once it does, it is on no key any more. */
+    private fun glides(event: MotionEvent): Boolean {
+        val index = event.findPointerIndex(holding)
+        if (index < 0 || popup != null) return false
+        val isSign = swipedTo != null || isGoingUp(event.getX(index) - startX, startY - event.getY(index) - newRows) && pressed[holding]?.let { signOf(it.key) } != null
+        if (!glider.follow(event, index, newRows, mayBeSign = maySwipeUp && isSign)) return false
+        if (pressed.remove(holding) == null) return true
+        swipedTo = null
+        enlarged = null
+        removeCallbacks(shrink)
+        removeCallbacks(openPopup)
+        return true
+    }
+
+    /** Writes the word, as far as there is one. */
+    private fun endGlide() {
+        val words = glider.end()
+        if (words.isEmpty()) return
+        val capitals = when (shift) {
+            Shift.OFF -> Capitals.NONE
+            Shift.ONCE -> Capitals.FIRST
+            Shift.LOCKED -> Capitals.ALL
+        }
+        shiftTappedAt = 0
+        if (shift == Shift.ONCE) setShift(Shift.OFF) // as for a single letter
+        onWords(words, capitals)
     }
 
     /** Returns whether the finger stays on its key, as it does while it goes up to the sign in the corner. */
@@ -762,6 +801,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     }
 
     private fun release(pointer: Int) {
+        if (glider.isFollowing(pointer)) return endGlide()
         val key = pressed.remove(pointer)?.key ?: return
         if (pointer == holding) {
             if (enlarged != null) postDelayed(shrink, SHRINK_DELAY_MS)
@@ -784,9 +824,13 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
         isClearing = false
     }
 
-    private fun releaseAll() = pressed.keys.toList().forEach(::release)
+    private fun releaseAll() {
+        if (glider.isOn) endGlide()
+        pressed.keys.toList().forEach(::release)
+    }
 
     private fun cancelTouches() {
+        glider.cancel()
         pressed.clear()
         popup = null
         enlarged = null

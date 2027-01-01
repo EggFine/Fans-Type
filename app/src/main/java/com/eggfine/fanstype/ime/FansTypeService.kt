@@ -62,6 +62,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     @Volatile private var nextWords: NextWords? = null
     @Volatile private var english: English? = null
 
+    /** Null until the user wants to slide over the letters of a word. */
+    @Volatile private var glide: Glide? = null
+
     /** Why there is no Chinese yet, or null when the engine runs. */
     private var engineMessage: Int? = R.string.engine_starting
 
@@ -94,6 +97,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                     showTraditional()
                     controller.pins = preferences.pins
                     changeSuggester()
+                    if (preferences.glides && glide == null) engineStarter.execute(::prepareGlide)
                     showSpaces(currentInputEditorInfo)
                     inputView?.oneHanded = preferences.oneHanded
                     inputView?.clipsChanged()
@@ -120,6 +124,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             // Read once. The suggestions can do without, and offer dates and sums
             nextWords = nextWords ?: runCatching { NextWords.load(applicationContext) }.getOrNull()
             english = english ?: runCatching { English.load(applicationContext) }.getOrNull()
+            if (preferences.glides) prepareGlide()
             mainExecutor.execute {
                 if (start != engineStarts) return@execute
                 changeSuggester(isLoaded = true)
@@ -133,6 +138,11 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 mainExecutor.execute { controller.english = words }
             }
         }
+    }
+
+    /** Not for the main thread. */
+    private fun prepareGlide() {
+        glide = glide ?: english?.forGlide()
     }
 
     /** @param isLoaded whether there are more words to suggest than before */
@@ -183,6 +193,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         view.keyboard.onKey = ::onKey
         view.keyboard.onSymbol = ::typeSymbol
         view.keyboard.onSlide = ::slideCursor
+        view.keyboard.onGlide = {
+            glide?.takeIf { preferences.glides && !controller.chinese && !controller.bypassEngine && takesWords(currentInputEditorInfo?.inputType ?: 0) }
+        }
+        view.keyboard.onWords = ::typeWord
         view.keyboard.onReading = controller::pickReading
         view.keyboard.onBackspaceDown = ::prepareToClear
         view.keyboard.onClear = ::clearText
@@ -390,6 +404,13 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         justCopied = null
         dropCleared()
         controller.onKey(EngineKey.Symbol(text))
+        suggestShift()
+    }
+
+    private fun typeWord(guesses: List<String>, capitals: Capitals) {
+        justCopied = null
+        dropCleared()
+        controller.glide(guesses, capitals)
         suggestShift()
     }
 
