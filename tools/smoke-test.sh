@@ -168,8 +168,9 @@ press CANDIDATE 0
 expect "你好"
 letters shijie; press TEXT ,
 expect "你好世界，"
+letters txu; sleep 1; press CANDIDATE 1 # letters and characters in one word, behind what these letters mean first
 letters ceshi; press ENTER
-expect "你好世界，ceshi"
+expect "你好世界，T恤ceshi"
 clear_field
 # Hidden in the middle of a word, the keyboard leaves the letters and starts afresh
 letters ni; sleep 1; adb shell input keyevent 4; sleep 1

@@ -1,5 +1,7 @@
 #include "dates.h"
 
+#include "put_in.h"
+
 #include <rime/candidate.h>
 #include <rime/component.h>
 #include <rime/config.h>
@@ -43,41 +45,6 @@ std::vector<std::string> DatesFor(const std::string& typed) {
   return {"星期" + weekday, "周" + weekday, month + "月" + day + "日 星期" + weekday};
 }
 
-// The candidates as they are, with others put in behind the first ones. Phrases of the user's own do not count as such.
-class WithDates : public rime::Translation {
- public:
-  WithDates(rime::an<rime::Translation> words, std::deque<rime::an<rime::Candidate>> dates, int behind)
-      : words_(words), dates_(std::move(dates)), behind_(behind) {
-    Update();
-  }
-
-  bool Next() override {
-    if (exhausted()) return false;
-    if (IsDate()) {
-      dates_.pop_front();
-    } else {
-      const auto word = words_->Peek();
-      if (word && rime::Candidate::GetGenuineCandidate(word)->type() != "user_table") behind_--;
-      words_->Next();
-    }
-    Update();
-    return true;
-  }
-
-  rime::an<rime::Candidate> Peek() override {
-    if (exhausted()) return nullptr;
-    return IsDate() ? dates_.front() : words_->Peek();
-  }
-
- private:
-  bool IsDate() const { return !dates_.empty() && (behind_ <= 0 || words_->exhausted()); }
-  void Update() { set_exhausted(dates_.empty() && words_->exhausted()); }
-
-  rime::an<rime::Translation> words_;
-  std::deque<rime::an<rime::Candidate>> dates_;
-  int behind_;
-};
-
 // A filter and not a translator: the candidates of those are sorted by a weight, and these have a fixed place.
 class DateFilter : public rime::Filter {
  public:
@@ -100,7 +67,7 @@ class DateFilter : public rime::Filter {
 
   // Called right after it applies to a segment
   rime::an<rime::Translation> Apply(rime::an<rime::Translation> words, rime::CandidateList*) override {
-    return rime::New<WithDates>(words, std::move(dates_), behind_);
+    return rime::New<WithOthers>(words, std::move(dates_), behind_);
   }
 
  private:

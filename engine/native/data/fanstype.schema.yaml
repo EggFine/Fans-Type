@@ -28,6 +28,7 @@ engine:
     - table_translator@custom_phrase
     - table_translator@radical
   filters:
+    - mixed_filter@mixed
     - simplifier@emoji
     - simplifier@traditional
     - date_filter@dates
@@ -44,6 +45,8 @@ melt_eng:
   __include: rime_ice.schema:/melt_eng
 custom_phrase: # from custom_phrase.txt in the user directory, written by RimeEngine.kt
   __include: rime_ice.schema:/custom_phrase
+mixed: # letters and characters in one word, such as T恤, see mixed.cc
+  behind: 1 # candidate, unless the letters are typed as capitals
 emoji:
   __include: rime_ice.schema:/emoji
 traditional: # switched on and off by session.cc

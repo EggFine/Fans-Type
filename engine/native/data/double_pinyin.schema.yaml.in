@@ -11,6 +11,8 @@ engine:
     - table_translator@custom_phrase
 dates:
   behind: 5 # these are syllables here, for which more than one candidate matters
+mixed:
+  behind: 5
 speller:
   __include: @file@:/speller
 translator:
