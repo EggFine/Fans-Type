@@ -199,9 +199,22 @@ if [[ $(adb shell am get-config) = *qwerty* ]]; then
   screen || fail "no screenshot of the bar"
   ends=$(pixel $((x - 56)) $((y - 40))) button=$(pixel $((x - 40)) $((y - 40))); rm "$raw"
   [ "$ends" = "$button" ] || fail "the candidates are$ends, the button behind them$button"
+  # PROBE, removed by the next commit: the launcher is stopped until its dialog covers the page
+  focus() { adb shell dumpsys window displays | grep mCurrentFocus; }
+  if [[ $(adb root) != *cannot* ]]; then
+    adb wait-for-device; sleep 2
+    echo "probe: launcher pid $(adb shell pidof com.android.launcher3), focus $(focus)"
+    adb shell settings put secure anr_show_background 1
+    adb shell 'kill -STOP $(pidof com.android.launcher3)'
+    adb shell input tap 384 100
+    for ((i = 0; i < 40; i++)); do focus | grep -q 'Not Responding' && break; sleep 1; done
+    echo "probe: after $i s, focus $(focus)"
+    shot probe-dialog
+  fi
   wait_for "the candidates in the bar" bar_has_candidates
   wait_for "the page to take the digit 1" press_once "ni hao" 8
   expect "你好"
+  echo "probe: pressed, launcher pid $(adb shell pidof com.android.launcher3), focus $(focus)"; adb logcat -d -s ActivityManager:E | grep 'ANR in' || true
   [ "$(hangs)" -le "$hung" ] || fail "the keyboard did not respond for a while"
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
   wait_for "the keys on the screen" open_keyboard
