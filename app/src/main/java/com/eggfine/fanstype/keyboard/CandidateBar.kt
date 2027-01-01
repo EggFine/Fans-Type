@@ -2,6 +2,8 @@ package com.eggfine.fanstype.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.text.TextUtils
 import android.view.Gravity
 import android.widget.HorizontalScrollView
@@ -30,6 +32,16 @@ class CandidateBar(
             if (count == 0) show(emptyList())
         }
 
+    /** Whether a keyboard is connected to the phone: then the digits that choose the candidates are shown beside them. */
+    var numbered = false
+        set(value) {
+            if (field != value) invalidate()
+            field = value
+        }
+
+    private val cursor = CandidateCursor()
+    private val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
     private val row = LinearLayout(context)
     private var count = 0
     private var complete = true
@@ -52,6 +64,7 @@ class CandidateBar(
         this.hasFirst = hasFirst
         count = 0
         complete = candidates.isEmpty()
+        cursor.reset()
         append(candidates)
         if (candidates.isEmpty() && message.isNotEmpty()) {
             cell(0).apply {
@@ -125,7 +138,65 @@ class CandidateBar(
         }
     }
 
+    /** The candidate that Space chooses. */
+    val marked get() = cursor.marked
+
+    /** See [CandidateCursor.hasTurned]. */
+    val hasTurned get() = cursor.hasTurned
+
+    /** The position of the candidate with this digit. Null when there is none. */
+    fun withDigit(digit: Int) = (cursor.first + digit - 1).takeIf { digit <= countShown() && it < count }
+
+    /** Marks another candidate. */
+    fun move(steps: Int) {
+        cursor.move(steps, count, countShown())
+        showMarked()
+    }
+
+    /** The digits go on to the candidates that there was no room for, or back. */
+    fun turn(isForward: Boolean) {
+        cursor.turn(isForward, count, countShown())
+        showMarked()
+    }
+
+    private fun showMarked() {
+        for (i in 0 until count) (row.getChildAt(i) as TextView).setTextColor(if (i == cursor.marked) look.first else look.text)
+        scrollTo((0 until cursor.first).sumOf { row.getChildAt(it).measuredWidth }, 0)
+        loadMore()
+        invalidate()
+    }
+
+    /** How many candidates from the first digit on can be read to their end. The next ones get a digit once they do. */
+    private fun countShown(): Int {
+        if (row.isLayoutRequested) row.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.makeMeasureSpec(look.barHeight, MeasureSpec.EXACTLY))
+        var room = width
+        for (i in 0 until minOf(DIGITS, count - cursor.first)) {
+            room -= row.getChildAt(cursor.first + i).measuredWidth
+            if (room < 0 && width > 0) return maxOf(i, 1)
+        }
+        return minOf(DIGITS, count - cursor.first).coerceAtLeast(1)
+    }
+
+    /** In the space in front of each candidate, so that nothing moves for them. */
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (!numbered || !hasFirst || count == 0) return
+        digitPaint.typeface = look.font
+        digitPaint.textSize = messageSize * DIGIT_SIZE
+        for (i in 0 until countShown()) {
+            val cell = row.getChildAt(cursor.first + i) as TextView
+            digitPaint.color = cell.currentTextColor
+            canvas.drawText("${i + 1}", cell.left + padding - digitPaint.measureText("0") - digitPaint.textSize / 8, (cell.top + cell.baseline).toFloat(), digitPaint)
+        }
+    }
+
     private companion object {
+        /** There is no digit for more. */
+        const val DIGITS = 9
+
+        /** Compared with the names on keys. */
+        const val DIGIT_SIZE = 0.7f
+
         /** What is typed letter by letter has to be read to its end before it is chosen. */
         const val LONGEST_SENTENCE = 40
 

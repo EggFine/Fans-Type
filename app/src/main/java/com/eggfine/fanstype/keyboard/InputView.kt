@@ -72,7 +72,7 @@ class InputView(
             tools.traditional = value
         }
 
-    private val bar = CandidateBar(context, look, onSelect, ::askAbout, onMore, feedback)
+    internal val bar = CandidateBar(context, look, onSelect, ::askAbout, onMore, feedback)
     private val panel = CandidatePanel(context, look, onSelect, ::askAbout, onMore, onBackspace, onCollapse = ::showKeys, feedback)
     private val panels = lazy { Panels(context, look, preferences, onPanel, onBackspace, onCollapse = ::showKeys, feedback) }
 
@@ -282,7 +282,7 @@ class InputView(
         } else {
             systemInsets = Insets.max(insets, before) // a window without a height has nothing in the way
         }
-        if (wasLaidOut && isUpright && isShown && context is InputMethodService) {
+        if (wasLaidOut && isUpright && isShown && (context as? InputMethodService)?.isInputViewShown == true) {
             val space = insets.bottom to hasGestureLine
             if (space != preferences.spaceBelow) preferences.spaceBelow = space
         }
