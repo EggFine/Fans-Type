@@ -152,7 +152,7 @@ class InputView(
     fun showMessage(message: String) {
         if (message.isNotEmpty()) suggestions = emptyList()
         bar.message = message
-        showBar()
+        if (candidates.isEmpty()) showBar() // or they would begin again with the first one
     }
 
     fun showCandidates(candidates: List<String>) {

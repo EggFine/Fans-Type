@@ -78,22 +78,14 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private var clearing: Clearing? = null
     private var wasComposing = false
 
-    /** What a keyboard that is connected to the phone leaves to the screen, while [isSlim]. It takes the place of [inputView]. */
+    /** What a keyboard that is connected to the phone leaves to the screen, while it [isSlim]. It takes the place of [inputView]. */
     private var hardwareBar: HardwareBar? = null
     private val hardwareKeys = HardwareKeys()
-
-    /** Whether such a keyboard is there and the system is not to show another one beside it. */
-    @Volatile private var isSlim = false
 
     /** The user wants the keys on the screen in spite of that, until they hide them. */
     private var wantsKeys = false
     private var candidates = emptyList<String>()
 
-    /** What the engine was started for. */
-    private var startedSpelling: Spelling? = null
-
-    /** A connected keyboard has a key for each letter. */
-    private val spelling get() = preferences.spelling.let { if (it == Spelling.NINE_KEYS && isSlim) Spelling.FULL else it }
     private val goBackToBar = Runnable { showMode() }
 
     /** What the user has just cleared and can bring back, until they go on with something else. */
@@ -124,7 +116,6 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         showTraditional()
         controller.pins = preferences.pins
         showSpaces(currentInputEditorInfo)
-        onEvaluateInputViewShown() // the spelling depends on it
         startEngine()
     }
 
@@ -133,10 +124,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         controller.engine = DirectEngine
         engineMessage = R.string.engine_starting
         showMode()
-        startedSpelling = spelling
         val start = ++engineStarts
         engineStarter.execute {
-            val engine = runCatching { RimeEngine.open(applicationContext, preferences.traditional) { preferences.engineChoices.copy(spelling = spelling) } }
+            val engine = runCatching { RimeEngine.open(applicationContext, preferences.traditional) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
                 .getOrNull()
             // Read once. The suggestions can do without, and offer dates and sums
@@ -209,7 +199,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         view.keyboard.onBackspaceDown = ::prepareToClear
         view.keyboard.onClear = ::clearText
         inputView = view
-        hardwareBar = if (isSlim) createBar(look) else null
+        hardwareBar = if (isSlim()) createBar(look) else null
         blendNavigationBar(look)
         showMode()
         if (candidates.isNotEmpty()) showCandidates(candidates) // typed before there was a view for them
@@ -228,26 +218,22 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         onSwitchLanguage = ::switchLanguage,
         onKeys = {
             wantsKeys = true
-            checkForKeyboard()
             redesign()
         },
         feedback = Feedback(this, preferences, look.design),
     )
 
+    /** Whether a keyboard is connected and the system is not to show another one beside it. Asked each time, as it may come and go. */
+    private fun isSlim() = !super.onEvaluateInputViewShown() && !wantsKeys
+
     /** There is always something to show: if not the keys, then the bar with the candidates. */
     override fun onEvaluateInputViewShown(): Boolean {
-        isSlim = !super.onEvaluateInputViewShown() && !wantsKeys
+        super.onEvaluateInputViewShown()
         return true
     }
 
     override fun onShowInputRequested(flags: Int, configChange: Boolean) =
-        super.onShowInputRequested(flags, configChange) || isSlim || wantsKeys
-
-    /** The user may have connected one, or taken it away. */
-    private fun checkForKeyboard() {
-        onEvaluateInputViewShown()
-        if (spelling != startedSpelling) startEngine()
-    }
+        super.onShowInputRequested(flags, configChange) || isSlim() || wantsKeys
 
     override fun onWindowHidden() {
         super.onWindowHidden()
@@ -315,7 +301,6 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         super.onStartInput(attribute, restarting)
         selectionStart = attribute.initialSelStart
         selectionEnd = attribute.initialSelEnd
-        checkForKeyboard()
         showSpaces(attribute)
         controller.start(
             bypassEngine = !takesChinese(attribute.inputType),
@@ -326,8 +311,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        checkForKeyboard()
-        if (inputView != null && isSlim != (hardwareBar != null)) setInputView(onCreateInputView())
+        if (inputView != null && isSlim() != (hardwareBar != null)) setInputView(onCreateInputView())
         inputView?.keyboard?.enterLabel = enterLabel(info.imeOptions)?.let(::getString)
         // Some apps restart the input while the user is typing: keep Shift, the symbols and the pressed keys then.
         // The text may be another, though: some empty the field that way after sending a message.
@@ -713,7 +697,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         composing = controller.composing,
         hasCandidates = candidates.isNotEmpty(),
         hasTurned = (hardwareBar?.bar ?: inputView?.bar)?.hasTurned == true,
-        isNine = spelling == Spelling.NINE_KEYS,
+        isNine = preferences.spelling == Spelling.NINE_KEYS,
+        spacesOut = controller.spacesOut,
     )
 
     override fun commitText(text: String) {

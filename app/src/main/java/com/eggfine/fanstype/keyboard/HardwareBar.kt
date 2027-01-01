@@ -85,7 +85,7 @@ class HardwareBar(
 
     fun showMessage(message: String) {
         bar.message = message
-        show()
+        if (candidates.isEmpty()) show()
     }
 
     fun showCandidates(candidates: List<String>) {

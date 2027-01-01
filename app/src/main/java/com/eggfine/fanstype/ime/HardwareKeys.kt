@@ -2,7 +2,6 @@ package com.eggfine.fanstype.ime
 
 import android.view.KeyEvent
 import com.eggfine.fanstype.engine.EngineKey
-import com.eggfine.fanstype.engine.Spelling
 
 /**
  * A key of a keyboard that is connected to the phone goes down or up.
@@ -23,11 +22,12 @@ internal data class HardwareKey(
  * @property takesChinese whether this is a text field that takes Chinese at all
  * @property isChinese whether the user wants that, and the engine is ready for it
  * @property hasTurned whether the user has gone on to other candidates for this word
- * @property isNine whether the engine only knows nine keys
+ * @property isNine whether the engine is there for nine keys
+ * @property spacesOut whether the last space may be one that the user has not typed
  */
 internal data class Typing(
     val takesChinese: Boolean = true, val isChinese: Boolean = true, val composing: Boolean = false, val hasCandidates: Boolean = false,
-    val hasTurned: Boolean = false, val isNine: Boolean = false,
+    val hasTurned: Boolean = false, val isNine: Boolean = false, val spacesOut: Boolean = false,
 )
 
 internal sealed interface HardwareAction {
@@ -95,15 +95,16 @@ internal class HardwareKeys {
         val leave = if (typing.composing) HardwareAction.LetGo else HardwareAction.Pass
         if (key.hasCommand) return leave
         if (typing.composing) whileComposing(key, typing)?.let { return it }
+        if (key.code == KeyEvent.KEYCODE_DEL && typing.spacesOut) return HardwareAction.Type(EngineKey.Backspace) // it takes such a space along
         if (key.code == KeyEvent.KEYCODE_SPACE || key.code in LEAVING) return leave
         val character = key.character ?: return HardwareAction.Pass
         return when {
             character !in '!'..'~' -> leave
-            !character.isLetter() -> HardwareAction.Type(if (typing.isNine && typing.composing && character == '\'') EngineKey.Separator else EngineKey.Character("$character"))
-            key.isCapsLocked -> leave
-            !typing.isNine -> HardwareAction.Type(EngineKey.Character("$character"))
-            character.isUpperCase() -> HardwareAction.Type(EngineKey.Symbol("$character"))
-            else -> HardwareAction.Type(EngineKey.Letters(Spelling.NINE.first { character.uppercaseChar() in it }))
+            key.isCapsLocked && character.isLetter() -> leave
+            typing.composing && character == '\'' -> HardwareAction.Type(EngineKey.Separator)
+            // The engine has capitals for the names of nine keys
+            character.isUpperCase() && typing.isNine -> HardwareAction.Type(EngineKey.Symbol("$character"))
+            else -> HardwareAction.Type(EngineKey.Character("$character"))
         }
     }
 

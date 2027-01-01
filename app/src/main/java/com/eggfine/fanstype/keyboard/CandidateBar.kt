@@ -160,7 +160,11 @@ class CandidateBar(
     }
 
     private fun showMarked() {
-        for (i in 0 until count) (row.getChildAt(i) as TextView).setTextColor(if (i == cursor.marked) look.first else look.text)
+        for (i in 0 until count) {
+            val cell = row.getChildAt(i) as TextView
+            cell.setTextColor(if (i == cursor.marked) look.first else look.text)
+            cell.accessibilityLiveRegion = if (i == cursor.marked) ACCESSIBILITY_LIVE_REGION_POLITE else ACCESSIBILITY_LIVE_REGION_NONE // spoken when it changes
+        }
         scrollTo((0 until cursor.first).sumOf { row.getChildAt(it).measuredWidth }, 0)
         loadMore()
         invalidate()

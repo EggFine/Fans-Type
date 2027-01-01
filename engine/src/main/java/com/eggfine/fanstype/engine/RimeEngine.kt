@@ -61,7 +61,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private fun endsLetters(key: EngineKey) = when (key) {
         is EngineKey.Letters, EngineKey.Separator, EngineKey.Backspace -> false
         EngineKey.Enter -> true
-        else -> !hasCandidates
+        else -> !hasCandidates && !(key is EngineKey.Character && key.isLetter) // nine keys can be mixed with letters
     }
 
     private fun typeLetters(key: EngineKey): EngineOutput {

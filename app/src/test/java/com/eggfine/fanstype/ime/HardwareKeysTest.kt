@@ -17,7 +17,7 @@ class HardwareKeysTest {
     @Test
     fun lettersAndSignsGoToTheEngine() {
         for (character in "nN;,?1\"") assertEquals(typed("$character"), type(character))
-        for (character in "n;,?'0") assertEquals(typed("$character"), type(character, word))
+        for (character in "n;,?0") assertEquals(typed("$character"), type(character, word))
     }
 
     @Test
@@ -132,11 +132,22 @@ class HardwareKeysTest {
     }
 
     @Test
-    fun nineKeysGetTheLettersOfTheirKeys() {
+    fun nineKeysGetTheLettersThemselves() {
         val nine = Typing(isNine = true)
-        assertEquals(HardwareAction.Type(EngineKey.Letters("MNO")), type('n', nine))
-        assertEquals(HardwareAction.Type(EngineKey.Symbol("N")), type('N', nine))
-        assertEquals(HardwareAction.Type(EngineKey.Separator), type('\'', nine.copy(composing = true, hasCandidates = true)))
-        assertEquals(typed("'"), type('\'', nine))
+        assertEquals(typed("n"), type('n', nine))
+        assertEquals(typed("n"), type('n', nine.copy(composing = true)))
+        assertEquals("not the name of a key", HardwareAction.Type(EngineKey.Symbol("N")), type('N', nine))
+    }
+
+    @Test
+    fun anApostropheEndsASyllable() {
+        assertEquals(HardwareAction.Type(EngineKey.Separator), type('\'', word))
+        assertEquals(typed("'"), type('\''))
+    }
+
+    @Test
+    fun backspaceTakesASpaceAlongThatNobodyTyped() {
+        assertEquals(HardwareAction.Type(EngineKey.Backspace), press(KeyEvent.KEYCODE_DEL, null, Typing(spacesOut = true)))
+        assertEquals(HardwareAction.Pass, press(KeyEvent.KEYCODE_DEL, null, Typing(isChinese = false, spacesOut = true)))
     }
 }
