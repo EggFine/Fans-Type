@@ -44,7 +44,7 @@ class HardwareBar(
 
     init {
         background = KeyboardBackground(look)
-        descendantFocusability = FOCUS_BLOCK_DESCENDANTS // as in InputView: Android marked the candidates in grey
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS // as in KeyboardFrame: Android marked the candidates in grey
         val size = minOf(resources.getDimensionPixelSize(R.dimen.tool_size), look.barHeight)
         language.gravity = Gravity.CENTER
         language.background = GradientDrawable().apply {
