@@ -9,9 +9,10 @@ schema:
   dependencies: []
 engine:
   __include: fanstype.schema:/engine
-  translators: # without English words and phrases, which are typed with letters
+  translators: # without English words, which are typed with letters
     - punct_translator
     - script_translator
+    - table_translator@custom_phrase # Phrase.kt has the signs for the letters of a shortcut
 dates:
   behind: 1
   time: Sj # ㄕㄐ
