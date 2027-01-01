@@ -261,7 +261,8 @@ void TestMixed(const char* shared_dir, const char* user_dir, std::unique_ptr<Ses
   Expect("the letters apart from the Pinyin", Type(*session, "QQyinyue").at(1), "QQ yin yue");
   session->Clear();
   Expect("nothing for half of it", place("tx", "T恤") + place("txus", "T恤"), "--");
-  Expect("but by the first letters, as other words", First(*session, "Tx") + First(*session, "Kg"), "T恤K歌");
+  Expect("but by the first letters, as other words", First(*session, "Kg") + First(*session, "Bb"), "K歌B班");
+  Expect("behind a word in English", First(*session, "Am") + place("Am", "A面") + First(*session, "Up") + place("Tx", "T恤"), "am2up2");
   session->SetTraditional(true);
   Expect("traditional", First(*session, "QQhao"), "QQ號");
   session->SetTraditional(false);

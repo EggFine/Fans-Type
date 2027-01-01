@@ -144,7 +144,8 @@ class MixedFilter : public rime::Filter {
     found_.clear();
     is_first_ = false;
     if (words_.empty() || !segment->HasTag("abc")) return false;
-    Typed typed(dictionary_->prism().get(), engine_->context()->input().substr(segment->start, segment->end - segment->start));
+    const auto keys = engine_->context()->input().substr(segment->start, segment->end - segment->start);
+    Typed typed(dictionary_->prism().get(), keys);
     const bool has_letter_keys = KeysFor("b") != "b";  // where a capital is the name of a key
     for (const auto& word : words_) {
       if (!typed.Is(word)) continue;
@@ -157,15 +158,29 @@ class MixedFilter : public rime::Filter {
         found_.push_back(candidate);
       }
     }
-    return !found_.empty();
+    return !found_.empty() || (!has_letter_keys && std::any_of(keys.begin(), keys.end(), [](unsigned char c) { return std::isupper(c); }));
   }
 
   // Called right after it applies to a segment
   rime::an<rime::Translation> Apply(rime::an<rime::Translation> words, rime::CandidateList*) override {
-    return rime::New<WithOthers>(words, std::move(found_), is_first_ ? 0 : behind_);
+    if (!found_.empty()) return rime::New<WithOthers>(words, std::move(found_), is_first_ ? 0 : behind_);
+    // By first letters they come from the dictionary, such as A面 for Am, and then belong behind an English word
+    std::deque<rime::an<rime::Candidate>> short_ones;
+    for (; !words->exhausted() && IsFromDictionary(*words->Peek()); words->Next()) short_ones.push_back(words->Peek());
+    bool is_english = false;
+    if (!short_ones.empty() && !words->exhausted() && words->Peek()->end() == short_ones.front()->end()) {
+      const std::string next = words->Peek()->text();
+      is_english = std::all_of(next.begin(), next.end(), [](unsigned char c) { return c < 0x80; });
+    }
+    return rime::New<WithOthers>(words, std::move(short_ones), is_english ? 1 : 0);
   }
 
  private:
+  // One of these words, unless it has been learned
+  bool IsFromDictionary(const rime::Candidate& candidate) const {
+    return candidate.type() == "phrase" && std::any_of(words_.begin(), words_.end(), [&](const Word& word) { return word.text == candidate.text(); });
+  }
+
   std::unique_ptr<rime::Dictionary> dictionary_;
   std::vector<Word> words_;
   std::deque<rime::an<rime::Candidate>> found_;
