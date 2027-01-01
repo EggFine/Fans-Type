@@ -227,7 +227,8 @@ class WordFileTest {
     @Test
     fun `an older one that is damaged, too`() {
         val good = oldQQ("银行" to "yin'hang", "重行" to "chong'hang", more = ByteArray(3000) { (it * it / 7).toByte() })
-        read(good.copyOf(good.size - 200)).let { assertEquals(listOf("银行 yin hang", "重行 chong hang"), it.spelled()) }
+        val changed = good.copyOf().also { it[it.lastIndex] = (it.last() + 1).toByte() } // the sum at the end
+        for (file in listOf(good.copyOf(good.size - 200), changed)) assertEquals(listOf("银行 yin hang", "重行 chong hang"), read(file).spelled())
         read(oldQQ("银行" to "yin'hang", count = 3, size = 60)).let { assertEquals(listOf("银行 yin hang"), it.spelled()).also { _ -> assertEquals(2, it.leftOut) } }
         for (size in listOf(8, 0x42, 0x46, 0x120, 0x1a1, 0x1a4)) assertThrows("$size", WordFileException::class.java) { read(good.copyOf(size)) }
         val random = java.util.Random(7)

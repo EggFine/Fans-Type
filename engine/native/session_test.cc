@@ -239,6 +239,9 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
   Expect("in front of the words and the time", out.at(2) + " " + out.at(3), "13800000000 时间");
   session->Clear();
   Expect("chosen", Commit(*session, "ix "), "me@example.com");
+  std::ofstream(phrases) << "# no comment\nphrase\tS\t1\nphrase\tuo\t1\n";
+  Open(session, shared_dir, user_dir, "fanstype_zhuyin");
+  Expect("not with a tone", First(*session, "S") + First(*session, "S4") + First(*session, "uo") + First(*session, "uo3"), "phrase是phrase我");
   std::filesystem::remove(phrases);
 }
 }  // namespace
