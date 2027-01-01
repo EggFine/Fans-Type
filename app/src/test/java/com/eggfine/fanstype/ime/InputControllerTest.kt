@@ -22,7 +22,10 @@ class InputControllerTest {
         override fun showCandidates(candidates: List<String>) { this.candidates = candidates }
         var suggestions = emptyList<String>()
         override fun showSuggestions(suggestions: List<String>) { this.suggestions = suggestions }
+        override fun replaceBefore(length: Int, text: String) { this.text = this.text.dropLast(length) + text }
         override fun textBefore(length: Int) = text.takeLast(length)
+        var after = ""
+        override fun textAfter(length: Int) = after.take(length)
         override fun showReadings(readings: List<String>) { this.readings = readings }
         override fun deleteBackward() { text = text.dropLast(1) }
         override fun performEnter() { enters++ }
@@ -246,7 +249,7 @@ class InputControllerTest {
     }
 
     private fun suggesting(vararg lines: String) = InputController(FakePinyin(), editor).apply {
-        suggester = Suggester(NextWords(lines.joinToString("\n", postfix = "\n").encodeToByteArray())) { LocalDateTime.of(2026, 12, 31, 9, 5) }
+        suggester = Suggester(NextWords(lines.joinToString("\n", postfix = "\n").encodeToByteArray()), English("hello 120\nhelp 130\nHelsinki 80\n".encodeToByteArray())) { LocalDateTime.of(2026, 12, 31, 9, 5) }
     }
 
     @Test
@@ -317,6 +320,88 @@ class InputControllerTest {
         controller.offer("copied")
         controller.selectCandidate(0)
         assertEquals("copied", editor.text)
+    }
+
+    @Test
+    fun completesAnEnglishWord() {
+        val controller = suggesting()
+        controller.chinese = false
+        controller.type("He")
+        assertEquals(listOf("Help", "Hello", "Helsinki"), editor.suggestions)
+        controller.type("lx")
+        assertEquals("a mistake", listOf("Help"), editor.suggestions)
+        controller.onKey(EngineKey.Backspace)
+        controller.selectCandidate(1)
+        assertEquals("Hello ", editor.text)
+        controller.type(",")
+        controller.onKey(EngineKey.Space)
+        controller.type("hel")
+        assertEquals("Hello, hel", editor.text)
+        controller.onKey(EngineKey.Space)
+        assertEquals(emptyList<String>(), editor.suggestions)
+        controller.type(".")
+        assertEquals("only its own space goes away", "Hello, hel .", editor.text)
+    }
+
+    @Test
+    fun completesTheWordInFrontOfTheCursorOnly() {
+        val controller = suggesting()
+        controller.chinese = false
+        editor.text = "say hel"
+        controller.type("p")
+        assertEquals(emptyList<String>(), editor.suggestions)
+        controller.onKey(EngineKey.Backspace)
+        assertEquals(listOf("help", "hello", "Helsinki"), editor.suggestions)
+        editor.text = "elsewhere"
+        controller.selectCandidate(0)
+        assertEquals("the cursor was moved", "elsewhere", editor.text)
+        controller.start(bypassEngine = true)
+        controller.type("hel")
+        assertEquals("an address is no English", emptyList<String>(), editor.suggestions)
+    }
+
+    @Test
+    fun followsACursorThatWasMovedByATap() {
+        val controller = suggesting()
+        controller.chinese = false
+        controller.type("wor")
+        editor.text = "say he"
+        controller.type("l")
+        assertEquals(listOf("help", "hello", "Helsinki"), editor.suggestions)
+        controller.selectCandidate(1)
+        assertEquals("say hello ", editor.text)
+        editor.text = "foo "
+        controller.type(",")
+        assertEquals("another space stays", "foo ,", editor.text)
+    }
+
+    @Test
+    fun leavesWhatFollowsTheWordAlone() {
+        val controller = suggesting()
+        controller.chinese = false
+        editor.after = "o"
+        controller.type("hel")
+        assertEquals("in the middle of a word", emptyList<String>(), editor.suggestions)
+        controller.finish()
+        editor.text = ""
+        editor.after = " world"
+        controller.type("hel")
+        controller.selectCandidate(0)
+        assertEquals("there is a space already", "help", editor.text)
+    }
+
+    @Test
+    fun signsFromHeldKeysCountAsWellInEnglish() {
+        val controller = suggesting()
+        controller.chinese = false
+        controller.type("hel")
+        controller.selectCandidate(0)
+        controller.onKey(EngineKey.Symbol("?"))
+        assertEquals("help?", editor.text)
+        controller.onKey(EngineKey.Space)
+        controller.type("he")
+        controller.onKey(EngineKey.Symbol("l"))
+        assertEquals(listOf("help", "hello", "Helsinki"), editor.suggestions)
     }
 
     @Test

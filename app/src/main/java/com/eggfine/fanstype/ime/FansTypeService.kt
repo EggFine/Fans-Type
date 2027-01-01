@@ -52,6 +52,7 @@ class FansTypeService : InputMethodService(), Editor {
     private var justCopied: Clip? = null
 
     @Volatile private var nextWords: NextWords? = null
+    @Volatile private var english: English? = null
 
     /** Why there is no Chinese yet, or null when the engine runs. */
     private var engineMessage: Int? = R.string.engine_starting
@@ -104,6 +105,7 @@ class FansTypeService : InputMethodService(), Editor {
                 .getOrNull()
             // Read once. The suggestions can do without, and offer dates and sums
             nextWords = nextWords ?: runCatching { NextWords.load(applicationContext) }.getOrNull()
+            english = english ?: runCatching { English.load(applicationContext) }.getOrNull()
             mainExecutor.execute {
                 if (start != engineStarts) return@execute
                 changeSuggester(isLoaded = true)
@@ -116,7 +118,7 @@ class FansTypeService : InputMethodService(), Editor {
 
     /** @param isLoaded whether there are more words to suggest than before */
     private fun changeSuggester(isLoaded: Boolean = false) {
-        if (isLoaded || preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords) else null
+        if (isLoaded || preferences.suggests != (controller.suggester != null)) controller.suggester = if (preferences.suggests) Suggester(nextWords, english) else null
     }
 
     override fun onDestroy() {
@@ -470,7 +472,17 @@ class FansTypeService : InputMethodService(), Editor {
         inputView?.showSuggestions(suggestions)
     }
 
+    override fun replaceBefore(length: Int, text: String) {
+        val connection = currentInputConnection ?: return
+        connection.beginBatchEdit()
+        connection.deleteSurroundingText(length, 0)
+        connection.commitText(text, 1)
+        connection.endBatchEdit()
+    }
+
     override fun textBefore(length: Int) = currentInputConnection?.getTextBeforeCursor(length, 0)?.toString().orEmpty()
+
+    override fun textAfter(length: Int) = currentInputConnection?.getTextAfterCursor(length, 0)?.toString().orEmpty()
 
     override fun showReadings(readings: List<String>) {
         inputView?.keyboard?.readings = readings
