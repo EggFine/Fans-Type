@@ -176,6 +176,7 @@ class KeyboardFrame(
             dock.logAsKey("DOCK")
         }
 
+        @SuppressLint("ClickableViewAccessibility") // see performClick
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
