@@ -19,18 +19,21 @@ wait_for() {
     sleep 0.5
     [ $SECONDS -lt $((end - 30)) ] || dump > /dev/null || true
   done
-  fail "timed out waiting for $what"
+  fail "timed out waiting for $what (the field last read '${last_read:-}')"
 }
 
 # Prints what is on screen. A slow emulator may cover it with "System UI isn't responding": choose Wait and fail.
+# A launcher that hangs is closed instead. It is sent every touch, also the one on Wait, and five seconds later the dialog is back.
 dump() {
-  local xml wait_button
+  local xml title button=aerr_wait at
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 1
   xml=$(adb shell cat /sdcard/ui.xml)
-  wait_button=$(grep -o '<node[^>]*resource-id="android:id/aerr_wait"[^>]*>' <<< "$xml" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\].*/\1 \2/') || true
-  if [ -n "$wait_button" ]; then
-    echo "a system dialog was in the way" >&2
-    adb shell input tap $((${wait_button% *} + 20)) $((${wait_button#* } + 20))
+  if grep -q 'resource-id="android:id/aerr_wait"' <<< "$xml"; then
+    title=$(grep -o '<node[^>]*resource-id="android:id/alertTitle"[^>]*>' <<< "$xml" | sed -E 's/.* text="([^"]*)".*/\1/') || true
+    case $title in Quickstep*|Launcher*) button=aerr_close ;; esac
+    echo "a system dialog was in the way: $title" >&2
+    at=$(grep -o "<node[^>]*resource-id=\"android:id/$button\"[^>]*>" <<< "$xml" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\].*/\1 \2/') || true
+    [ -z "$at" ] || adb shell input tap $((${at% *} + 20)) $((${at#* } + 20))
     return 1
   fi
   echo "$xml"
@@ -39,7 +42,7 @@ dump() {
 node() { dump | grep -o "<node[^>]*${1:-resource-id=\"try_it\"}[^>]*>" | head -1; }
 # Emoji are written as &#128512; there
 field_text() { node | sed -E 's/.* text="([^"]*)".*/\1/' | perl -CIO -pe 's/&#(\d+);/chr $1/ge'; }
-field_is() { [ "$(field_text)" = "$1" ]; }
+field_is() { last_read=$(field_text) || true; [ "$last_read" = "$1" ]; }
 # Reading the screen fails now and then on a busy device, so the position is kept from the attempt that worked
 find_field() {
   read -r x1 y1 x2 y2 < <(node "$@" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
@@ -69,7 +72,16 @@ hold() {
   # shellcheck disable=SC2086
   adb shell input motionevent UP $at
 }
-expect() { wait_for "the field to read '$1' (reads '$(field_text || true)')" field_is "$1"; echo "ok after ${SECONDS}s: $1"; }
+# press_once <text> <key code>: a key of the connected keyboard, once the field reads the text and the page has the focus. A dialog
+# in front of it would get the key. To be used with wait_for, which tries again only while the key has not been pressed.
+press_once() {
+  field_is "$1" || return 1
+  # In one command, as the dialog may come up at any time. Once the key is pressed this counts as done, whatever comes of it.
+  adb shell "dumpsys window displays | grep 'mCurrentFocus=.* ${ime%%/*}/' > /dev/null || exit 1; input keyevent $2; exit 0"
+}
+# How often our own app has not responded so far
+hangs() { adb logcat -d -b events -s am_anr | grep -c ",${ime%%/*}," || true; }
+expect() { wait_for "the field to read '$1'" field_is "$1"; echo "ok after ${SECONDS}s: $1"; }
 
 adb install -r "$apk" > /dev/null
 adb shell setprop log.tag.FansType DEBUG
@@ -175,8 +187,10 @@ adb shell input keyevent 59; adb shell input keyevent 42 37; adb shell input key
 expect "你好ni"
 clear_field
 # Unless the system is to show the keys all the same, there is only a bar with the candidates then
+bar_has_candidates() { local at; at=$(key_at CANDIDATE 0); [ -n "$at" ] && [ "${at#* }" = "$(key_at BAR KEYS | cut -d' ' -f2)" ]; }
 if [[ $(adb shell am get-config) = *qwerty* ]]; then
   adb shell settings put secure show_ime_with_hard_keyboard 0; sleep 2
+  hung=$(hangs)
   adb shell input keyevent 42 37 36 29 43
   wait_for "the bar for a connected keyboard" key_known BAR KEYS
   sleep 1; shot hardware-bar
@@ -185,8 +199,10 @@ if [[ $(adb shell am get-config) = *qwerty* ]]; then
   screen || fail "no screenshot of the bar"
   ends=$(pixel $((x - 56)) $((y - 40))) button=$(pixel $((x - 40)) $((y - 40))); rm "$raw"
   [ "$ends" = "$button" ] || fail "the candidates are$ends, the button behind them$button"
-  adb shell input keyevent 8 # the digit 1
+  wait_for "the candidates in the bar" bar_has_candidates
+  wait_for "the page to take the digit 1" press_once "ni hao" 8
   expect "你好"
+  [ "$(hangs)" -le "$hung" ] || fail "the keyboard did not respond for a while"
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
   wait_for "the keys on the screen" open_keyboard
   clear_field
