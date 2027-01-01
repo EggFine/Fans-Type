@@ -110,6 +110,7 @@ class InputView(
     private val footer = FooterBar(context, look, onSlide, onTool, feedback)
     private var systemInsets = Insets.NONE
     private var hasGestureLine = false
+    private val cardPadding = resources.getDimensionPixelSize(R.dimen.float_padding) // its corners are round
     private var wasLaidOut = false
     private val isUpright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     private val stripWidth = if (isUpright) (resources.displayMetrics.widthPixels * STRIP_SHARE).toInt() else 0
@@ -309,7 +310,7 @@ class InputView(
     @SuppressLint("RtlHardcoded") // the left hand is on the left in every language
     private fun applyInsets() {
         val side = if (isUpright && !floats) oneHanded else OneHanded.OFF
-        val systemInsets = if (floats) Insets.NONE else systemInsets
+        val systemInsets = if (floats) Insets.of(cardPadding, 0, cardPadding, 0) else systemInsets
         val left = systemInsets.left + if (side == OneHanded.RIGHT) stripWidth else 0
         val right = systemInsets.right + if (side == OneHanded.LEFT) stripWidth else 0
         val showsFooter = hasGestureLine && isUpright && !floats && look.design.footer.isOn

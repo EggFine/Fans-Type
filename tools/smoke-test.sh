@@ -451,7 +451,7 @@ clear_field
 # One-handed: the keys move to one side, and the button beside them brings the full width back
 key_x() { key_at TEXT p | cut -d' ' -f1; }
 keys_at_the_left() { [ "$(key_x)" -lt "$1" ]; }
-turn_on_left() { on_screen 'text="Left"' || tap_on 'text="One-handed keyboard"'; find_field 'text="Left"' && tap_on 'text="Left"'; }
+turn_on_left() { on_screen 'text="One hand, left"' || tap_on 'text="Arrangement of the keys"'; find_field 'text="One hand, left"' && tap_on 'text="One hand, left"'; }
 full=$(key_x)
 adb shell input keyevent 4; sleep 1
 open_page "Appearance"
@@ -462,6 +462,21 @@ letters nihao; sleep 1; shot onehanded; press CANDIDATE 0
 expect "你好"
 press FULL_WIDTH
 wait_for "the keys to use the full width" eval '[ "$(key_x)" = "$full" ]'
+clear_field
+
+# Floating: smaller, wherever the handle is dragged to, until the button beside the handle docks it again
+key_y() { key_at TEXT p | cut -d' ' -f2; }
+keys_above() { [ "$(key_y)" -lt "$1" ]; }
+press TOOL MORE; wait_for "the switch for the floating keyboard" key_known BOX FLOATING; press BOX FLOATING
+wait_for "the handle" key_known HANDLE
+wait_for "the keys to get narrower" keys_at_the_left $((full - 20))
+docked=$(key_y) handle=$(key_at HANDLE)
+adb shell input swipe $((${handle% *} - 30)) "${handle#* }" $((${handle% *} - 30)) $((${handle#* } - 200)) 500
+wait_for "the keys to move up" keys_above $((docked - 100))
+letters nihao; sleep 1; shot floating; press CANDIDATE 0
+expect "你好"
+press DOCK
+wait_for "the keys to be docked again" eval '[ "$(key_x)" = "$full" ]'
 clear_field
 
 # Sideways the keys are lower, and everything still works. The last of many lines stays in view (see the picture).

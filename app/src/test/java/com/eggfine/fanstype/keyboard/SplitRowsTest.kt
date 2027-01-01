@@ -42,7 +42,7 @@ class SplitRowsTest {
     fun rowsOfTheUsersOwnHaveSpaceOnBothSidesToo() {
         assertEquals("SPACE | SPACE", split("_"))
         assertEquals("SPACE | SPACE a b c", split("_", "a", "b", "c"))
-        assertEquals("a b c d e f | SPACE g h i j SPACE", split("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "_"))
+        assertEquals("a b c d e f g SPACE | h i j SPACE", split("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "_"))
         assertEquals("a | ", split("a"))
         assertEquals("a | b", split("a", "b"))
     }

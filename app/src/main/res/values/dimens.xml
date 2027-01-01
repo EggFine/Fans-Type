@@ -27,6 +27,7 @@
     <dimen name="box_chip_radius">14dp</dimen>
     <dimen name="box_gap">6dp</dimen>
     <dimen name="float_margin">6dp</dimen>
+    <dimen name="float_padding">4dp</dimen>
     <dimen name="float_handle_height">32dp</dimen>
     <dimen name="float_radius">16dp</dimen>
     <dimen name="float_elevation">8dp</dimen>
