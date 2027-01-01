@@ -427,5 +427,6 @@ internal fun Context.selectableBackground() =
 internal fun View.logAsKey(name: String, x: Int = width / 2, y: Int = height / 2) {
     if (context !is InputMethodService || !Log.isLoggable(KeyboardView.TAG, Log.DEBUG)) return // not the pictures in the settings
     val origin = IntArray(2).also(::getLocationOnScreen)
-    Log.d(KeyboardView.TAG, "key $name ${origin[0] + x} ${origin[1] + y}")
+    val scale = generateSequence<View>(this) { it.parent as? View }.fold(1f) { scale, view -> scale * view.scaleX } // a floating keyboard is smaller
+    Log.d(KeyboardView.TAG, "key $name ${origin[0] + (x * scale).toInt()} ${origin[1] + (y * scale).toInt()}")
 }

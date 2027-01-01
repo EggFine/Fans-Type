@@ -86,11 +86,14 @@ class KeyboardFrame(
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val isDragged = floats && handle.isDragged
+        if (!isDragged) { // before the keys are laid out, which log where they are
+            val (x, y) = if (floats) preferences.floatsAt(isUpright) else 0f to 0f
+            card.translationX = if (floats) startOf(x, room.left, room.right, card.measuredWidth).toFloat() else 0f
+            card.translationY = if (floats) startOf(y, room.top, room.bottom, card.measuredHeight).toFloat() else 0f
+        }
         card.layout(0, 0, card.measuredWidth, card.measuredHeight)
-        if (floats && handle.isDragged) return moveTo(card.translationX, card.translationY)
-        val (x, y) = if (floats) preferences.floatsAt(isUpright) else 0f to 0f
-        card.translationX = if (floats) startOf(x, room.left, room.right, card.width).toFloat() else 0f
-        card.translationY = if (floats) startOf(y, room.top, room.bottom, card.height).toFloat() else 0f
+        if (isDragged) return moveTo(card.translationX, card.translationY)
         if (floats) handle.log()
     }
 
