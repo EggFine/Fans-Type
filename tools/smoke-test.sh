@@ -10,10 +10,15 @@ mkdir -p "$out"
 fail() { echo "FAIL: $*" >&2; adb exec-out screencap -p > "$out/failure.png" || true; adb logcat -d -t 400 > "$out/logcat.txt" || true; exit 1; }
 trap 'fail "line $LINENO: $BASH_COMMAND"' ERR
 
-# wait_for <description> <command...>: retries for up to 45 seconds
+# wait_for <description> <command...>: retries for up to 45 seconds. Not everything that is waited for looks at the screen,
+# where a dialog of the system may have come up: after a while, dump does, and closes it.
 wait_for() {
   local what=$1 end=$((SECONDS + 45)); shift
-  while [ $SECONDS -lt $end ]; do if "$@"; then return; fi; sleep 0.5; done
+  while [ $SECONDS -lt $end ]; do
+    if "$@"; then return; fi
+    sleep 0.5
+    [ $SECONDS -lt $((end - 30)) ] || dump > /dev/null || true
+  done
   fail "timed out waiting for $what"
 }
 
@@ -175,6 +180,11 @@ if [[ $(adb shell am get-config) = *qwerty* ]]; then
   adb shell input keyevent 42 37 36 29 43
   wait_for "the bar for a connected keyboard" key_known BAR KEYS
   sleep 1; shot hardware-bar
+  # No focus is shown: the end of the candidates has the colour of the button behind them
+  read -r x y <<< "$(key_at BAR KEYS)"
+  screen || fail "no screenshot of the bar"
+  ends=$(pixel $((x - 56)) $((y - 40))) button=$(pixel $((x - 40)) $((y - 40))); rm "$raw"
+  [ "$ends" = "$button" ] || fail "the candidates are$ends, the button behind them$button"
   adb shell input keyevent 8 # the digit 1
   expect "你好"
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 2
@@ -465,6 +475,22 @@ expect "中国你好"
 clear_field
 echo "ok after ${SECONDS}s: double Pinyin"
 
+# A scheme of one's own, which begins as the one before. The engine makes the index for it on the phone.
+choose_own() {
+  on_screen 'text="My double Pinyin"' && return
+  on_screen 'text="Double: Sogou"' || tap_on 'text="Pinyin typing"'
+  find_field 'text="Double: Sogou"' && { adb shell input swipe "$x1" "$y1" "$x1" $((y1 - 500)) 300; sleep 1; } # the last one in the list
+  find_field 'text="Double: my own"' && tap_on 'text="Double: my own"'
+  return 1
+}
+adb shell input keyevent 4; sleep 1
+open_page "Typing"
+wait_for "the scheme of one's own" choose_own
+wait_for "the keyboard for it" back_to_field
+wait_for "vsgo to become 中国 in it" spells vsgo 中国
+clear_field
+echo "ok after ${SECONDS}s: own double Pinyin"
+
 # Nine keys, first as they are and then with the syllables picked at the left
 nine() { local key; for key in "$@"; do press NINE "$key"; done; }
 nine_works() { nine MNO GHI GHI ABC MNO; sleep 1; press SPACE; sleep 1; field_is "你好" || { clear_field; return 1; }; }
@@ -492,6 +518,18 @@ expect "你好你好ni7.okhello"
 adb shell input keyevent 43 39 66 # ok and Enter on a connected keyboard, which has the letters themselves
 expect "你好你好ni7.okhellook"
 echo "ok after ${SECONDS}s: nine keys"
+clear_field
+
+# Fourteen keys, which are otherwise like nine
+fourteen_works() { nine BN UI GH AS OP; sleep 1; press SPACE; sleep 1; field_is "你好" || { clear_field; return 1; }; }
+adb shell input keyevent 4; sleep 1
+open_page "Typing"
+wait_for "fourteen keys" choose_spelling "Fourteen keys"
+wait_for "the keyboard with fourteen keys" back_to_field
+wait_for "BN UI GH AS OP to become 你好" fourteen_works
+nine BN UI GH AS OP; sleep 1; shot fourteen; press ENTER
+expect "你好nihao"
+echo "ok after ${SECONDS}s: fourteen keys"
 clear_field
 adb shell input keyevent 4; sleep 1
 open_page "Typing"

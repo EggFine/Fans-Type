@@ -3,11 +3,28 @@
 #include <algorithm>
 #include <sstream>
 
+namespace {
+std::string key_names;
+bool are_pairs = false;
+
+// What the keys for one syllable of double Pinyin stand for: all of it, or its beginning
+std::string OfPair(const std::string& keys, const std::string& syllable) {
+  if (keys.size() > 1) return syllable;
+  const bool is_whole = syllable.size() > 1 && syllable[1] == 'h';
+  return is_whole ? syllable.substr(0, 2) : keys;
+}
+}  // namespace
+
+void SetSpelling(const std::string& keys, bool has_pairs) {
+  key_names = keys;
+  are_pairs = has_pairs;
+}
+
 bool IsKey(char c) { return c >= 'A' && c <= 'Z'; }
 
 std::string KeysFor(std::string letters) {
   for (char& c : letters) {
-    if (c >= 'a' && c <= 'z') c = "AAADDDGGGJJJMMMPPPPTTTWWWW"[c - 'a'];
+    if (c >= 'a' && c <= 'z' && !key_names.empty()) c = key_names[c - 'a'];
   }
   return letters;
 }
@@ -23,7 +40,10 @@ std::string SpellOut(const std::string& typed, const std::string& pinyin) {
     }
     const auto keys = typed.substr(start, end - start);
     start = end;
-    if (!(syllables >> syllable) || !IsKey(keys[0])) {
+    const bool is_read = static_cast<bool>(syllables >> syllable);
+    if (is_read && are_pairs) {
+      out += OfPair(keys, syllable);
+    } else if (!is_read || !IsKey(keys[0])) {
       out += keys;  // letters already, as the user has picked them
     } else {
       // Fewer keys than letters when it is not complete, or abbreviated

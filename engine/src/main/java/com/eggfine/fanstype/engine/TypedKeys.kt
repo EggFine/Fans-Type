@@ -1,7 +1,7 @@
 package com.eggfine.fanstype.engine
 
 /**
- * The nine keys that a word was typed with. What the engine shows does not tell: with fuzzy sounds it is spelled with the
+ * The keys with several letters that a word was typed with. What the engine shows does not tell: with fuzzy sounds it is spelled with the
  * letters of the word that was found.
  */
 internal class TypedKeys {

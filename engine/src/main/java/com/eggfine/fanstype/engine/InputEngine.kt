@@ -7,6 +7,9 @@ package com.eggfine.fanstype.engine
 interface InputEngine {
     fun process(key: EngineKey): EngineOutput
 
+    /** Whether this key would take the first candidate, if there is one, rather than going on with the word or doing something to it. */
+    fun endsWord(key: EngineKey) = false
+
     /** Picks a candidate by its position in the last [EngineOutput.candidates]. */
     fun selectCandidate(index: Int): EngineOutput
 
@@ -49,7 +52,7 @@ sealed interface EngineKey {
         val isLetter get() = text.singleOrNull() in 'a'..'z'
     }
 
-    /** One of [Spelling.NINE]. */
+    /** One of [Spelling.letterKeys]. */
     data class Letters(val letters: String) : EngineKey
 
     /** Ends a syllable where the engine might not. */
@@ -66,9 +69,9 @@ sealed interface EngineKey {
  * @property handled false when the engine has no use for the key and the keyboard should do its usual thing with it.
  * [commit] is still valid then: an engine may finish the current word and leave the key itself to the keyboard.
  * @property composition everything being composed after this key, handled or not. Empty removes it from the text field.
- * @property readings what the next keys may spell, the likely ones first. Only for [Spelling.NINE_KEYS].
+ * @property readings what the next keys may spell, the likely ones first. Only for [Spelling.letterKeys].
  * @property nineKeys the keys that are being composed, by their names, while they may be a word of another language as well:
- * the user has not chosen anything for a part of them yet. Only for [Spelling.NINE_KEYS].
+ * the user has not chosen anything for a part of them yet. Only for [Spelling.letterKeys], nine or fourteen.
  * @property isPinyin whether the first candidate has a whole syllable for all of the [nineKeys]. Otherwise it is not likely what is meant.
  */
 data class EngineOutput(

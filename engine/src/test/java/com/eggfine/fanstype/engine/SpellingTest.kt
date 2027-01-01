@@ -6,7 +6,7 @@ import org.junit.Test
 
 class SpellingTest {
     private val sounds = ("zh ch sh ai ei ao ou an en ang eng ong ia ie iao iu ian in iang ing iong ua uo uai ui uan un uang ue").split(' ')
-    private val double = Spelling.entries - Spelling.FULL - Spelling.NINE_KEYS
+    private val double = Spelling.entries - Spelling.FULL - Spelling.NINE_KEYS - Spelling.FOURTEEN_KEYS - Spelling.CUSTOM
 
     @Test
     fun everySoundHasOneKeyInDoublePinyin() {
@@ -24,8 +24,16 @@ class SpellingTest {
     @Test
     fun everyLetterIsOnOneOfTheNineKeys() {
         assertEquals(('A'..'Z').joinToString(""), Spelling.NINE.joinToString(""))
-        assertEquals("MGGAM", Spelling.nineKeysFor("nihao"))
+        assertEquals("MGGAM", Spelling.NINE_KEYS.keysFor("nihao"))
         assertEquals("the names that engine/native/data/fanstype_nine.schema.yaml has", "ADGJMPTW", Spelling.NINE.joinToString("") { it.take(1) })
+    }
+
+    @Test
+    fun everyLetterIsOnOneOfTheFourteenKeys() {
+        assertEquals("qwertyuiopasdfghjklzxcvbnm".uppercase(), Spelling.FOURTEEN.joinToString(""))
+        assertEquals("BUGAO", Spelling.FOURTEEN_KEYS.keysFor("nihao"))
+        assertEquals("as session.cc has them", "ABCDEDGGUJJLMBOOQEATUCQZTZ", Spelling.FOURTEEN_KEYS.keysFor(('a'..'z').joinToString("")))
+        assertEquals("nihao", Spelling.CUSTOM.keysFor("nihao"))
     }
 
     @Test

@@ -29,6 +29,7 @@
     <string name="spelling">拼音输入方式</string>
     <string name="spelling_full">全拼</string>
     <string name="spelling_nine">九键</string>
+    <string name="spelling_fourteen">14 键</string>
     <string name="spelling_flypy">小鹤双拼</string>
     <string name="spelling_ziranma">自然码双拼</string>
     <string name="spelling_mspy">微软双拼</string>
@@ -36,6 +37,30 @@
     <string name="spelling_abc">智能 ABC 双拼</string>
     <string name="spelling_ziguang">紫光双拼</string>
     <string name="spelling_jiajia">拼音加加双拼</string>
+    <string name="spelling_custom">自定义双拼</string>
+    <string name="scheme">我的双拼方案</string>
+    <string name="scheme_summary">自己决定每个音放在哪个键</string>
+    <string name="scheme_hint">先点一个音，再点键盘上要放它的键。单个字母的音就在自己的键上。</string>
+    <string name="scheme_base">从现成方案开始</string>
+    <string name="scheme_own">自己改过</string>
+    <string name="scheme_replace">会换成这个方案的键，你的改动会丢掉。</string>
+    <string name="scheme_initials">声母</string>
+    <string name="scheme_finals">韵母</string>
+    <string name="scheme_zero">a、o、e 开头的音节</string>
+    <string name="scheme_zero_summary">没有声母的字，例如安、爱、欧</string>
+    <string name="scheme_first_letter">先打首字母</string>
+    <string name="scheme_zero_key">先打 %s</string>
+    <string name="scheme_conflict">和别的音打法一样</string>
+    <plurals name="scheme_conflicts">
+        <item quantity="other">%d 处打法重复</item>
+    </plurals>
+    <plurals name="scheme_conflicts_short">
+        <item quantity="other">%d 处重复</item>
+    </plurals>
+    <plurals name="scheme_more_conflicts">
+        <item quantity="other">还有 %d 处</item>
+    </plurals>
+    <string name="scheme_conflicts_hint">照样能打，但两种读音的字会一起出来。把标红的音换一个键就好。</string>
     <string name="traditional">输出繁体</string>
     <string name="traditional_summary">照常打拼音就出繁体，自己存的短语不变</string>
     <string name="dates_hint">打 rq、sj、xq，前几个候选里就有今天的日期、现在的时间和星期几。</string>
@@ -224,6 +249,7 @@
     <string name="phone">电话</string>
     <string name="date">日期</string>
     <string name="nine_keys">九键</string>
+    <string name="fourteen_keys">14 键</string>
     <string name="key_clear">重输</string>
     <string name="key_separator">分词</string>
     <string name="action_nine">一键多个字母</string>
@@ -232,6 +258,7 @@
     <string name="action_clear">重输（清掉正在打的拼音）</string>
     <string name="key_letters">键上的字母</string>
     <string name="nine_hint">拼音输入方式选「九键」后，打中文时用这一页；打英文时用字母页。</string>
+    <string name="fourteen_hint">拼音输入方式选「14 键」后，打中文时用这一页；打英文时用字母页。</string>
     <string name="pad_hint">输入框只收数字、电话或日期时，会自动换成对应的这一页。</string>
     <string name="held">长按</string>
     <string name="pick_hint">点上面的任意一个键来修改它。</string>
@@ -308,6 +335,7 @@
     <string name="box_settings">全部设置</string>
     <string name="space_pinyin">拼音</string>
     <string name="space_nine">九键拼音</string>
+    <string name="space_fourteen">14 键拼音</string>
     <string name="space_double">双拼</string>
     <string name="kaomoji">颜文字</string>
     <string name="all_signs">全部符号</string>

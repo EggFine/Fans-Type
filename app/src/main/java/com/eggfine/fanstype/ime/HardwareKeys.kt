@@ -22,7 +22,7 @@ internal data class HardwareKey(
  * @property takesChinese whether this is a text field that takes Chinese at all
  * @property isChinese whether the user wants that, and the engine is ready for it
  * @property hasTurned whether the user has gone on to other candidates for this word
- * @property isNine whether the engine is there for nine keys
+ * @property isNine whether the engine is there for nine or fourteen keys
  * @property spacesOut whether the last space may be one that the user has not typed
  */
 internal data class Typing(

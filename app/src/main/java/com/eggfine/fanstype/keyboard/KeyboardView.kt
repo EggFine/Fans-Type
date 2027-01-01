@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeProvider
 import com.eggfine.fanstype.R
 import com.eggfine.fanstype.design.Amount
 import com.eggfine.fanstype.design.Look
+import com.eggfine.fanstype.engine.DoublePinyin
 import com.eggfine.fanstype.engine.Spelling
 import com.eggfine.fanstype.ime.Capitals
 import com.eggfine.fanstype.ime.Glide
@@ -83,7 +84,17 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
             changeLetters()
         }
 
-    /** Whether the page of the letters is the one with nine keys. */
+    /** The user's own scheme, which is in effect with [Spelling.CUSTOM]. */
+    var scheme: DoublePinyin? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            if (spelling == Spelling.CUSTOM) changeLetters()
+        }
+
+    private val sounds get() = (if (spelling == Spelling.CUSTOM) scheme?.sounds else spelling.sounds).orEmpty()
+
+    /** Whether the page of the letters is the one with several letters on a key, nine or fourteen as the [spelling] has it. */
     var nineKeys = false
         set(value) {
             if (field == value) return
@@ -317,8 +328,8 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private fun changeLetters() {
         val old = letters
         letters = when {
-            nineKeys -> layoutOf(Board.NINE_KEYS)
-            spelling.needsSemicolon -> layoutOf(Board.LETTERS).withSemicolon()
+            nineKeys -> layoutOf(if (spelling == Spelling.FOURTEEN_KEYS) Board.FOURTEEN_KEYS else Board.NINE_KEYS)
+            Spelling.SEMICOLON in sounds -> layoutOf(Board.LETTERS).withSemicolon()
             else -> layoutOf(Board.LETTERS)
         }
         if (layout === old) show(letters) else invalidate()
@@ -513,7 +524,7 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     private fun drawSpace(canvas: Canvas, key: PlacedKey, centre: Float) {
         val name = when {
             !chinese -> R.string.space_english
-            nineKeys -> R.string.space_nine
+            nineKeys -> if (spelling == Spelling.FOURTEEN_KEYS) R.string.space_fourteen else R.string.space_nine
             spelling == Spelling.FULL -> R.string.space_pinyin
             else -> R.string.space_double
         }
@@ -530,12 +541,12 @@ class KeyboardView(context: Context, private val look: Look, private val feedbac
     }
 
     /** Also a letter that has none of its own, or it would not be in line with the others. */
-    private fun showsSounds(key: Key) = chinese && look.hintSize > 0 && spelling.sounds.isNotEmpty() &&
-        key.action == KeyAction.TEXT && (key.label in spelling.sounds || key.label.singleOrNull() in 'a'..'z')
+    private fun showsSounds(key: Key) = chinese && look.hintSize > 0 && sounds.isNotEmpty() &&
+        key.action == KeyAction.TEXT && (key.label in sounds || key.label.singleOrNull() in 'a'..'z')
 
     /** What the key stands for in double Pinyin, at its lower edge: two sounds below each other where it is high enough. */
     private fun drawSounds(canvas: Canvas, key: PlacedKey, centre: Float, height: Float) {
-        val sounds = spelling.sounds[key.key.label] ?: return
+        val sounds = sounds[key.key.label] ?: return
         val room = height * SOUNDS_SHARE
         val isHighEnough = room / 2 >= look.hintSize * LEAST_LINE
         val lines = if (isHighEnough) sounds else listOf(sounds.joinToString(" "))

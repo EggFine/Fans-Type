@@ -7,7 +7,10 @@
 
 // What the candidates of librime stand for, and how they were typed.
 
-// Whether this is one of the nine keys, as data/fanstype_nine.schema.yaml has them
+// How the functions below understand what was typed. keys has the name of the key for each letter from a to z, where there are
+// several letters on a key, and nothing otherwise. has_pairs is for a scheme of double Pinyin that librime cannot show in full.
+void SetSpelling(const std::string& keys, bool has_pairs);
+// Whether this is a key with several letters, as data/fanstype_nine.schema.yaml has them
 bool IsKey(char c);
 // The keys for some letters
 std::string KeysFor(std::string letters);

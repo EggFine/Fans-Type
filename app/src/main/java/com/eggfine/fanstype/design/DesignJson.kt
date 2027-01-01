@@ -45,7 +45,7 @@ internal fun designOf(json: JSONObject): Design {
         footer = footerOf(json.optJSONObject("footer")),
         capitals = json.optBoolean("capitals", default.capitals),
     )
-    for (board in Board.entries) rowsOf(json.optJSONArray(board.id))?.let { design = design.with(board, it) }
+    for (board in Board.entries) rowsOf(json.optJSONArray(board.id), board.letterKeys.ifEmpty { Spelling.NINE })?.let { design = design.with(board, it) }
     val amounts = json.optJSONObject("amounts") ?: JSONObject()
     for (amount in Amount.entries) if (amounts.optInt(amount.name, -1) >= 0) design = design.with(amount, amounts.getInt(amount.name))
     return design
@@ -88,6 +88,7 @@ private val Board.id
     get() = when (this) {
         Board.LETTERS -> "letters"
         Board.NINE_KEYS -> "nineKeys"
+        Board.FOURTEEN_KEYS -> "fourteenKeys"
         Board.SYMBOLS -> "symbols"
         Board.NUMBER -> "number"
         Board.PHONE -> "phone"
@@ -116,9 +117,10 @@ private fun Key.toJson() = JSONObject().also {
     if (heldInChinese != held) it.put("heldInChinese", JSONArray(heldInChinese))
 }
 
-private fun rowsOf(json: JSONArray?): List<List<Key>>? = json
+/** @param letterKeys what a key with several letters can have on this page */
+private fun rowsOf(json: JSONArray?, letterKeys: List<String>): List<List<Key>>? = json
     ?.objects { optJSONArray(it) }
-    ?.map { keysOf(it, Design.MAX_KEYS_IN_ROW) }
+    ?.map { row -> keysOf(row, Design.MAX_KEYS_IN_ROW).filter { it.action != KeyAction.NINE || it.label in letterKeys } }
     ?.filter { it.isNotEmpty() }
     ?.take(Design.MAX_ROWS)
     ?.takeIf { it.isNotEmpty() }
@@ -128,7 +130,7 @@ private fun keysOf(json: JSONArray?, most: Int) = json?.objects { optJSONObject(
 private fun keyOf(json: JSONObject): Key? {
     val action = KeyAction.entries.find { it.name == json.optString("action") } ?: return null
     val label = json.optString("label").cut()
-    if (action.typesLabel && label.isEmpty() || action == KeyAction.NINE && label !in Spelling.NINE) return null
+    if (action.typesLabel && label.isEmpty() || action == KeyAction.NINE && label !in Spelling.NINE && label !in Spelling.FOURTEEN) return null
     val width = json.optDouble("width", 1.0).takeIf { it.isFinite() } ?: 1.0
     val held = heldOf(json.optJSONArray("held")).orEmpty()
     return Key(action, label, width.toFloat().coerceIn(Design.WIDTHS), held, heldOf(json.optJSONArray("heldInChinese")) ?: held)

@@ -20,24 +20,29 @@ enum class FuzzyPinyin(val id: String, val label: String) {
     IN_ING("in_ing", "in = ing"),
 }
 
-/** What the user has chosen that the engine takes only at its start. */
+/**
+ * What the user has chosen that the engine takes only at its start.
+ * @property scheme only for [Spelling.CUSTOM]
+ */
 data class EngineChoices(
     val spelling: Spelling = Spelling.FULL, val fuzzy: Set<FuzzyPinyin> = emptySet(), val phrases: List<Phrase> = emptyList(),
+    val scheme: DoublePinyin? = null,
 )
 
 /** Pinyin by librime with the rime-ice dictionary. */
 class RimeEngine private constructor(private val handle: Long, private val choices: EngineChoices) : InputEngine {
     private var composition = ""
     private var hasCandidates = false
-    private val hasNineKeys = choices.spelling == Spelling.NINE_KEYS
+    private val letterKeys = choices.spelling.letterKeys
+    private val hasLetterKeys = letterKeys.isNotEmpty()
     private val typed = TypedKeys()
 
     override fun process(key: EngineKey): EngineOutput {
-        if (hasNineKeys && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
+        if (hasLetterKeys && composition.isNotEmpty() && endsLetters(key)) return typeLetters(key)
         typed.add(key)
         val code = when (key) {
             // Such a key can be on any page of a design, but only one way of spelling knows it
-            is EngineKey.Letters -> if (hasNineKeys) key.letters.first().code else return output(handled = true)
+            is EngineKey.Letters -> if (key.letters in letterKeys) key.letters.first().code else return output(handled = true)
             EngineKey.Separator -> if (composition.isEmpty()) return finishWord() else '\''.code
             is EngineKey.Character -> {
                 val character = key.text.singleOrNull()?.takeIf { it in ' '..'~' } ?: return finishWord()
@@ -57,7 +62,13 @@ class RimeEngine private constructor(private val handle: Long, private val choic
         return output(handled = RimeNative.process(handle, code))
     }
 
-    /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for the nine keys. */
+    override fun endsWord(key: EngineKey) = when (key) {
+        EngineKey.Space, is EngineKey.Symbol -> true
+        EngineKey.Enter, EngineKey.Backspace, EngineKey.Separator, is EngineKey.Letters -> false
+        is EngineKey.Character -> key.text.singleOrNull()?.takeIf { it in ' '..'~' }?.let { RimeNative.ends(handle, it.code) } ?: true
+    }
+
+    /** Whether [key] ends the word as letters. The engine would otherwise type the names it has for these keys. */
     private fun endsLetters(key: EngineKey) = when (key) {
         is EngineKey.Letters, EngineKey.Separator, EngineKey.Backspace -> false
         EngineKey.Enter -> true
@@ -122,12 +133,12 @@ class RimeEngine private constructor(private val handle: Long, private val choic
     private fun output(handled: Boolean): EngineOutput {
         val parts = parse(RimeNative.output(handle, InputEngine.FIRST_CANDIDATES))
         // Keys that spell nothing are shown as the engine calls them, in upper case
-        composition = if (hasNineKeys) parts[1].lowercase() else parts[1]
+        composition = if (hasLetterKeys) parts[1].lowercase() else parts[1]
         val candidates = parts.drop(2)
         hasCandidates = candidates.isNotEmpty()
-        val readings = if (hasNineKeys && composition.isNotEmpty()) parse(RimeNative.readings(handle)) else emptyList()
+        val readings = if (hasLetterKeys && composition.isNotEmpty()) parse(RimeNative.readings(handle)) else emptyList()
         if (composition.isEmpty()) typed.clear()
-        val nineKeys = if (hasNineKeys) typed.keys else ""
+        val nineKeys = if (hasLetterKeys) typed.keys else ""
         return EngineOutput(handled, commit = parts[0], composition, candidates, readings, nineKeys, isPinyin = Spelling.isPinyin(parts[1]))
     }
 
@@ -171,6 +182,7 @@ class RimeEngine private constructor(private val handle: Long, private val choic
             hasOtherWords = false
             val handle = RimeNative.open(
                 data.path, userDir.path, chosen.spelling.schema, chosen.fuzzy.fold(0) { bits, sound -> bits or (1 shl sound.ordinal) },
+                chosen.scheme?.toString().orEmpty(),
             )
             if (handle == 0L) {
                 data.deleteRecursively() // copied again at the next start, in case it is damaged

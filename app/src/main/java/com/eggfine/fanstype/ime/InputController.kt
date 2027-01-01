@@ -34,6 +34,9 @@ interface Editor {
 
     /** Puts [text] in the place of so many characters in front of the cursor. */
     fun replaceBefore(length: Int, text: String)
+
+    /** The same for a word that was typed already, but has turned out to be another one. */
+    fun correctBefore(length: Int, text: String)
 }
 
 /** What the keyboard offers behind a word or a sum. */
@@ -181,10 +184,15 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         finish()
     }
 
-    fun onKey(key: EngineKey) {
+    /** @param marked the candidate that is taken when this key ends the word */
+    fun onKey(key: EngineKey, marked: Int = 0) {
         if (glided.isNotEmpty() && changeGlided(key)) return
         if (spacesOut && !bypassEngine && key == EngineKey.Backspace && !composing)
             unspaced = editor.textBefore(3).let { if (it.endsWith(' ')) it.dropLast(1) else "" }
+        if (composing && marked > 0 && engine.endsWord(key)) {
+            selectCandidate(marked)
+            if (key == EngineKey.Space) return
+        }
         if (composing && 0 in words && (key == EngineKey.Space || key is EngineKey.Character && !key.isLetter || key is EngineKey.Symbol)) {
             selectCandidate(0) // without any Chinese, which the engine would choose
             if (key == EngineKey.Space) return
@@ -209,7 +217,8 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         completed = ""
         if (withSpace.length > 1 && typed != null && typed in ".,!?;:)" && editor.textBefore(withSpace.length) == withSpace) {
             suggest(emptyList())
-            editor.replaceBefore(1, typed)
+            val next = editor.textAfter(1)
+            editor.replaceBefore(1, if (next.isNotEmpty() && isOfWord(next.codePointAt(0))) "$typed " else typed)
             return true
         }
         val suggester = suggester ?: return false
@@ -268,7 +277,7 @@ class InputController(engine: InputEngine, private val editor: Editor) {
         val old = glided
         if (editor.hasSelection || editor.textBefore(old.length) != old) return dropSuggestions()
         val text = (if (old.startsWith(' ')) " " else "") + guess + if (old.endsWith(' ')) " " else ""
-        editor.replaceBefore(old.length, text)
+        editor.correctBefore(old.length, text)
         offerGuesses(text, guess)
     }
 

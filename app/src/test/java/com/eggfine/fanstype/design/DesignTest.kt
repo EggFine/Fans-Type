@@ -180,8 +180,9 @@ class DesignTest {
     @Test
     fun aKeyForNineKeysNeedsLettersTheEngineKnows() {
         fun key(action: String, label: String) = """{"action":"$action","label":"$label"}"""
-        val row = "[${key("NINE", "ABC")},${key("NINE", "AB")},${key("NINE", "")},${key("READING", "")},${key("READING", "、")},${key("CLEAR", "")}]"
+        val row = "[${key("NINE", "ABC")},${key("NINE", "QW")},${key("NINE", "AB")},${key("NINE", "")},${key("READING", "")},${key("READING", "、")},${key("CLEAR", "")}]"
         val keys = read("""{"format":"fanstype-design","nineKeys":[$row]}""").rows(Board.NINE_KEYS).single()
         assertEquals(listOf("ABC", "、", ""), keys.map { it.label })
+        assertEquals(listOf("QW"), read("""{"format":"fanstype-design","fourteenKeys":[[${key("NINE", "QW")},${key("NINE", "ABC")},${key("NINE", "WE")}]]}""").rows(Board.FOURTEEN_KEYS).single().map { it.label })
     }
 }

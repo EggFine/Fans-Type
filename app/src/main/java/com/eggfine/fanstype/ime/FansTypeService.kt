@@ -98,6 +98,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     private var wantsKeys = false
     private var candidates = emptyList<String>()
 
+    /** How many characters in front of the cursor are still being composed. */
+    private var composed = 0
+
     private val goBackToBar = Runnable { showMode() }
 
     /** What the user has just cleared and can bring back, until they go on with something else. */
@@ -141,6 +144,8 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         engineMessage = R.string.engine_starting
         showMode()
         val start = ++engineStarts
+        val letterKeys = preferences.spelling.letterKeys
+        if (controller.english?.keys != letterKeys) controller.english = null
         engineStarter.execute {
             val engine = runCatching { RimeEngine.open(applicationContext, preferences.traditional) { preferences.engineChoices } }
                 .onFailure { Log.e(KeyboardView.TAG, "The engine does not start", it) }
@@ -156,9 +161,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 showMode()
             }
             // Chinese does not wait for these
-            if (preferences.spelling == Spelling.NINE_KEYS && controller.english == null) {
-                val words = english?.onNineKeys()
-                mainExecutor.execute { controller.english = words }
+            if (letterKeys.isNotEmpty() && controller.english == null) {
+                val words = english?.onKeys(letterKeys)
+                mainExecutor.execute { if (start == engineStarts) controller.english = words }
             }
             if (preferences.glides) prepareGlide()
         }
@@ -192,11 +197,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
             this,
             look,
             preferences,
-            onSelect = {
-                val isCopied = justCopied != null && !controller.composing
-                justCopied = null // it is either this, or not wanted
-                if (isCopied) uncounted { controller.selectCandidate(it) } else controller.selectCandidate(it)
-            },
+            onSelect = ::select,
             onMore = controller::moreCandidates,
             isLearned = controller::isLearned,
             onForget = ::forget,
@@ -251,10 +252,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         this,
         look,
         preferences,
-        onSelect = {
-            justCopied = null
-            controller.selectCandidate(it)
-        },
+        onSelect = ::select,
         onMore = controller::moreCandidates,
         onSwitchLanguage = ::switchLanguage,
         onKeys = {
@@ -279,6 +277,12 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
     override fun onWindowHidden() {
         super.onWindowHidden()
         wantsKeys = false
+    }
+
+    private fun select(index: Int) {
+        val isCopied = justCopied != null && !controller.composing
+        justCopied = null // it is either this, or not wanted
+        if (isCopied) uncounted { controller.selectCandidate(index) } else controller.selectCandidate(index)
     }
 
     /** A word that stayed first would not look forgotten. */
@@ -330,9 +334,10 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     private fun showMode() {
         val message = engineMessage
+        inputView?.keyboard?.scheme = preferences.scheme
         inputView?.keyboard?.spelling = preferences.spelling
         // Also before the engine is there, or the keys would change under the first finger. Without it at all, letters are needed.
-        inputView?.keyboard?.nineKeys = preferences.spelling == Spelling.NINE_KEYS && controller.usesEngine && message != R.string.engine_failed
+        inputView?.keyboard?.nineKeys = preferences.spelling.letterKeys.isNotEmpty() && controller.usesEngine && message != R.string.engine_failed
         inputView?.keyboard?.chinese = controller.usesEngine && message == null
         showMessage(if (controller.usesEngine && message != null) getString(message) else "")
         hardwareBar?.showLanguage(controller.usesEngine, takesChinese = !controller.bypassEngine)
@@ -453,7 +458,9 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         val moved = candidatesEnd >= 0 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
         // Without composing text this may be a late report about the previous word, unless the app has emptied the field
         val emptied = candidatesEnd < 0 && newSelEnd == 0 && currentInputConnection?.getTextBeforeCursor(1, 0)?.isEmpty() == true
-        if (moved || emptied) controller.finish()
+        // The app has ended the word itself, and the next key would take the place of what the user has selected since
+        val selected = candidatesEnd < 0 && newSelStart != newSelEnd && !currentInputConnection?.getSelectedText(0).isNullOrEmpty()
+        if (moved || emptied || selected) controller.finish()
     }
 
     /** The full-screen editor in landscape hides the app the user is typing into. */
@@ -687,7 +694,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         if (!preferences.countsTyping || controller.isPrivate) return
         // The cursor may have moved away from the word
         if (counter.isInWord && text.firstOrNull()?.isLetter() == true) {
-            val before = currentInputConnection?.getTextBeforeCursor(1, 0)
+            val before = currentInputConnection?.getTextBeforeCursor(composed + 1, 0)?.dropLast(composed)
             if (before != null && before.lastOrNull()?.let { it.isLetter() || it == '\'' } != true) counter.endWord()
         }
         counter.type(text, SystemClock.uptimeMillis())
@@ -741,10 +748,7 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
                 justCopied = null
                 dropCleared()
                 inputView?.showKeys() // a panel would hide the candidates
-                // A sign ends the word, with the candidate that is marked
-                val isSign = (action.key as? EngineKey.Character)?.text?.none(Char::isLetter) == true
-                if (isSign && candidates.isNotEmpty() && bar != null && bar.marked > 0) controller.selectCandidate(bar.marked)
-                controller.onKey(action.key)
+                controller.onKey(action.key, marked = if (candidates.isEmpty() || bar == null) 0 else bar.marked)
             }
             HardwareAction.Choose -> if (candidates.isEmpty() || bar == null || bar.marked == 0) controller.onKey(EngineKey.Space) else controller.selectCandidate(bar.marked)
             is HardwareAction.Pick -> bar?.withDigit(action.digit)?.let(controller::selectCandidate)
@@ -780,21 +784,24 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
         composing = controller.composing,
         hasCandidates = candidates.isNotEmpty(),
         hasTurned = (hardwareBar?.bar ?: inputView?.bar)?.hasTurned == true,
-        isNine = preferences.spelling == Spelling.NINE_KEYS,
+        isNine = preferences.spelling.letterKeys.isNotEmpty(),
         spacesOut = controller.spacesOut,
     )
 
     override fun commitText(text: String) {
         count(text)
+        composed = 0
         currentInputConnection?.commitText(text, 1)
     }
 
     override fun setComposingText(text: String) {
         count("")
+        composed = text.length
         currentInputConnection?.setComposingText(text, 1)
     }
 
     override fun finishComposing() {
+        composed = 0
         currentInputConnection?.finishComposingText()
     }
 
@@ -819,6 +826,15 @@ class FansTypeService : InputMethodService(), Editor, PanelListener {
 
     override fun replaceBefore(length: Int, text: String) {
         count(text)
+        replace(length, text)
+    }
+
+    override fun correctBefore(length: Int, text: String) {
+        count("")
+        replace(length, text)
+    }
+
+    private fun replace(length: Int, text: String) {
         val connection = currentInputConnection ?: return
         connection.beginBatchEdit()
         connection.deleteSurroundingText(length, 0)

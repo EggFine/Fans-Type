@@ -81,8 +81,8 @@ class English(private val table: ByteArray) {
         else -> this
     }
 
-    /** The same words for nine keys. Not for the main thread. */
-    fun onNineKeys() = NineKeyEnglish(table)
+    /** The same words for [Spelling.letterKeys]. Not for the main thread. */
+    fun onKeys(keys: List<String>) = NineKeyEnglish(table, keys)
 
     /** The same words for a finger that slides over their letters. Not for the main thread. */
     fun forGlide() = Glide(table)

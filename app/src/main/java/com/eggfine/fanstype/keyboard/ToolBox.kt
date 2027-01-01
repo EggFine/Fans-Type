@@ -61,11 +61,17 @@ class ToolBox(
                 },
             )
         }
-        if (preferences.spelling == Spelling.FULL || preferences.spelling == Spelling.NINE_KEYS) {
-            val isNine = preferences.spelling == Spelling.NINE_KEYS
+        val hasFewKeys = preferences.spelling.letterKeys.isNotEmpty()
+        if (preferences.spelling == Spelling.FULL || hasFewKeys) {
+            val other = if (hasFewKeys) Spelling.FULL else preferences.fewKeys
+            val (title, sign) = when (other) {
+                Spelling.FULL -> R.string.box_all_keys to "26"
+                Spelling.FOURTEEN_KEYS -> R.string.fourteen_keys to "14"
+                else -> R.string.box_nine_keys to "9"
+            }
             add(
-                Tool("NINE", if (isNine) R.string.box_all_keys else R.string.box_nine_keys, sign = if (isNine) "26" else "9") {
-                    preferences.spelling = if (isNine) Spelling.FULL else Spelling.NINE_KEYS
+                Tool("NINE", title, sign = sign) {
+                    preferences.spelling = other
                     onCollapse()
                 },
             )
