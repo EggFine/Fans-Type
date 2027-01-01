@@ -63,8 +63,9 @@ class RimeEngine private constructor(private val handle: Long, private val choic
 
     private fun typeSign(letter: Char): EngineOutput {
         if (letter.isDigit()) {
-            val last = composition.lastOrNull() ?: return output(handled = true) // a tone of nothing
-            if (signs!!.isTone(last)) RimeNative.process(handle, XK_BACKSPACE) // the user has thought of another
+            val last = composition.takeLast(1)
+            if (signs!!.letterFor(last) == null) return output(handled = true) // a tone of nothing
+            if (signs.isTone(last.single())) RimeNative.process(handle, XK_BACKSPACE) // the user has thought of another
         }
         return output(handled = RimeNative.process(handle, letter.code))
     }
