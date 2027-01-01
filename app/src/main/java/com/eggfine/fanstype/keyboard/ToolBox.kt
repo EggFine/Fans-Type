@@ -91,8 +91,10 @@ class ToolBox(
 
     private var tiles = emptyList<Tile>()
 
-    /** What a tile needs for its picture and its name. */
+    /** What a tile needs for its picture in full size and its name. */
     private var leastHeight = 1
+    private val chipSize = resources.getDimensionPixelSize(R.dimen.box_chip_size)
+    private val leastChipSize = resources.getDimensionPixelSize(R.dimen.box_chip_least_size)
     private val scroll = ScrollView(context)
     private val grid = GridLayout(context)
 
@@ -134,8 +136,10 @@ class ToolBox(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = MeasureSpec.getSize(heightMeasureSpec) - look.barHeight - paddingTop - paddingBottom
         val rows = (tiles.size + grid.columnCount - 1) / grid.columnCount
-        val height = heightOfRow(room, rows, leastHeight)
-        for (tile in tiles) if (tile.minimumHeight != height) tile.minimumHeight = height
+        // On a low keyboard the pictures get smaller, or there would be room for a single row
+        val height = heightOfRow(room, rows, leastHeight - chipSize + leastChipSize)
+        val size = (height - leastHeight + chipSize).coerceIn(leastChipSize, chipSize)
+        for (tile in tiles) tile.resize(height, size)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -160,13 +164,12 @@ class ToolBox(
         init {
             orientation = VERTICAL
             gravity = Gravity.CENTER
-            val size = resources.getDimensionPixelSize(R.dimen.box_chip_size)
             val gap = resources.getDimensionPixelSize(R.dimen.box_gap)
             setPadding(0, gap, 0, gap)
             val icon = resources.getDimensionPixelSize(R.dimen.keyboard_icon_size)
             if (tool.icon != 0) picture.setImageResource(tool.icon) else sign.text = tool.sign
             chip.addView(if (tool.icon != 0) picture else sign, FrameLayout.LayoutParams(if (tool.icon != 0) icon else -2, if (tool.icon != 0) icon else -2, Gravity.CENTER))
-            addView(chip, size, size)
+            addView(chip, chipSize, chipSize)
             val name = text(look.labelSize * NAME_SIZE, look.text)
             name.setText(tool.title)
             name.gravity = Gravity.CENTER
@@ -181,6 +184,11 @@ class ToolBox(
                 update()
             }
             update()
+        }
+
+        fun resize(height: Int, size: Int) {
+            if (minimumHeight != height) minimumHeight = height
+            if (chip.layoutParams.height != size) chip.layoutParams = LayoutParams(size, size)
         }
 
         fun update() {
@@ -212,9 +220,10 @@ class ToolBox(
  */
 internal fun heightOfRow(room: Int, rows: Int, least: Int): Int {
     if (rows * least <= room) return minOf(room / maxOf(rows, 1), least * 3 / 2)
-    val whole = (room / least.toFloat() - CUT).toInt().coerceAtLeast(0)
-    return maxOf((room / (whole + CUT)).toInt().coerceAtMost(least * 3 / 2), least)
+    val whole = (room / least.toFloat() - LEAST_CUT).toInt().coerceAtLeast(0)
+    return maxOf((room / (whole + CUT)).toInt(), least)
 }
 
-/** The part of the last row that can be seen: half of its picture. */
+/** The part of the last row that can be seen: half of its picture, or a little less if another row fits then. */
 private const val CUT = 0.4f
+private const val LEAST_CUT = 0.3f

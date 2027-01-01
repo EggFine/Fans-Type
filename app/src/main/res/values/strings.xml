@@ -280,7 +280,7 @@
     <string name="key_phrases">Phrases</string>
     <string name="key_voice">Voice</string>
     <string name="action_voice">Speak, with another keyboard</string>
-    <string name="no_voice">First install or turn on a keyboard that types what you say</string>
+    <string name="no_voice">First turn on a keyboard with voice input</string>
     <string name="voice_secret">Not for passwords</string>
     <string name="hardware_hint">Shift: Chinese or English</string>
     <string name="show_keys">Show the keys on the screen</string>

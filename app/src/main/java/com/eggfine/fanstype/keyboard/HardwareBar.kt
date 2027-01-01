@@ -60,7 +60,7 @@ class HardwareBar(
             feedback.press(it)
             onSwitchLanguage()
         }
-        addView(languageButton, look.barHeight, look.barHeight)
+        addView(languageButton, look.barHeight + 2 * resources.getDimensionPixelSize(R.dimen.tool_margin), look.barHeight)
         val middle = FrameLayout(context)
         hint.gravity = Gravity.CENTER_VERTICAL
         hint.setPadding(resources.getDimensionPixelSize(R.dimen.tool_margin), 0, 0, 0)
@@ -108,9 +108,12 @@ class HardwareBar(
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        var around = insets.getInsets(IN_THE_WAY)
+        var around = insets.getInsets(IN_THE_WAY).let { Insets.of(it.left, 0, it.right, it.bottom) }
         if (!wasLaidOut) around = Insets.max(around, Insets.of(0, 0, 0, paddingBottom))
-        setPadding(around.left, 0, around.right, around.bottom)
+        if (around != Insets.of(paddingLeft, 0, paddingRight, paddingBottom)) {
+            setPadding(around.left, 0, around.right, around.bottom)
+            post(::requestLayout) // or Android 14 keeps the window as high as it was
+        }
         return insets
     }
 

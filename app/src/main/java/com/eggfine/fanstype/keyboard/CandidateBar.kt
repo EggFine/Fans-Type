@@ -169,7 +169,7 @@ class CandidateBar(
     /** How many candidates from the first digit on can be read to their end. The next ones get a digit once they do. */
     private fun countShown(): Int {
         if (row.isLayoutRequested) row.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.makeMeasureSpec(look.barHeight, MeasureSpec.EXACTLY))
-        var room = width
+        var room = width + padding / 2 // the space behind the last one may be cut
         for (i in 0 until minOf(DIGITS, count - cursor.first)) {
             room -= row.getChildAt(cursor.first + i).measuredWidth
             if (room < 0 && width > 0) return maxOf(i, 1)
