@@ -133,6 +133,9 @@ class Preferences(context: Context) {
         store.edit().putString(PHRASES, (phrases + newPhrases).distinct().toJson()).putString(PINS, (pins + newPins).distinct().toJson())
             .putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
 
+    /** To be called after a change to ImportedWords: the keyboard starts its engine anew, which then knows them. */
+    fun restartEngine() = store.edit().putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
+
     val engineChoices get() = EngineChoices(spelling, fuzzy, phrases)
 
     /**

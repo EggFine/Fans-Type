@@ -1,0 +1,6 @@
+# Stands for the words that a user imports: librime wants to see a dictionary when it compiles the schemas. WordTable.kt
+# writes the real one on the phone, and build.sh leaves out what comes of this.
+---
+name: fanstype_words
+version: "1"
+...

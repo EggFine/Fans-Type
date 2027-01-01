@@ -372,4 +372,24 @@
     <string name="footer_middle">Between them</string>
     <string name="footer_slides">Slide to move the cursor</string>
     <string name="footer_note">Shown while the phone is upright and uses gestures to go back, unless the system has buttons of its own there.</string>
+    <string name="import_words">Import words</string>
+    <string name="import_words_summary">Add many words from a file, such as names or the terms of a subject</string>
+    <string name="import_words_intro">A text file with one word in each line, with or without Pinyin beside it, or a Rime dictionary (.dict.yaml). Dictionaries in formats of their own, such as .scel, .bdict or .qpyd, have to be converted to text first.</string>
+    <string name="import_words_add">Choose a file</string>
+    <string name="import_words_busy">Working…</string>
+    <string name="import_words_taken">Words added: %1$d.</string>
+    <string name="import_words_taken_some">Words added: %1$d. Left out: %2$d (repeated, single characters, not Chinese, or more than 200,000 in all).</string>
+    <string name="import_words_cut">The file is too large: only the first 20 MB were read.</string>
+    <string name="import_words_no_text">This is not a text file. Dictionaries such as .scel, .bdict or .qpyd have to be converted to text first.</string>
+    <string name="import_words_none">There are no usable words in this file.</string>
+    <string name="import_words_full">There are 200,000 words already. Remove some of them first.</string>
+    <string name="import_words_failed">This did not work. Check the file and the free storage, and try again.</string>
+    <string name="import_words_lists">Imported</string>
+    <plurals name="import_words_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+    <string name="import_words_note">Imported words come after the usual ones until you choose them. They are not in an exported design or in the file with learned words: on a new phone, import them again.</string>
+    <string name="import_words_remove">Remove “%1$s”?</string>
+    <string name="import_words_remove_warning">Its words are no longer offered. Those you have chosen stay learned.</string>
 </resources>
