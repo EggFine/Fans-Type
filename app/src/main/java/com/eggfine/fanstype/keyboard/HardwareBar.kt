@@ -28,12 +28,15 @@ class HardwareBar(
     private val look: Look,
     preferences: Preferences,
     onSelect: (Int) -> Unit,
+    /** The user holds a candidate, which the [AskBar] can ask about. Returns whether it does. */
+    onHold: AskBar.(Int, String) -> Boolean,
     onMore: (Int, Int) -> List<String>,
     onSwitchLanguage: () -> Unit,
     onKeys: () -> Unit,
     feedback: Feedback,
 ) : LinearLayout(context) {
-    val bar = CandidateBar(context, look, onSelect, onHold = { _, _ -> false }, onMore, feedback).apply { numbered = true }
+    private val askBar: AskBar = AskBar(context, look, feedback, ::cover)
+    val bar = CandidateBar(context, look, onSelect, onHold = { index, word -> askBar.onHold(index, word) }, onMore, feedback).apply { numbered = true }
     private val language = text(look.labelSize, look.text)
     private val languageButton = FrameLayout(context)
     private val hint = text(look.labelSize * HINT_SIZE, look.hint)
@@ -67,6 +70,7 @@ class HardwareBar(
         hint.setPadding(resources.getDimensionPixelSize(R.dimen.tool_margin), 0, 0, 0)
         middle.addView(hint, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         middle.addView(bar, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        middle.addView(askBar, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         addView(middle, LayoutParams(0, look.barHeight, 1f))
         addView(keys, look.barHeight, look.barHeight)
         // The window says only after the first layout what is below, as for InputView
@@ -90,6 +94,7 @@ class HardwareBar(
     }
 
     fun showCandidates(candidates: List<String>) {
+        askBar.hide() // the positions have changed
         this.candidates = candidates
         if (candidates.isNotEmpty()) suggestions = emptyList()
         show()
@@ -98,6 +103,12 @@ class HardwareBar(
     fun showSuggestions(suggestions: List<String>) {
         this.suggestions = suggestions
         show()
+    }
+
+    /** The question about a word takes the whole bar, as a phone is narrow. */
+    private fun cover(isCovered: Boolean) {
+        for (button in listOf(languageButton, keys)) button.visibility = if (isCovered) GONE else VISIBLE
+        bar.importantForAccessibility = if (isCovered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     private fun show() {

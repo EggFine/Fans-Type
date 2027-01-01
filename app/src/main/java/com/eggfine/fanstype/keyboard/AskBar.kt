@@ -12,7 +12,7 @@ import com.eggfine.fanstype.design.Look
 import com.eggfine.fanstype.engine.Pin
 
 /** Covers the candidate bar to ask what to do with a word, or to offer back the text that was cleared. */
-@SuppressLint("ViewConstructor") // Created in code by InputView only
+@SuppressLint("ViewConstructor") // Created in code only
 class AskBar(
     context: Context,
     look: Look,
@@ -41,8 +41,22 @@ class AskBar(
         visibility = GONE
     }
 
-    /** @param onForget null for a word that was not learned */
-    fun offerToPin(pin: Pin, isPinned: Boolean, onPin: () -> Unit, onForget: (() -> Unit)?) {
+    /**
+     * What to do with the candidate [word], which the user holds. Returns whether there is anything.
+     *
+     * @param pin how it is fixed to the first place, or would be: null for what is no word
+     * @param onForget null for a word that was not learned
+     */
+    fun askAbout(word: String, pin: Pin?, isPinned: Boolean, onPin: (Pin) -> Unit, onForget: (() -> Unit)?): Boolean {
+        when {
+            pin != null -> offerToPin(pin, isPinned, { onPin(pin) }, onForget)
+            onForget != null -> askToForget(word, onForget)
+            else -> return false
+        }
+        return true
+    }
+
+    private fun offerToPin(pin: Pin, isPinned: Boolean, onPin: () -> Unit, onForget: (() -> Unit)?) {
         val text = context.getString(R.string.word_with_pinyin, pin.text, pin.pinyin)
         ask(if (isPinned) "UNPIN" else "PIN", text, if (isPinned) R.string.unpin else R.string.pin_first, R.string.close) { if (it) onPin() }
         question.ellipsize = TextUtils.TruncateAt.END // the word matters more than its Pinyin
@@ -56,7 +70,7 @@ class AskBar(
         feedback.hold(this)
     }
 
-    fun askToForget(word: String, onForget: () -> Unit) {
+    private fun askToForget(word: String, onForget: () -> Unit) {
         ask("FORGET", context.getString(R.string.forget_question, word), R.string.forget, R.string.keep) { if (it) onForget() }
         feedback.hold(this)
     }
