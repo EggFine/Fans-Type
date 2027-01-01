@@ -108,6 +108,7 @@ internal fun TypingPage(settings: SettingsState, onBack: () -> Unit, onOpen: (Pa
         SwitchPreference(
             preferences.suggests, { preferences.suggests = it }, stringResource(R.string.suggestions), summary = stringResource(R.string.suggestions_summary),
         )
+        SwitchPreference(preferences.glides, { preferences.glides = it }, stringResource(R.string.glide), summary = stringResource(R.string.glide_summary))
         SwitchPreference(
             preferences.spacesOut, { preferences.spacesOut = it }, stringResource(R.string.space_out), summary = stringResource(R.string.space_out_summary),
         )

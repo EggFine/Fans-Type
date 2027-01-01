@@ -406,6 +406,7 @@ adb shell input keyevent 4; sleep 1
 open_page "Typing"
 wait_for "the switch for traditional characters" tap_on 'text="Traditional characters"'
 shot traditional-switch
+wait_for "the switch for gliding" tap_on 'text="Glide typing in English"'
 # Together with the spaces around letters and digits
 wait_for "the switch for spaces" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for traditional characters" back_to_field
@@ -413,9 +414,19 @@ letters toufa; sleep 1; shot traditional; press SPACE
 swipe_up q; letters toufa; press SPACE
 expect "頭髮 1 頭髮"
 clear_field
+# A finger that slides over the letters of an English word. In one command, or the first key would count as held.
+press SWITCH_LANGUAGE; sleep 1
+# shellcheck disable=SC2046
+adb shell input swipe $(key_at TEXT t) $(key_at TEXT o) 400
+expect "to "
+sleep 1; shot glide
+press BACKSPACE; press TEXT x # the whole word is gone at once
+expect "x"
+press SWITCH_LANGUAGE; clear_field
 adb shell input keyevent 4; sleep 1
 open_page "Typing"
 wait_for "the switch for traditional characters again" tap_on 'text="Traditional characters"'
+wait_for "the switch for gliding again" tap_on 'text="Glide typing in English"'
 wait_for "the switch for spaces again" tap_on 'text="Space between Chinese and English"'
 wait_for "the keyboard for simplified characters" back_to_field
 letters toufa; press SPACE; swipe_up q

@@ -47,6 +47,8 @@
     <string name="fuzzy_intro">For sounds you do not tell apart: with a pair turned on, typing either finds the words of both.</string>
     <string name="suggestions">Suggestions</string>
     <string name="suggestions_summary">The next word in Chinese, the rest of an English one, today\'s date behind 今天, the result behind 12*3=, and what you have just copied</string>
+    <string name="glide">Glide typing in English</string>
+    <string name="glide_summary">In English, slide over the letters of a word without lifting the finger</string>
     <string name="space_out">Space between Chinese and English</string>
     <string name="space_out_summary">Typed for you: 我用 Android 手机, 买了 3 本书</string>
     <string name="drop_suggestions">Hide the suggestions</string>
@@ -303,6 +305,7 @@
     <string name="box_dark">Dark</string>
     <string name="box_digits">Digit row</string>
     <string name="box_suggestions">Suggest</string>
+    <string name="box_glide">Glide</string>
     <string name="box_spaces">Spaces</string>
     <string name="box_vibrate">Vibrate</string>
     <string name="box_sound">Sound</string>

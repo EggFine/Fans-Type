@@ -52,6 +52,11 @@ class Preferences(context: Context) {
         get() = store.getBoolean("suggest", true)
         set(on) = store.edit().putBoolean("suggest", on).apply()
 
+    /** Whether a finger that slides over the letters of an English word writes it. */
+    var glides: Boolean
+        get() = store.getBoolean("glide", false)
+        set(on) = store.edit().putBoolean("glide", on).apply()
+
     /** Whether a space goes between Chinese and the letters or digits next to it. */
     var spacesOut: Boolean
         get() = store.getBoolean("space_out", false)
