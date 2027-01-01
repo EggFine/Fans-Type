@@ -990,6 +990,7 @@ internal fun nameOf(action: KeyAction): Int? = when (action) {
     KeyAction.EDITING -> R.string.key_editing
     KeyAction.TRADITIONAL -> R.string.traditional
     KeyAction.PHRASES -> R.string.key_phrases
+    KeyAction.VOICE -> R.string.key_voice
     KeyAction.MORE -> R.string.key_more
     else -> null
 }

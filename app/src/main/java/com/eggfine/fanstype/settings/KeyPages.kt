@@ -61,6 +61,7 @@ internal val KeyAction.title
         KeyAction.DIGITS -> R.string.numbers
         KeyAction.SIGNS -> R.string.all_signs
         KeyAction.EDITING -> R.string.editing
+        KeyAction.VOICE -> R.string.action_voice
         else -> nameOf(this)!!
     }
 
@@ -320,6 +321,6 @@ private fun ToolPicture(action: KeyAction, enabled: Boolean = true) = Box(Modifi
 private fun <T> List<T>.swapping(a: Int, b: Int) = toMutableList().also { it[a] = this[b]; it[b] = this[a] }
 
 private val TOOLS = listOf(
-    KeyAction.MORE, KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.CLIPBOARD, KeyAction.PHRASES, KeyAction.EDITING, KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.TRADITIONAL, KeyAction.ONE_HANDED,
+    KeyAction.MORE, KeyAction.EMOJI, KeyAction.SIGNS, KeyAction.CLIPBOARD, KeyAction.PHRASES, KeyAction.EDITING, KeyAction.VOICE, KeyAction.SELECT_ALL, KeyAction.COPY, KeyAction.CUT, KeyAction.PASTE, KeyAction.UNDO, KeyAction.LEFT, KeyAction.RIGHT, KeyAction.TRADITIONAL, KeyAction.ONE_HANDED,
     KeyAction.SETTINGS, KeyAction.HIDE,
 )

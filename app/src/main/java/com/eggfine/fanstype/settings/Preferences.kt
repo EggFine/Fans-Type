@@ -25,6 +25,7 @@ enum class Setting { ENGINE, DESIGN, OTHER }
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val clipStore = context.getSharedPreferences("clips", Context.MODE_PRIVATE)
+    private val typedStore = context.getSharedPreferences("typed", Context.MODE_PRIVATE)
     private val windowStore = context.getSharedPreferences("window", Context.MODE_PRIVATE)
 
     var vibrate: Boolean
@@ -100,6 +101,23 @@ class Preferences(context: Context) {
         get() = clipsOf(clipStore.getString("clips", null))
         set(clips) = clipStore.edit().putString("clips", clips.toJson()).apply()
 
+    /** Whether to count what is typed. Off until the user asks for it. */
+    var countsTyping: Boolean
+        get() = store.getBoolean("count_typing", false)
+        set(on) = store.edit().putBoolean("count_typing", on).apply()
+
+    /** Only numbers, which never leave this phone. */
+    var typed: TypedHistory
+        get() = typedHistoryOf(typedStore.getString("days", null))
+        set(history) = typedStore.edit().putString("days", history.toText()).apply()
+
+    /** Like [observe], for [typed] alone. */
+    fun observeTyped(onChange: () -> Unit): () -> Unit {
+        val listener = OnSharedPreferenceChangeListener { _, _ -> onChange() }
+        typedStore.registerOnSharedPreferenceChangeListener(listener)
+        return { typedStore.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     /**
      * What was below the keys when they were last on screen, upright: how many pixels, and whether there was only the line
      * for gestures. Nobody has chosen this, so [observe] does not tell.
@@ -137,6 +155,9 @@ class Preferences(context: Context) {
     fun addImported(newPhrases: List<Phrase>, newPins: List<Pin> = emptyList()) =
         store.edit().putString(PHRASES, (phrases + newPhrases).distinct().toJson()).putString(PINS, (pins + newPins).distinct().toJson())
             .putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
+
+    /** To be called after a change to ImportedWords: the keyboard starts its engine anew, which then knows them. */
+    fun restartEngine() = store.edit().putInt(IMPORTS, store.getInt(IMPORTS, 0) + 1).apply()
 
     val engineChoices get() = EngineChoices(spelling, fuzzy, phrases)
 
