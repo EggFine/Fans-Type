@@ -2,6 +2,7 @@
 
 #include "dates.h"
 #include "double_pinyin.h"
+#include "mixed.h"
 #include "pins.h"
 #include "strokes.h"
 #include "words.h"
@@ -62,8 +63,7 @@ constexpr const char* kFuzzy[][2] = {
 rime::Script InPairs(const rime::Script& script, const DoublePinyin& own) {
   rime::Script pairs, others;
   for (const auto& [pinyin, syllables] : script) {
-    if (std::isupper(static_cast<unsigned char>(pinyin[0]))) continue;  // the T of T恤
-    const auto [keys, more] = own.KeysFor(pinyin);
+    const auto [keys, more] = own.KeysFor(pinyin);  // the T of T恤 is a syllable as well, and its own key
     if (!keys.empty()) pairs.Merge(keys, rime::SpellingProperties(), syllables);
     for (const auto& other : more) others.Merge(other, rime::SpellingProperties(), syllables);
   }
@@ -208,12 +208,13 @@ size_t OpenKey(rime::Context* context) {
 }
 
 // In double Pinyin a semicolon can only be the second key of a syllable. Behind a whole one it is punctuation, but
-// librime takes it for the beginning of the next. With other spellings librime does the same as this.
+// librime takes it for the beginning of the next. With other spellings librime does the same as this. A capital is whole by
+// itself, as in T恤.
 bool EndsWithSyllable(rime::Context* context) {
   if (!context || context->composition().empty()) return false;
   const auto& input = context->input();
   size_t letters = 0;
-  for (size_t i = input.size(); i > context->composition().back().start && input[i - 1] != '\''; i--) letters++;
+  for (size_t i = input.size(); i > context->composition().back().start && input[i - 1] != '\''; i--) letters += IsKey(input[i - 1]) ? 2 : 1;
   return letters % 2 == 0;
 }
 
@@ -358,6 +359,7 @@ Session* Session::Open(const char* shared_dir, const char* user_dir, const char*
   is_set_up = true;
   api->initialize(&traits);
   RegisterDates();
+  RegisterMixed();
   RegisterPins();
   RegisterStrokes();
   MergeAll(std::filesystem::path(user_dir) / "import");

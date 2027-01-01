@@ -239,7 +239,52 @@ void TestZhuyin(const char* shared_dir, const char* user_dir, std::unique_ptr<Se
   Expect("in front of the words and the time", out.at(2) + " " + out.at(3), "13800000000 时间");
   session->Clear();
   Expect("chosen", Commit(*session, "ix "), "me@example.com");
+  Expect("there are no letters for such words", First(*session, "Txu"), "下午");
   std::filesystem::remove(phrases);
+}
+
+// Letters and characters in one word, see mixed.cc
+void TestMixed(const char* shared_dir, const char* user_dir, std::unique_ptr<Session>& session) {
+  const auto place = [&](const std::string& keys, const std::string& word) {
+    const auto out = Type(*session, keys);
+    session->Clear();
+    const auto found = std::find(out.begin() + 2, out.end(), word);
+    return found == out.end() ? "-" : std::to_string(found - out.begin() - 1);  // from 1 on
+  };
+  Open(session, shared_dir, user_dir, "fanstype");
+  Expect("with capitals", First(*session, "Txu") + First(*session, "QQhao") + First(*session, "kalaOK") + First(*session, "T'xu"), "T恤QQ号卡拉OKT恤");
+  Expect("without", place("txu", "T恤") + place("kge", "K歌") + place("bzhan", "B站"), "222");
+  Expect("the letters apart from the Pinyin", Type(*session, "QQyinyue").at(1), "QQ yin yue");
+  session->Clear();
+  Expect("nothing for half of it", place("Tx", "T恤") + place("tx", "T恤") + place("Txus", "T恤"), "---");
+  session->SetTraditional(true);
+  Expect("traditional", First(*session, "QQhao"), "QQ號");
+  session->SetTraditional(false);
+  Type(*session, "Txu");
+  Expect("nothing to forget or to fix", (session->IsLearned(0) ? "learned" : "") + session->PinAt(0), "");
+  session->Select(0);
+  Expect("chosen", Split(session->Output(0)).at(0), "T恤");
+  session.reset();
+  session.reset(Session::Open(shared_dir, user_dir, "fanstype", 1));
+  Expect("fuzzy sounds", First(*session, "Bzan"), "B站");
+  for (const auto& [schema, scheme] : {std::pair<const char*, const char*>{"fanstype_flypy", ""},
+                                       {"fanstype_custom", "zh=v ch=i sh=u iu=q ei=w uan=r ue=t un=y uo=o ie=p ong=s iong=s ai=d en=f eng=g ang=h "
+                                                           "an=j ing=k uai=k iang=l uang=l ou=z ia=x ua=x ao=c ui=v in=b iao=n ian=m ü=v er=r"}}) {
+    session.reset();
+    session.reset(Session::Open(shared_dir, user_dir, schema, 0, scheme));
+    const auto first = [&](const std::string& keys) { return First(*session, keys); };
+    Expect(std::string("double Pinyin, ") + schema, first("Txu") + first("txu") + first("QQhc") + first("Bvj"), "T恤T恤QQ号B站");
+    Expect("shown in full", Type(*session, "QQhc").at(1), "QQ hao");
+    session->Clear();
+    Expect("other words with letters", Type(*session, "Kgenihc").at(1), "K ge ni hao");
+    session->Clear();
+    Expect("behind what is usual", first("nihc") + place("qqhc", "QQ号"), "你好6");
+    Expect("a semicolon ends it", Commit(*session, "Txu;"), "T恤；");
+  }
+  Open(session, shared_dir, user_dir, "fanstype_nine");
+  Expect("nine keys, behind eight words and two emoji", place("TWT", "T恤") + " " + First(*session, "PPGAM"), "11 QQ号");
+  Open(session, shared_dir, user_dir, "fanstype_fourteen");
+  Expect("fourteen", First(*session, "QQGAO"), "QQ号");
 }
 }  // namespace
 
@@ -1075,6 +1120,7 @@ int main(int, char* argv[]) {
   TestWubi(argv[1], argv[2], session);
   Expect("neither learns anything", session->Words() == words_before ? "yes" : "no", "yes");
   TestZhuyin(argv[1], argv[2], session);
+  TestMixed(argv[1], argv[2], session);
 
   // Without its dictionary the engine must not start, whatever phrases there are: the app copies the dictionary anew then
   session.reset();

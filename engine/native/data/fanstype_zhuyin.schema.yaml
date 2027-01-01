@@ -16,6 +16,8 @@ engine:
 dates:
   behind: 1
   time: Sj # ㄕㄐ
+mixed:
+  behind: -1 # there are no letters to type them with
 speller:
   alphabet: bpmfdtnlgkhjqxZCSrzcsiuvaoeEAIOUMNKGR
   delimiter: " '2345"

@@ -30,6 +30,8 @@ speller:
     - xlit/BCEFHIKLNOQRSUVXYZ/AADDGGJJMMPPPTTWWW/
     - abbrev/^([a-z]).+$/$1/ # only in lower case, for the first letters that the user has picked
     - abbrev/^([zcs]h).+$/$1/
+mixed:
+  behind: 8 # the same keys mean much else
 translator:
   __include: rime_ice.schema:/translator
   max_sentences: 2

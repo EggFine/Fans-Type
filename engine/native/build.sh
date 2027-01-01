@@ -68,6 +68,7 @@ mkdir -p "$rime/build" "$rime/opencc"
 cp "$data"/build/{default.yaml,fanstype*.schema.yaml,*.bin} "$rime/build/"
 rm "$rime/build/"{radical_pinyin,wubi86}.reverse.bin # from characters to their parts, which nothing asks for
 ./strokes.sh > "$rime/strokes.txt"
+./mixed.sh src/rime-ice > "$rime/mixed.txt"
 rm "$rime/build/fanstype_words.table.bin" # the phone writes it, when there are words to put in
 cp "$data"/opencc/{emoji.json,emoji.txt,others.txt} data/traditional.json "$rime/opencc/"
 for name in STPhrases STCharacters TWVariants; do

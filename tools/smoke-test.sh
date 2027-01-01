@@ -165,6 +165,10 @@ wait_for "the keyboard to come back" open_keyboard
 letters hao; press SPACE
 expect "ni好"
 clear_field
+# Letters and characters in one word, behind what these letters mean first
+letters txu; sleep 1; press CANDIDATE 1
+expect "T恤"
+clear_field
 
 # The keys of a connected keyboard type Chinese as well, which is where adb's key events go. Shift alone switches to English and back.
 adb shell input keyevent 42 37 36 29 43 # nihao
